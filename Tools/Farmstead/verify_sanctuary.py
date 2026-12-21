@@ -5,7 +5,7 @@ import unreal
 root = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
 look = (root / "Tools/M04/Warehouse/verify_look.py").read_text(encoding="utf-8-sig")
 exec(look.split("\ndef exercise():")[0])
-output = root / "Saved/SanctuaryPIE"
+output = root / "Saved/OnyxPIE"
 
 
 def exercise():
@@ -45,11 +45,14 @@ def exercise():
     pump=actors(world,unreal.HandPump)[0].get_actor_location()
     check("pump off axis",abs(pump.y-2930)<10 and abs(pump.x-2500)<10,True)
     for name,eye,aim in [
+        ("Rampart",(-12740,0,164),(-9100,0,428)),
+        ("Piston",(-10420,-203,155),(-9150,-803,477)),
         ("Front",(-8990,0,163),(4180,0,4820)),
         ("Gables",(-6820,1380,206),(-2240,3110,622)),
         ("Dragon",(-5620,0,5210),(4200,0,7000)),
         ("Profile",(-5560,-8670,3350),(4100,0,5260)),
-        ("Face",(-800,-700,9190),(3300,-420,9760)),
+        ("Face",(-830,-735,9340),(3090,-520,9670)),
+        ("Onyx",(-1770,-2950,7850),(3530,-280,8860)),
         ("Crown",(-7200,1190,4950),(4100,0,6440)),
         ("PumpPlan",(2490,2650,1710),(2450,2700,0)),
         ("Plaza",(-1840,0,180),(3200,0,1910)),
@@ -61,6 +64,8 @@ def exercise():
     yield from view((-8920,0,646),(4180,0,4690))
     yield from frames(55)
     yield from photo("Vigil")
+    yield from view((-11760,0,240),(-9100,0,630))
+    yield from photo("Lock")
     state.set_editor_property("minute",405)
     report["routes"] = {}
     failed = []
@@ -73,6 +78,7 @@ def exercise():
         "Clinic": ((-5365,3070), [(0,-4455)]),
         "Workshop": ((-2060,-3030), [(0,216)]),
         "Gallery": ((2430,-620), [(0,3340)]),
+        "GateLane": ((-9840,0), [(0,-8700)]),
         "Tap": ((2490,2310), [(1,2800)]),
         "Water": ((2440,2570), [(0,4150)]),
         "GlassA": ((-6160,-2560), [(0,-5210)]),
@@ -139,7 +145,7 @@ def exercise():
         ("Relief",(3990,60,2800),(3750,0,2623)),
         ("LabDesk",(-7440,2690,190),(-7650,2770,130)),
         ("Tower",(-2160,0,206),(3500,0,1565)),
-        ("Gate",(-11600,0,217),(-8850,0,409)),
+        ("Gate",(-11750,0,217),(-8850,0,655)),
         ("Habitat",(-3930,2220,186),(-2210,3070,235)),
         ("Nursery",(-5680,-3420,176),(-3240,-3420,185)),
         ("Approach",(-8400,-350,2520),(-1910,0,270)),

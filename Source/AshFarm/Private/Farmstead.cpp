@@ -744,14 +744,26 @@ static void Detail(UWorld* W,const TCHAR* Name,int E=0,int N=0,int Z=0,int Range
 static void CampusFittings(UWorld* W)
 {
     Detail(W,TEXT("Vault"),-620,3640,0,4600);
-    Detail(W,TEXT("Gatehouse"));
+    Detail(W,TEXT("Aegis"));
+    Detail(W,TEXT("Cloister"));
+    for(int N:{-450,-2460,-4540}) Detail(W,TEXT("Dormer"),3070,N,0,8500);
+    for(int E:{-3420,-2560}) Detail(W,TEXT("Aqueduct"),E,-4060,0,8500);
+    Detail(W,TEXT("Foundry"),-3030,-912,0,7500);
+    Detail(W,TEXT("Atlas"),0,2950,2520,6200);
+    Detail(W,TEXT("Botany"),2590,-7650,13,5800);
     Detail(W,TEXT("LabFit"),2590,-7650,13,5200);
     Detail(W,TEXT("Forge"),-3030,-912,0,7200);
     Detail(W,TEXT("Hydro"));
     for (int N:{-450,-2460,-4540}) Detail(W,TEXT("Habitat"),3070,N,0,6700);
     for (int E:{-3420,-2560}) Detail(W,TEXT("Glassworks"),E,-4060,0,7300);
     FKit K(Assembly(W));
-    for(int D:{-1,1}) K.B("dark",D*864,-9110,413,825,392,820,true);
+    for(int D:{-1,1})
+    {
+        K.B("dark",D*864,-9110,413,825,392,820,true);
+        K.Light(D*409,-9470,233,9700,490);
+        K.Light(D*1105,-9620,137,18500,585);
+        K.Light(D*429,-8790,205,8600,468);
+    }
 }
 
 static void Command(UWorld* W)

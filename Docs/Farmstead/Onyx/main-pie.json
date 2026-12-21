@@ -1,0 +1,362 @@
+{
+  "engine": "5.8.4-58902052+++UE5+Release-5.8",
+  "checks": [
+    {
+      "check": "first person",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "pump off axis",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "original fields",
+      "actual": 6,
+      "expected": 6
+    },
+    {
+      "check": "maturity 0",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "rows 0",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "maturity 1",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "rows 1",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "plant Corn",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "maturity 2",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "rows 2",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "plant Beet",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "maturity 3",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "rows 3",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "plant Cabbage",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "maturity 4",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "rows 4",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "plant Potato",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "maturity 5",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "rows 5",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "harvest",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "cleared field",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "walk in and return",
+      "actual": [],
+      "expected": []
+    }
+  ],
+  "screenshots": [
+    "Rampart",
+    "Piston",
+    "Front",
+    "Gables",
+    "Dragon",
+    "Profile",
+    "Face",
+    "Onyx",
+    "Crown",
+    "PumpPlan",
+    "Plaza",
+    "EasternPump",
+    "Vigil",
+    "Lock",
+    "Tactical",
+    "Console",
+    "Portal",
+    "Beds",
+    "Overlook",
+    "Relief",
+    "LabDesk",
+    "Tower",
+    "Gate",
+    "Habitat",
+    "Nursery",
+    "Approach",
+    "Mill",
+    "Lift",
+    "Desk",
+    "Depot",
+    "Archive",
+    "Radio",
+    "Clock",
+    "Home",
+    "Bunk",
+    "Clinic",
+    "Workshop",
+    "Command",
+    "Gallery",
+    "Water",
+    "Lab",
+    "Base",
+    "Night"
+  ],
+  "lighting": {},
+  "routes": {
+    "Command": [
+      [
+        2700,
+        2038,
+        1632
+      ],
+      [
+        4393,
+        2038,
+        2618
+      ],
+      [
+        4391,
+        1244,
+        2618
+      ],
+      [
+        4424,
+        2035,
+        2618
+      ],
+      [
+        2710,
+        2035,
+        1632
+      ],
+      [
+        2710,
+        -138,
+        97
+      ]
+    ],
+    "Archive": [
+      [
+        4607,
+        -394,
+        702
+      ],
+      [
+        3906,
+        -394,
+        702
+      ],
+      [
+        4596,
+        -394,
+        702
+      ],
+      [
+        4596,
+        -1489,
+        97
+      ]
+    ],
+    "Depot": [
+      [
+        1457,
+        -1160,
+        114
+      ],
+      [
+        661,
+        -1160,
+        109
+      ]
+    ],
+    "Home": [
+      [
+        -2382,
+        3070,
+        104
+      ],
+      [
+        -3274,
+        3070,
+        97
+      ]
+    ],
+    "Bunk": [
+      [
+        -372,
+        3070,
+        104
+      ],
+      [
+        -1264,
+        3070,
+        97
+      ]
+    ],
+    "Clinic": [
+      [
+        -4462,
+        3070,
+        104
+      ],
+      [
+        -5354,
+        3070,
+        97
+      ]
+    ],
+    "Workshop": [
+      [
+        209,
+        -3030,
+        97
+      ],
+      [
+        -2049,
+        -3030,
+        97
+      ]
+    ],
+    "Gallery": [
+      [
+        3333,
+        -620,
+        103
+      ],
+      [
+        2441,
+        -620,
+        97
+      ]
+    ],
+    "GateLane": [
+      [
+        -8702,
+        0,
+        97
+      ],
+      [
+        -9829,
+        0,
+        98
+      ]
+    ],
+    "Tap": [
+      [
+        2490,
+        2797,
+        97
+      ],
+      [
+        2490,
+        2321,
+        97
+      ]
+    ],
+    "Water": [
+      [
+        4143,
+        2570,
+        103
+      ],
+      [
+        2451,
+        2570,
+        97
+      ]
+    ],
+    "GlassA": [
+      [
+        -5214,
+        -2560,
+        109
+      ],
+      [
+        -6149,
+        -2560,
+        97
+      ]
+    ],
+    "GlassB": [
+      [
+        -5214,
+        -3420,
+        109
+      ],
+      [
+        -6149,
+        -3420,
+        97
+      ]
+    ],
+    "Lab": [
+      [
+        -7473,
+        2490,
+        111
+      ],
+      [
+        -6911,
+        2490,
+        97
+      ]
+    ]
+  },
+  "result": "PASS"
+}

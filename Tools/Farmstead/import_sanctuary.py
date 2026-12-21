@@ -17,11 +17,18 @@ lib=ue.EditorAssetLibrary
 zero=(0,0,0)
 for key,col,metal,rough,glow in [
     ("amber",(.24,.12,.04),.28,.24,(1.1,.37,.062)),
-    ("crimson",(.31,.024,.014),.21,.45,zero),
-    ("scarlet",(.66,.065,.027),.27,.36,zero),
-    ("wing",(.54,.043,.018),.08,.56,(.092,.005,.001)),
-    ("ivory",(.86,.74,.53),.19,.39,zero),
-    ("horn",(.052,.024,.016),.34,.29,zero)]:
+    ("crimson",(.016,.022,.036),.48,.33,zero),
+    ("scarlet",(.046,.065,.098),.63,.26,zero),
+    ("wing",(.024,.028,.044),.24,.49,zero),
+    ("ivory",(.104,.137,.19),.58,.31,zero),
+    ("mane",(.018,.022,.033),.16,.41,zero),
+    ("glacier",(.08,.29,1),.18,.16,(.17,5,26)),
+    ("frost",(.032,.085,.24),.35,.27,(.016,.29,1.45)),
+    ("alloy",(.135,.165,.195),.77,.32,zero),
+    ("nickel",(.61,.59,.53),.55,.38,zero),
+    ("gilt",(.56,.29,.085),.74,.29,zero),
+    ("onyx",(.055,.066,.075),.62,.34,zero),
+    ("horn",(.045,.051,.072),.51,.25,zero)]:
     path=folder+"/M_"+key
     mat=lib.load_asset(path) if lib.does_asset_exist(path) else ue.AssetToolsHelpers.get_asset_tools().create_asset("M_"+key,folder,ue.Material,ue.MaterialFactoryNew())
     edit.delete_all_material_expressions(mat)
@@ -29,7 +36,7 @@ for key,col,metal,rough,glow in [
         vec=isinstance(value,tuple)
         node=edit.create_material_expression(mat,ue.MaterialExpressionConstant3Vector if vec else ue.MaterialExpressionConstant,-400,i*180)
         node.set_editor_property("constant" if vec else "r",ue.LinearColor(*value,1) if vec else value)
-        if key in ("wing","crimson","scarlet","ivory") and prop in ("BASE_COLOR","ROUGHNESS"):
+        if key in ("wing","crimson","scarlet","ivory","alloy","nickel","onyx","gilt") and prop in ("BASE_COLOR","ROUGHNESS"):
             # Existing UVs are in 2 m tiles. Reuse the team's worn steel, including packed roughness.
             albedo=prop=="BASE_COLOR"
             y=i*220
@@ -47,6 +54,11 @@ for key,col,metal,rough,glow in [
             edit.connect_material_expressions(blend,"",prod,"B")
             node=prod
         edit.connect_material_property(node,"",getattr(ue.MaterialProperty,"MP_"+prop))
+    if key in ("alloy","nickel","onyx","gilt","wing","crimson","scarlet"):
+        sample=edit.create_material_expression(mat,ue.MaterialExpressionTextureSample,-710,940)
+        sample.set_editor_property("texture",ue.load_asset("/Game/0_/Warehouse/Greyline/Textures/T_metal_plate_02_normaldx"))
+        sample.set_editor_property("sampler_type",ue.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+        edit.connect_material_property(sample,"RGB",ue.MaterialProperty.MP_NORMAL)
     edit.recompile_material(mat)
     assert lib.save_loaded_asset(mat,False)
     materials[key]=mat
