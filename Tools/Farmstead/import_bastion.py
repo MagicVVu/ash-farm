@@ -32,6 +32,23 @@ for key,col,metal,rough,glow in [
         vec=isinstance(value,tuple)
         node=edit.create_material_expression(mat,ue.MaterialExpressionConstant3Vector if vec else ue.MaterialExpressionConstant,-400,i*180)
         node.set_editor_property("constant" if vec else "r",ue.LinearColor(*value,1) if vec else value)
+        if key in ("porcelain","hazard","estuary") and prop in ("BASE_COLOR","ROUGHNESS"):
+            # Existing UVs are in 2 m tiles. Reuse the team's worn steel, including packed roughness.
+            albedo=prop=="BASE_COLOR"
+            y=i*220
+            def expr(cls,x,dy):
+                return edit.create_material_expression(mat,cls,x,y+dy)
+            tex=expr(ue.MaterialExpressionTextureSample,-1190,0)
+            tex.set_editor_property("texture",ue.load_asset("/Game/0_/Warehouse/Greyline/Textures/T_metal_plate_02_"+("color" if albedo else "orm")))
+            tex.set_editor_property("sampler_type",ue.MaterialSamplerType.SAMPLERTYPE_MASKS if not albedo else (ue.MaterialSamplerType.SAMPLERTYPE_COLOR if tex.get_editor_property("texture").get_editor_property("srgb") else ue.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR))
+            blend=expr(ue.MaterialExpressionLinearInterpolate,-730,0)
+            blend.set_editor_property("const_a",1.0)
+            blend.set_editor_property("const_alpha",(.53 if albedo else .36) if key!="estuary" else .12)
+            edit.connect_material_expressions(tex,"RGB" if albedo else "G",blend,"B")
+            prod=expr(ue.MaterialExpressionMultiply,-180,0)
+            edit.connect_material_expressions(node,"",prod,"A")
+            edit.connect_material_expressions(blend,"",prod,"B")
+            node=prod
         edit.connect_material_property(node,"",getattr(ue.MaterialProperty,"MP_"+prop))
     edit.recompile_material(mat)
     assert lib.save_loaded_asset(mat,False)

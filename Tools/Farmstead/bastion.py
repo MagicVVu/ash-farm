@@ -150,6 +150,16 @@ for line in (path,[path[5],(159,11),(201,-19)],[path[3],(27,18),(-7,0),path[8]])
         tin("brass",-x,y,101,3.4,7)
         tin("signal",-x,y,108,2.8,2.5)
 
+# Chamfered end covers and recessed service lights.
+for d in (-1,1):
+    for k in (-1,1):
+        box("steel",d*243,k*149,74,54,33,39,7)
+        box("hazard",d*244,k*167,68,47,4,6,1)
+        box("dark",d*207,k*161,92,51,7,8,1)
+        box("signal",d*207,k*166,92,40,3,3)
+        for j in range(3):
+            box("zinc",d*(228+j*15),k*146,95,9,12,4)
+
 
 g="BridgeFit"
 # Console depth in cm relative to the southern glazing.
@@ -282,6 +292,43 @@ for d in (-1,1):
             box("brass",x+q*46,550,57,8,128,108)
             box("dark",x,550+q*62,64,53,6,14)
 
+# Metal console shrouds, storage bins, operator inputs and side-mounted radio sets.
+for bay in (-475,0,475):
+    for col in (-1,0,1):
+        x=bay+col*141
+        box("zinc",x,222,70,136,6,16,1)
+        box("dark",x,227,71,81,5,6)
+        box("warm",x,231,71,22,2,2)
+        for k in (-1,1):
+            tin("steel",x+52*k,198,82,7,4)
+            tin("brass",x+52*k,198,86,5,3)
+        for row in range(3):
+            box("painted",x,200,13+19*row,132,42,18,1)
+            box("steel",x,222,17+19*row,32,3,4)
+    for d in (-1,1):
+        x=bay+d*203
+        box("steel",x,190,97,25,32,33,3)
+        for j in range(8): box("dark",x,207,91+2*j,17,3,1)
+        tin("dark",x,190,112,1,32)
+        for y in (234,371):
+            box("brass",bay+d*157,y,1.5,66,3,2)
+for d in (-1,1):
+    for i in range(4):
+        x=d*(985+i*157)
+        for j in range(4):
+            z=114+j*44
+            box("zinc",x,210,z,128,10,37,3)
+            box("dark",x,219,z,105,10,27,2)
+            for k in range(12):
+                box("steel",x-44+k*5,226,z,3,6,20)
+            for k in range(3):
+                box("signal" if k else "phosphor",x+27+8*k,226,z+6,4,4,4)
+        box("honey",x,224,310,106,10,5)
+    for j in range(8):
+        x=d*(344+j*92)
+        box("dark",x,1022,1.7,88,31,2,0)
+        for k in range(6):box("zinc",x+k*13-34,1022,3,4,25,2,0,21)
+
 
 g="Citadel"
 # Seed vault, offset layers of sample cassettes behind a protective cage.
@@ -298,7 +345,7 @@ for i in range(13):
         panel("brass",495,55,91,8,6)
         panel("signal",495,88,69,6,3)
         if j%2==0: panel("steel",511,62,13,20,116)
-for z in (955,1460,2070,2290):
+for z in (955,1510,2290):
     tin("steel",0,3680,z,575,63)
     loop("hazard",0,3680,z+34,575,11)
     for i in range(24):
@@ -306,7 +353,7 @@ for z in (955,1460,2070,2290):
         tin("dark",565*cos(a),3680+565*sin(a),z+58,4,87)
     loop("brass",0,3680,z+145,565,4)
 for d in (-1,1):
-    for i in range(7):
+    for i in range(-2,7):
         z=735+i*263
         x=d*(1420-80*i)
         for j in range(3):
@@ -314,21 +361,22 @@ for d in (-1,1):
             def plate(m,X,Y,Z,w,l,h,b):
                 s.box(g,m,(X,Y,Z),(w,l,h),bevel=b,rot=(0,-17*d,0))
             plate("dark",x,y,z,623,501,280,12)
-            plate("porcelain" if i!=4 else "hazard",x,y,z,674,477,256,20)
+            plate("porcelain" if i!=1 else "hazard",x,y,z,674,477,256,20)
             plate("steel",x+330*d,y,z+5,33,341,139,6)
             for q in range(4):
                 plate("zinc",x+d*(353-9*q),y,z-30+30*q,18,286,9,1)
-        plate("bone" if i!=4 else "hazard",x,2865,z,583,36,239,9)
+        plate("porcelain" if i!=1 else "hazard",x,2865,z,646,46,266,5)
         for q in (-1,1):
             for k in (-1,1):
                 X=x+224*q-25*k*d
                 Z=z+67*d*q+83*k
                 rod("dark",(X,2836,Z),(X,2850,Z),8)
                 rod("zinc",(X,2834,Z),(X,2840,Z),4)
-        plate("dark",x,2846,z,291,23,53,5)
-        plate("warm",x,2831,z,243,8,10,2)
+        plate("steel",x,2839,z,3,9,263,1)
         for k in (-1,1):
-            plate("brass",x+k*261,2847,z+k*d*80,16,32,172,2)
+            plate("steel",x+k*315,2844,z+k*d*96,7,14,251,1)
+        if i<1:
+            plate("hazard",x+150*d,2836,z+46,46,8,270,1)
     for j in range(3):
         x=d*(673+j*98)
         rod("steel",(x,3410,946),(x,3410,2450),43)
@@ -358,6 +406,54 @@ box("steel",0,3770,3730,900,72,168,22)
 for i in range(-7,8): box("zinc",i*54,3727,3730,25,17,132)
 tin("zinc",0,3770,3800,11,323)
 tin("signal",0,3770,4123,14,23)
+
+# Front inspection collar and independent ground shoes.
+for d in (-1,1):
+    box("concrete_dark",d*1610,3250,61,735,826,116,19)
+    for i in range(4):
+        x=d*(1325+i*185)
+        box("steel",x,2842,96,158,77,165,7)
+        for j in range(6): box("zinc",x,2800,48+j*19,129,12,7)
+    for i in range(3):
+        x=d*(590+i*52)
+        rod("zinc",(x,3090,940),(x,3090,2420),23)
+        for z in range(980,2400,176): tin("steel",x,3090,z,26,17)
+    for i in range(5):
+        x=d*(198+i*362)
+        box("dark",x,2817,2470,355,174,101,11)
+        box("steel",x,2740,2460,343,40,62,4)
+        box("warm",x,2760,2414,147,28,8)
+        box("steel",x,2830,3046,355,145,94,9)
+        box("zinc",x,2830,3150,6,6,128)
+        for z in (3150,3210):box("steel",x,2830,z,365,7,7)
+    for x in range(112,1060,224):
+        box("dark",d*x,2904,2750,10,18,501)
+    for z in (2570,2925): box("steel",d*547,2904,z,1080,15,10)
+    for i in range(3):
+        x=d*(905+i*118)
+        box("warm",x,3090,2900,78,22,18)
+    # Lower entrance surround, kept west of the exterior stair.
+    x=-620+d*253
+    box("steel",x,2792,145,67,60,281,7)
+    box("hazard",x,2756,141,14,14,233)
+    beam("porcelain",(-620+d*395,2785,33),(-620+d*302,2785,423),117,67)
+    box("steel",-620+d*389,2760,36,194,106,62,5)
+    box("warm",-620+d*389,2701,51,109,9,13)
+    for i in range(4):
+        box("steel",d*(760+i*123),3019,814,119,60,346,5)
+        for j in range(8):box("zinc",d*(760+i*123),2986,723+j*23,97,9,6)
+box("steel",-620,2781,425,734,80,145,11)
+box("dark",-620,2736,431,450,20,84)
+label(-620,2721,434,"04   /   SEED VAULT",39,"bone")
+box("signal",-620,2736,367,220,23,11)
+for z in (1520,1635):
+    loop("brass",0,3680,z,669,5,64)
+for i in range(32):
+    a=pi*i/16
+    x,y=sin(a),-cos(a)
+    box("tread",616*x,3680+616*y,1514,134,128,14,2,i*11.25)
+    tin("brass",666*x,3680+666*y,1515,4,121)
+    beam("steel",(545*x,3680+545*y,1409),(646*x,3680+646*y,1509),12)
 
 
 def lintel(x,y,w,h,m="steel"):
