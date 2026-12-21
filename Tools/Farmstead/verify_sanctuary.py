@@ -45,6 +45,9 @@ def exercise():
     pump=actors(world,unreal.HandPump)[0].get_actor_location()
     check("pump off axis",abs(pump.y-2930)<10 and abs(pump.x-2500)<10,True)
     for name,eye,aim in [
+        ("NorthDoor",(3980,0,2695),(4660,0,2650)),
+        ("Landing",(4607,-410,770),(4607,640,1490)),
+        ("Facade",(41,380,162),(2870,920,998)),
         ("Rampart",(-12740,0,164),(-9100,0,428)),
         ("Piston",(-10420,-203,155),(-9150,-803,477)),
         ("Front",(-8990,0,163),(4180,0,4820)),
@@ -70,7 +73,8 @@ def exercise():
     report["routes"] = {}
     failed = []
     routes = {
-        "Command": ((2700,-145), [(1,2040),(0,4395),(1,1240)]),
+        "Command": ((4607,-1500), [(1,1310),(0,4809),(1,0),(0,4130)]),
+        "Forecourt": ((2700,-145), [(1,1910)]),
         "Archive": ((4607,-1500), [(1,-392),(0,3900)]),
         "Depot": ((650,-1160), [(0,1460)]),
         "Home": ((-3285,3070), [(0,-2375)]),
@@ -92,7 +96,8 @@ def exercise():
         movement.set_movement_mode(unreal.MovementMode.MOVE_WALKING)
         yield from frames(10)
         points = report["routes"][name] = []
-        for axis, goal in path + ([(1,2040),(0,2700),(1,-145)] if name=="Command" else [(i,start_xy[i]) for i,_ in reversed(path)]):
+        back = [(0,4809),(1,1310),(0,4607),(1,-1500)] if name == "Command" else [(i,start_xy[i]) for i,_ in reversed(path)]
+        for axis, goal in path + back:
             def pos():
                 p = pawn.get_actor_location()
                 return [round(p.x),round(p.y),round(p.z)]
@@ -115,7 +120,7 @@ def exercise():
             if abs(pos()[axis]-goal) > 40 or pos()[2] < 50:
                 failed.append(name)
                 break
-        if name=="Command" and (len(points)<3 or points[2][2]<2600):
+        if name=="Command" and (len(points)<4 or points[3][2]<2600):
             failed.append(name)
         if name in ("Command","Archive") and (points[0][2] < (1600 if name == "Command" else 680) or points[-1][2] > 140):
             failed.append(name)

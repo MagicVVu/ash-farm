@@ -774,11 +774,13 @@ static void Command(UWorld* W)
     FKit K(Assembly(W));
     K.B("steel",0,3700,2498,3600,1500,44,true);
     K.B("dark",0,3700,3020,3600,1500,40,true);
-    K.B("painted",0,4450,2760,3600,25,480,true);
-    K.B("painted",-1800,3700,2760,25,1500,480,true);
-    K.B("steel",1800,3540,2760,25,1180,480,true);
-    K.B("steel",1800,4290,2920,25,320,160,true);
-    K.B("warm",1800,4290,2834,32,281,10);
+    for(int D:{-1,1})
+    {
+        K.B("painted",D*955,4450,2760,1690,25,480,true);
+        K.B("painted",D*1800,3700,2760,25,1500,480,true);
+    }
+    K.B("steel",0,4450,2920,220,25,160,true);
+    K.B("warm",0,4450,2834,190,32,10);
     K.B("steel",0,2950,2549,3600,28,58,true);
     K.B("glass",0,2950,2789,2112,8,422,true);
     for (int D:{-1,1})
@@ -805,18 +807,45 @@ static void Command(UWorld* W)
     K.B("dark",0,3120,2555,1360,82,68,true);
     for (int Bay:{-475,0,475}) for (int Side:{-1,1})
         K.B("dark",Bay+Side*97,3234,2566,54,49,9,true);
-    // Upper flight, one continuous collision plane below decorative nosings.
-    K.B("steel",2040,3765,2014,190,1577,22,true,FRotator(38.72,0,0));
-    for(int I=0;I<58;++I)
-        K.B("tread",2040,3150+I*21.21,1528+17*I,192,24,13);
-    for(int D:{-1,1})
+    // The archive landing feeds two enclosed flights behind the north wall.
+    // Use the same endpoints for the visual steps and the walkable collision.
+    auto Flight=[&K](int E0,int E1,int N,int Bottom,int Top,int Count)
     {
-        K.B("brass",2040+D*96,3765,2124,8,1564,8,true,FRotator(38.72,0,0));
-        for(int I=0;I<10;++I) K.B("steel",2040+D*96,3150+123*I,1582+98.6*I,6,6,99);
+        const double Run=FMath::Abs(E1-E0),Rise=Top-Bottom;
+        const double Roll=FMath::RadiansToDegrees(FMath::Atan2(Rise,Run))*(E1>E0?-1.:1.);
+        const FRotator Tilt(0,0,Roll);
+        const double Length=FMath::Sqrt(Run*Run+Rise*Rise);
+        K.B("steel",(E0+E1)*.5,N,(Bottom+Top)*.5-13,Length,194,21,true,Tilt);
+        for(int I=0;I<Count;++I)
+        {
+            const double T=(I+.5)/Count;
+            const double X=E0+(E1-E0)*T,H=Bottom+Rise*T;
+            K.B("tread",X,N,H-7,Run/Count+1,193,14);
+            if(I%6==0) K.B("warm",X,N,H+1,4,134,2);
+        }
+        for(int D:{-1,1})
+            K.B("brass",(E0+E1)*.5,N+D*88,(Bottom+Top)*.5+96,Length,6,6,false,Tilt);
+    };
+    Flight(-265,1190,4607,604,1694,64);
+    Flight(1190,124,4809,1694,2520,49);
+    K.B("tread",1318,4708,1682,260,400,24,true);
+    K.B("tread",0,4680,2508,252,460,24,true);
+    K.B("steel",1450,4708,1790,18,422,2780,true);
+    K.B("painted",595,4914,1790,1710,14,2780,true);
+    K.B("steel",792,4502,1700,1310,14,2600,true);
+    K.B("steel",-65,4502,1390,412,14,1960,true);
+    K.B("dark",601,4708,3060,1710,426,28,true);
+    K.B("steel",660,4708,1510,1056,8,2260,true);
+    K.B("steel",-66,4708,1390,396,8,1960,true);
+    K.B("steel",-136,4809,1780,13,202,2620,true);
+    K.B("steel",-133,4600,2640,12,215,525,true);
+    K.B("steel",132,4590,2660,12,200,504,true);
+    for(int X:{80,642,1260})
+    {
+        K.B("warm",X,4708,3043,120,246,6);
+        K.Light(X,4607,1210+X*.67,8300,550);
+        K.Light(X,4809,2830-X*.64,8300,550);
     }
-    K.B("steel",1965,4470,2508,370,260,24,true);
-    K.Rail(1965,4590,2520,370);
-    K.B("steel",2145,4470,2571,8,260,102,true);
 }
 
 static void Utilities(UWorld* W)
@@ -1439,7 +1468,7 @@ static void Archive(UWorld* W)
     }
     A.B("tread",0,816,-12,262,470,24,true);
     A.B("steel",0,1047,52,265,10,105,true);
-    A.B("steel",127,823,52,10,452,105,true);
+    A.B("steel",127,709,52,10,190,105,true);
     A.B("steel",-127,709,52,10,190,105,true);
     A.B("steel",-545,927,-315,1024,196,22,true,FRotator(0,0,-36.1));
     for(int I=0;I<36;++I)
@@ -1556,28 +1585,6 @@ static void Mill(UWorld* W)
     Command(W);
     Utilities(W);
     Archive(W);
-    // Real stair treads with a smooth sloped collision surface.
-    for (int Flight=0;Flight<3;++Flight)
-    {
-        int E=Flight*635+20,H=Flight*510;
-        for (int J=0;J<30;++J)
-            K.B("tread",E+J*21,2700,H+J*17,24,190,13);
-        K.B("steel",E+315,2700,H+242,817,182,23,true,FRotator(0,0,-38.77));
-        for (int D:{-92,92})
-        {
-            K.B("brass",E+317,2700+D,H+351,814,8,8,true,FRotator(0,0,-38.77));
-            for (int I=0;I<=5;++I) K.B("brass",E+127*I,2700+D,H+49+I*102,7,7,98);
-        }
-    }
-    K.B("steel",2069,2890,1522,302,573,23,true);
-    for(int D:{-1,1}) K.B("brass",2040+D*173,2960,1581,10,310,96,true);
-    K.Rail(2060,2610,1534,300);
-    for (int I=0;I<9;++I)
-    {
-        K.B("warm",166+I*194,2596,188+I*156,24,16,8);
-        if (I%2==0) K.Light(166+I*194,2520,207+I*156,5800,440);
-    }
-    K.Light(2020,2910,1760,5100,525);
 }
 
 // Dressing only. The continuous FarmGround underneath owns all traces and navigation.

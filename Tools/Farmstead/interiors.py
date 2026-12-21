@@ -25,7 +25,7 @@ def exercise():
     report["routes"] = {}
     failed = []
     routes = {
-        "Command": ((2700,-145), [(1,2040),(0,3410)]),
+        "Command": ((4607,-1500), [(1,1310),(0,4809),(1,0),(0,4130)]),
         "Archive": ((4607,-1500), [(1,-392),(0,3900)]),
         "Depot": ((650,-1160), [(0,1460)]),
         "Home": ((-3285,3070), [(0,-2375)]),
@@ -45,7 +45,8 @@ def exercise():
         movement.set_movement_mode(unreal.MovementMode.MOVE_WALKING)
         yield from frames(10)
         points = report["routes"][name] = []
-        for axis, goal in path + [(i,start_xy[i]) for i,_ in reversed(path)]:
+        back = [(0,4809),(1,1310),(0,4607),(1,-1500)] if name == "Command" else [(i,start_xy[i]) for i,_ in reversed(path)]
+        for axis, goal in path + back:
             def pos():
                 p = pawn.get_actor_location()
                 return [round(p.x),round(p.y),round(p.z)]
