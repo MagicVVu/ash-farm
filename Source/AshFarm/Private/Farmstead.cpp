@@ -78,6 +78,8 @@ struct FKit
             Part->SetCanEverAffectNavigation(Solid);
             Part->SetGenerateOverlapEvents(false);
             if (!Solid) Part->SetVisibleInRayTracing(false);
+            // Trim and decals sit on a separate wall or floor that already supplies occlusion.
+            if (!Solid && !bStructural) Part->SetAffectDistanceFieldLighting(false);
             Part->SetCastShadow((Solid || bStructural) && Mat!=TEXT("glass"));
         }
         return Part;
@@ -109,12 +111,12 @@ struct FKit
         Batch(M)->AddInstance(FTransform(FRotationMatrix::MakeFromX(Axis).ToQuat(),(A+End)/2,
             FVector(Axis.Size(),W,D>0?D:W)/100.));
     }
-    void Light(double E,double N,double Z,float Power,float Reach)
+    void Light(double E,double N,double Z,float Power,float Reach,FLinearColor Tint=FLinearColor(1,.56f,.22f))
     {
         auto* Lamp=NewObject<UPointLightComponent>(Owner);
         Lamp->SetupAttachment(Owner->GetRootComponent());
         Lamp->SetRelativeLocation(P(E,N,Z));
-        Lamp->SetLightColor(FLinearColor(1,.56f,.22f));
+        Lamp->SetLightColor(Tint);
         Lamp->SetIntensity(Power);
         Lamp->SetAttenuationRadius(Reach);
         Lamp->SetCastShadows(false);
@@ -609,9 +611,7 @@ static void Salvage(UWorld* W)
     A.C("brass",-321,24,235,25,26);
     A.B("wood",-329,24,49,203,138,23,true);
     for(int D:{-1,1}) for(int T:{-1,1}) A.C("rubber",-329+D*84,24+T*53,23,18,40);
-    for(int J=-6;J<=6;++J)
-        A.B(J%2?"olive":"steel",-325+J*11,24,111,12,94,97,true,FRotator(45,0,0));
-    for(int D:{-1,1}) A.B("brass",-325+D*81,24,111,25,59,59);
+    A.B("dark",-325,24,111,150,68,72,true);
     A.Desk(-470,553,422);
     A.B("dark",-470,607,213,441,17,205,true);
     for(int I=0;I<12;++I)
@@ -680,23 +680,6 @@ static void Museum(UWorld* W)
     A.B("glass",0,0,193,566,253,178,true);
     A.B("steel",0,0,283,568,255,6);
     for(int S:{-1,1}) for(int T:{-1,1}) A.B("brass",S*280,T*124,192,6,6,185);
-    // Brooklyn Bridge miniature, twin arch piers and suspended roadway.
-    A.B("slate",0,0,153,523,55,10);
-    for(int S:{-1,1})
-    {
-        for(int Y:{-40,0,40}) A.B("silt",S*126,Y,179,32,13,146);
-        A.B("silt",S*126,0,244,35,107,24);
-        for(int D:{-1,1})
-        {
-            A.Beam("brass",P(S*125,D*39,254),P(S*260,D*39,155),3);
-            for(int I=0;I<10;++I)
-            {
-                double X=I*12.6,Z=164+.56*I*I*1.6;
-                A.Beam("brass",P(S*X,D*39,Z),P(S*(X+12.6),D*39,164+.896*(I+1)*(I+1)),2.6);
-                A.B("zinc",S*X,D*39,(Z+153)/2,1.8,2,Z-153);
-            }
-        }
-    }
     for(int I=-2;I<=2;++I)
     {
         int X=I*351;
@@ -735,108 +718,94 @@ static void Museum(UWorld* W)
     A.Desk(762,-245,317);
     A.Board(758,-187,179);
 }
-static void Command(UWorld* W)
+static void Detail(UWorld* W,const TCHAR* Name,int E=0,int N=0,int Z=0,int Range=0)
 {
-    FRoom A(W,2210,3635,1534);
-    // Set the sun baffles above the landing. Neither mast nor guys cross
-    // the mill stacks on the west edge or the projecting gallery handrail.
-    A.B("rust",0,-574,403,1600,28,18);
-    for(int X=-720;X<=720;X+=144)
-        A.Beam("steel",P(X,-521,360),P(X,-593,408),10);
-    A.B("steel",336,98,471,158,161,36);
-    A.B("zinc",336,98,694,12,12,432);
-    for(int D:{-1,1})
+    const FString Path=FString::Printf(TEXT("/Game/0_/Farmstead/SM_%s.SM_%s"),Name,Name);
+    auto* Mesh=LoadObject<UStaticMesh>(nullptr,*Path);
+    if (!ensure(Mesh)) return;
+    auto* Owner=Assembly(W,P(E,N,Z));
+    auto* Part=NewObject<UStaticMeshComponent>(Owner);
+    Part->SetupAttachment(Owner->GetRootComponent());
+    Part->SetStaticMesh(Mesh);
+    Part->SetCollisionProfileName(TEXT("NoCollision"));
+    Part->SetCanEverAffectNavigation(false);
+    Part->SetGenerateOverlapEvents(false);
+    Part->SetVisibleInRayTracing(false);
+    if (Range)
     {
-        A.Beam("dark",P(336,98,751),P(336+D*235,98+D*138,456),5);
-        A.B("dark",336+D*235,98+D*138,465,37,37,23);
+        Part->SetCullDistance(Range);
+        // Keep the structural shell in Lumen. Fine dressing still receives light and casts direct shadows.
+        Part->SetAffectDistanceFieldLighting(false);
     }
-    // Only the east end is exposed. The west end meets the elevator tower.
-    A.B("dark",763,244,276,14,287,107);
-    for(int I=0;I<6;++I) A.B("zinc",777,244,236+I*16,19,270,8);
-    A.B("steel",336,98,864,17,264,15);
-    for(int J=0;J<6;++J)
-        A.B("zinc",336,217-48*J,873,199-J*18,7,8);
-    A.B("dark",-288,198,500,375,271,109);
-    A.B("rust",-288,198,560,391,286,18);
-    A.Louvres(-288,59,501,365,6);
-    A.B("oxblood",0,0,-46,1520,1040,92,true);
-    A.B("steel",0,0,430,1630,1160,47,true);
-    A.B("painted",0,509,202,1520,22,409,true);
-    for(int D:{-1,1})
-    {
-        A.B("painted",D*748,0,201,24,1030,405,true);
-        A.B("steel",D*741,0,385,33,1032,36);
-        A.Lamp(D*390,4,365,23500);
-        A.B("steel",D*390,0,390,6,6,59);
-    }
-    // Landing axis is E=2040, leaving a 224 cm clear opening.
-    for(int D:{-1,1})
-    {
-        int L=D<0?-760:-52,R=D<0?-288:760;
-        A.B("steel",(L+R)/2,-509,40,R-L,22,80,true);
-        A.B("glass",(L+R)/2,-509,225,R-L,9,291,true);
-        for(int X=L;X<R;X+=135) A.B("dark",X,-509,218,9,22,305);
-        A.B("steel",-170+D*118,-509,181,12,32,362,true);
-        A.B("steel",(L+R)/2,-509,94,R-L,27,12);
-    }
-    A.B("dark",0,-509,387,1520,31,55,true);
-    A.B("warm",-170,-527,334,120,17,8);
-    // Relief dispatch map with brass route and illuminated checkpoints.
-    A.B("wood",-730,0,188,14,547,249);
-    A.B("slate",-720,0,188,8,517,224);
-    for(int I=-5;I<=5;++I) A.B("steel",-714,I*45,188,4,3,211);
-    for(int I=-2;I<=2;++I) A.B("steel",-714,0,188+I*42,4,490,3);
-    for(int I=-3;I<=3;++I)
-    {
-        int Z=192+(I%3)*29;
-        A.B("warm",-704,I*69,Z,6,12,12);
-        if(I<3) A.Beam("brass",P(-709,I*69,Z),P(-709,I*69+69,192+((I+1)%3)*29),6);
-    }
-    A.Light(-596,0,273,9000,384);
-    A.Desk(-493,384,421);
-    A.Rack(480,441,418,5);
-    A.Board(0,477,182);
-    for(int I=-1;I<=1;++I)
-    {
-        int X=-490+I*103;
-        A.B("steel",X,389,142,91,25,81);
-        A.B("channel",X,375,146,80,6,56);
-        for(int J=-4;J<5;++J) A.B("brass",X+J*7,370,142,4,3,9+(I+J+7)*7%31);
-        A.B("tread",X,354,96,71,20,5);
-    }
-    A.B("steel",67,40,44,453,296,88,true);
-    A.B("wood",67,40,93,480,324,13,true);
-    A.B("cell",67,40,101,461,303,5);
-    for(int I=-2;I<=2;++I)
-    {
-        A.B("wood",67+I*86,-111,48,81,12,66);
-        A.B("brass",67+I*86,-119,66,29,6,5);
-        A.B("warm",67+I*86,-118,80,47,4,3);
-        A.B("wood",67+I*86,191,48,81,12,66);
-        A.B("brass",67+I*86,199,66,29,6,5);
-        A.B("warm",67+I*86,198,80,47,4,3);
-    }
-    FRandomStream City(18);
-    for(int I=-8;I<=8;++I) for(int J=-5;J<=5;++J)
-    {
-        if(I==J || J==1) continue;
-        int H=City.RandRange(3,24);
-        A.B("silt",67+I*26,40+J*26,103+H*.5,20,21,H);
-    }
-    A.B("warm",67,66,107,431,4,5);
-    for(int X:{-88,16,173}) A.C("warm",X,66,132,4,55);
-    for(int S:{-1,1})
-    {
-        A.B("brass",67+S*255,40,1,5,368,2);
-        A.B("brass",67,40+S*184,1,510,5,2);
-    }
-    A.B("dark",0,50,335,376,22,13);
-    A.B("warm",0,50,326,361,17,7);
-    A.Light(60,28,295,12000,416);
-    for(int D:{-1,1}) A.C("steel",D*157,50,367,3,74);
+    Part->RegisterComponent();
 }
 
-// East wing is a service room below the gallery, with a central load-bearing core.
+static void CampusFittings(UWorld* W)
+{
+    Detail(W,TEXT("Vault"),-620,3640,0,4600);
+    Detail(W,TEXT("Gatehouse"));
+    Detail(W,TEXT("LabFit"),2590,-7650,13,5200);
+    Detail(W,TEXT("Forge"),-3030,-912,0,7200);
+    Detail(W,TEXT("Hydro"));
+    for (int N:{-450,-2460,-4540}) Detail(W,TEXT("Habitat"),3070,N,0,6700);
+    for (int E:{-3420,-2560}) Detail(W,TEXT("Glassworks"),E,-4060,0,7300);
+    FKit K(Assembly(W));
+    for(int D:{-1,1}) K.B("dark",D*864,-9110,413,825,392,820,true);
+}
+
+static void Command(UWorld* W)
+{
+    Detail(W,TEXT("Citadel"));
+    Detail(W,TEXT("BridgeFit"),0,2950,2520,6600);
+    Detail(W,TEXT("Relief"),0,3750,2520,5200);
+    FKit K(Assembly(W));
+    K.B("steel",0,3700,2498,3600,1500,44,true);
+    K.B("dark",0,3700,3020,3600,1500,40,true);
+    K.B("painted",0,4450,2760,3600,25,480,true);
+    K.B("painted",-1800,3700,2760,25,1500,480,true);
+    K.B("steel",1800,3540,2760,25,1180,480,true);
+    K.B("steel",1800,4290,2920,25,320,160,true);
+    K.B("warm",1800,4290,2834,32,281,10);
+    K.B("steel",0,2950,2549,3600,28,58,true);
+    K.B("glass",0,2950,2789,2112,8,422,true);
+    for (int D:{-1,1})
+    {
+        K.B("dark",D*1420,2950,2760,760,22,480,true);
+        K.B("steel",D*534,2950,2789,16,31,422,true,FRotator(0,0,D*9));
+        K.B("dark",D*1230,3120,2640,550,177,240,true);
+        K.Light(D*520,3290,2865,19200,724);
+        K.Light(D*1040,4110,2850,17000,770);
+        K.Light(D*425,3000,1720,32000,800);
+    }
+    K.Light(0,3750,2895,24500,660,FLinearColor(1,.87f,.74f));
+    K.Light(0,4120,2725,9200,507,FLinearColor(.85f,.91f,1));
+    for (int D:{-1,1})
+    {
+        K.Light(D*1070,3480,2770,34400,735,FLinearColor(1,.82f,.68f));
+        K.Light(D*440,3260,2720,7200,410,FLinearColor(.43f,.83f,1));
+        K.Light(D*1160,2550,1690,98000,1050,FLinearColor(1,.82f,.67f));
+        for (int I=0;I<6;++I)
+            K.B("dark",D*819,3376-I*42,2528+I*9,186,42,16+I*18,true);
+        K.B("dark",D*819,3085,2570,186,156,102,true);
+    }
+    K.B("dark",0,3750,2561,482,263,79,true);
+    K.B("dark",0,3120,2555,1360,82,68,true);
+    for (int Bay:{-475,0,475}) for (int Side:{-1,1})
+        K.B("dark",Bay+Side*97,3234,2566,54,49,9,true);
+    // Upper flight, one continuous collision plane below decorative nosings.
+    K.B("steel",2040,3765,2014,190,1577,22,true,FRotator(38.72,0,0));
+    for(int I=0;I<58;++I)
+        K.B("tread",2040,3150+I*21.21,1528+17*I,192,24,13);
+    for(int D:{-1,1})
+    {
+        K.B("brass",2040+D*96,3765,2124,8,1564,8,true,FRotator(38.72,0,0));
+        for(int I=0;I<10;++I) K.B("steel",2040+D*96,3150+123*I,1582+98.6*I,6,6,99);
+    }
+    K.B("steel",1965,4470,2508,370,260,24,true);
+    K.Rail(1965,4590,2520,370);
+    K.B("steel",2145,4470,2571,8,260,102,true);
+}
+
 static void Utilities(UWorld* W)
 {
     FRoom A(W,2570,3750);
@@ -1039,96 +1008,6 @@ static void BayNumber(FKit& K,int E,int N,int Z)
     K.B("bone",E+99,N-18,Z,19,6,143);
     K.B("bone",E+74,N-18,Z-21,113,6,18);
     K.Beam("bone",P(E+25,N-18,Z-21),P(E+83,N-18,Z+65),7,17);
-}
-
-static void HeaderTank(FKit& K,FKit& Frame)
-{
-    // The original filter drum sits astride the transfer truss. Carry the
-    // header tank down to the archive roof on four braced steel legs.
-    constexpr int E=-895,N=3600;
-    for (int D:{-1,1})
-    {
-        for (int T:{-1,1})
-        {
-            const int X=E+D*208,Y=N+T*170;
-            Frame.B("steel",X,Y,1581,28,32,1282);
-            K.B("concrete_dark",X,Y,987,83,87,91);
-            for (int Z:{1035,1660,2170}) K.B("rust",X,Y,Z,46,53,24);
-            K.Beam("dark",P(X,Y,1050),P(E-D*208,Y,1660),17);
-            K.Beam("steel",P(X,Y,1940),P(E+D*309,N+T*225,2230),23);
-        }
-        K.B("dark",E,N+D*170,1660,480,34,32);
-    }
-    Frame.C("dark",E,N,2240,390,34);
-    K.C("tread",E,N,2262,386,10);
-    // A flared riveted shell with a narrow repair belt around the equator.
-    Frame.C("painted",E,N,2516,290,508);
-    K.C("oxblood",E,N,2380,293,75);
-    for (int H:{2290,2416,2592,2765}) K.C("zinc",E,N,H,298,11);
-    for (int J=0;J<5;++J) K.C(J%2?"steel":"zinc",E,N,2780+J*16,312-J*52,19);
-    for (int I=0;I<16;++I)
-    {
-        const double A=I*PI/8;
-        auto Rim=[&](double R,double Z,double Step=0.)
-        {
-            return P(E+R*FMath::Cos(A+Step),N+R*FMath::Sin(A+Step),Z);
-        };
-        K.Beam("steel",Rim(292,2280),Rim(292,2770),6);
-        K.Beam("dark",Rim(307,2790),Rim(55,2863),6);
-        K.Beam("steel",Rim(376,2250),Rim(376,2368),8);
-        for (int H:{2310,2368}) K.Beam(H==2368?"brass":"steel",Rim(376,H),Rim(376,H,PI/8),6);
-    }
-    // Floodlit shield faces the south gate, aligned with the freight road.
-    for (int D:{-1,1}) K.B("steel",E+D*139,N-275,2560,15,104,235);
-    BayNumber(K,E,N-319,2560);
-    K.B("dark",E,N-344,2682,393,85,19);
-    K.B("warm",E,N-362,2669,330,21,6);
-    K.Light(E,N-430,2650,7400,397);
-    K.C("dark",E,N,2883,83,56);
-    K.C("warm",E,N,2934,42,52);
-    K.C("steel",E,N,2968,67,16);
-    K.C("rust",E,N,3143,9,341);
-    for (int D:{-1,1}) K.Beam("dark",P(E+D*225,N,2794),P(E,N,3150),4);
-    K.B("steel",E,N,3205,176,12,10);
-    K.C("warm",E,N,3323,12,23);
-
-    // Utility pipes terminate at the gallery, never across its doors.
-    for (int I=0;I<2;++I)
-    {
-        int X=-1664+I*57;
-        K.C(I?"rust":"steel",X,2780,295,15,590);
-        for (int Z:{86,352,552}) K.C("zinc",X,2780,Z,21,10);
-        K.Beam("dark",P(X,2780,582),P(X+90,2820,662),23);
-        K.Beam("steel",P(X+90,2820,662),P(X+90,3088,662),23);
-    }
-    for (int D:{-1,1})
-    {
-        K.B("concrete_dark",-620+D*631,2810,40,922,16,85);
-        Frame.B("steel",-620+D*204,2789,292,40,59,582);
-        K.B("rust",-620+D*204,2755,120,43,9,210);
-        K.B("bone",-620+D*204,2747,155,40,6,26);
-        K.Beam("steel",P(-620+D*205,2790,257),P(-620+D*205,2690,332),11);
-    }
-    Frame.B("painted",-620,2736,343,514,189,19,false,FRotator(7,0,0));
-    K.B("dark",-620,2644,330,529,18,22);
-    K.B("warm",-620,2644,316,183,12,7);
-    K.Light(-620,2697,288,3500,379);
-    K.B("oxblood",-620,2806,548,2163,18,33);
-    // Wrap the projecting command deck in a proper edge girder and sun baffles.
-    K.B("dark",2220,3100,1476,1550,41,60);
-    for (int J=0;J<10;++J)
-    {
-        const int X=1516+151*J;
-        K.B("steel",X,3095,1476,11,45,65);
-        if (X>1850 && X<2240) continue;
-        Frame.B("steel",X,3079,1780,9,83,272,false,FRotator(0,16,0));
-    }
-    Frame.B("painted",2210,3034,1967,1671,127,19);
-    K.B("zinc",2210,2968,1962,1683,10,26);
-    for (int X:{1530,1830,2250,2890})
-        K.Beam("steel",P(X,3110,1870),P(X,2987,1955),11);
-    for (int X:{2750,2850,2950})
-        K.B("warm",X,3075,1477,63,12,10);
 }
 
 static void LodgeExterior(FKit& K,FKit& Frame,int N,int Style)
@@ -1641,32 +1520,6 @@ static void Mill(UWorld* W)
         K.Door(E,3266,0);
         SiloFittings(K,E);
     }
-    for (int Z:{1690,1840}) K.B("steel",-700,3600,Z,2780,158,20);
-    for (int I=0;I<18;++I) for (int V:{3529,3671})
-        K.Beam("rust",P(-2050+I*150,V,I%2?1690:1840),P(-1900+I*150,V,I%2?1840:1690),15);
-    for (int D:{-115,115}) K.B("dark",-895+D,3600,1210,28,86,1440);
-    K.C("rust",-895,3600,2050,184,374);
-    for (int H:{1890,2140,2230}) K.C("zinc",-895,3600,H,192,15);
-    K.C("dark",-895,3600,2260,208,45);
-    // Exposed conveyor return and guard rails from the grain bins to the
-    // separator, stopping either side of the round hopper and service tower.
-    K.B("dark",-700,3600,1756,2780,76,61);
-    for(int S:{-1,1})
-    {
-        const int Y=3600+S*67;
-        K.B("zinc",-1519,Y,1936,794,8,9);
-        K.B("zinc",-137,Y,1936,986,8,9);
-        for(int I=0;I<=12;++I)
-        {
-            int X=-1910+I*187;
-            if(X<-1120 || X>-630) K.B("steel",X,Y,1891,8,8,89);
-        }
-    }
-    for(int D:{-1,1})
-    {
-        K.Beam("rust",P(-895+D*115,3598,1550),P(-895+D*324,3598,1687),21);
-        K.B("zinc",-895+D*112,3444,2010,14,51,211);
-    }
     // Terraced loading hall and stair tower.
     // A sorting trolley parked beside the existing M04 receiving lane.
     FRoom Cart(W,-1460,695,0);
@@ -1690,28 +1543,6 @@ static void Mill(UWorld* W)
     Command(W);
     Utilities(W);
     Archive(W);
-    K.B("painted",911,4010,1070,1072,1510,2150,true);
-    // Rear tower contains service risers. Keep its side clear of the command room.
-    K.B("oxblood",1120,3240,1530,620,45,1120);
-    K.B("steel",2260,3910,1020,790,820,912,true);
-    K.Window(655,3246,1520,260,885);
-    K.Rail(-626,2822,613,2100);
-    K.Rail(2300,2950,588,2000);
-    for (int E:{800,1220,1530})
-    {
-        K.C("dark",E,3900,2290,61,353);
-        K.C("zinc",E,3900,2460,76,31);
-    }
-    // Staggered growing terraces on both roofs.
-    for (int I=0;I<4;++I)
-    {
-        int X=I<2?-400:2330,Y=I<2?3210+I*280:3090+(I-2)*294,Z=I<2?955:596;
-        K.B("wood",X,Y,Z,1400,204,62);
-        for (int J=-8;J<=8;++J) for (int D:{-1,1})
-            K.B(J%3?"leaf":"olive",X+J*79,Y+D*44,Z+61,65,65,66,false,FRotator(J*7,29,27));
-    }
-    for (int Y:{3190,3610,4030})
-        K.Beam("dark",P(2550,Y,1190),P(2930,Y,1520),49);
     // Real stair treads with a smooth sloped collision surface.
     for (int Flight=0;Flight<3;++Flight)
     {
@@ -1728,30 +1559,12 @@ static void Mill(UWorld* W)
     K.B("steel",2069,2890,1522,302,573,23,true);
     for(int D:{-1,1}) K.B("brass",2040+D*173,2960,1581,10,310,96,true);
     K.Rail(2060,2610,1534,300);
-    // Recessed window bays, utility risers and maintenance landings.
-    for (int E:{430,903,1320,1410}) K.C("zinc",E,3200,1110,13,2010);
-    for (int H:{388,901,1426,2010})
-    {
-        K.B("steel",966,3222,H,1050,57,19);
-        K.Window(1190,3205,H-137,390,112);
-    }
-    for (int I=0;I<8;++I) K.B("brass",517+I*139,3210,2072,6,6,98);
-    K.Rail(1090,3230,2150,1300);
-    K.Rail(2190,3060,2020,1500);
-    for (int E:{-1770,-1600})
-    {
-        K.C("rust",E,3120,666,38,1320);
-        K.B("steel",E+690,3120,1300,1400,72,72);
-        for (int Z=160;Z<1290;Z+=259) K.C("zinc",E,3120,Z,45,19);
-    }
     for (int I=0;I<9;++I)
     {
         K.B("warm",166+I*194,2596,188+I*156,24,16,8);
         if (I%2==0) K.Light(166+I*194,2520,207+I*156,5800,440);
     }
     K.Light(2020,2910,1760,5100,525);
-    FKit Frame(Assembly(W),true);
-    HeaderTank(K,Frame);
 }
 
 // Dressing only. The continuous FarmGround underneath owns all traces and navigation.
@@ -1958,6 +1771,7 @@ bool Install(UWorld* World)
     Fields(World);
     Groundwork(World);
     Campus(World);
+    CampusFittings(World);
     Mill(World);
     UE_LOG(LogAshFarm, Log, TEXT("Farmstead assembly %.2f ms"), (FPlatformTime::Seconds()-AssemblyStart)*1000.);
     return true;
