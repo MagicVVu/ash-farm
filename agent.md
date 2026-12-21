@@ -25,6 +25,8 @@
 
 ### 灰线 04 指挥塔和基地
 
+当前北端以[展翼红龙与双尖塔](Docs/Farmstead/Sanctuary/README.md)为最高轮廓。保留浅色腹鳞与赤红翼膜之间的明度差，塔冠尖拱和铜色花窗位于双爪下方。住宅上层用暖色竖窗。中轴井台已移除，取水点在水处理楼外，后续调整需复查井边的角色通路。
+
 普通农庄的北端以[双斜撑和琥珀色种子筒](Docs/Farmstead/Bastion/Tower.png)定位。南门通往塔楼的中轴和六块田保留净空。外墙用浅色护板、深钢检修缝和橙色识别带，居住空间保留木作。进入[指挥室](Docs/Farmstead/Bastion/Tactical.png)后，青色仪表和橙色路线需要区分，侧梯、桌面和护栏要分层。对照[港区近景](Docs/Farmstead/Bastion/Relief.png)检查桥索与码头。调整塔高后复测东梯往返，检查环形检修廊是否穿出楼板。详见[基地实机记录](Docs/Farmstead/Bastion/README.md)。
 
 ## 纽约四区与干涸河谷

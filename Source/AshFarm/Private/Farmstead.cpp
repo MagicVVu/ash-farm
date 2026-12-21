@@ -1,4 +1,5 @@
 #include "Farmstead.h"
+#include "HandPump.h"
 #include "AshFarm.h"
 #include "PlantBed.h"
 #include "PlantBase.h"
@@ -1655,20 +1656,10 @@ static void Groundwork(UWorld* World)
         for (int I=0;I<5;++I)
             K.B("chalk",D*274,54+I*88,3,7,60,1);
     }
-    // Pump at E -160 / N 900. Interrupted masonry ring, inset brass band and spill.
-    K.C("concrete_dark",-160,900,2,292,3);
-    K.C("silt",-160,900,3,250,3);
-    K.C("brass",-160,900,4,207,2);
-    K.C("slate",-160,900,4,202,3);
-    K.C("wetstone",-160,900,5,112,2);
-    for (int I=0;I<32;++I)
-    {
-        double A=I*PI/16.;
-        Patch(I%4?"concrete":"silt",-160+267*FMath::Sin(A),900+267*FMath::Cos(A),4,49,46,5,I*11.25);
-        if (I%4==0) K.C("brass",-160+266*FMath::Sin(A),900+266*FMath::Cos(A),7,5,1.5);
-    }
-    for (int I=0;I<15;++I)
-        K.C("wetstone",-146+Rand(-29,35),826-I*6,5.8+I*.04,Rand(8,29),.9);
+    // Paved forecourt leading to the sanctuary.
+    for (int I=0;I<8;++I) for (int J=-2;J<=2;++J)
+        Patch(J==0?"slate":"concrete",J*156,577+I*219,2,153,216,5,0);
+    for(int D:{-1,1}) K.B("brass",D*337,1343,5,5,1720,1);
     // Freight lane and worn diagonal bay markings.
     for (int I=0;I<6;++I) for (int J=0;J<9;++J)
         Patch((I+J)%4?"concrete_dark":"slate",-2300-I*280,145+J*290,0,278,288,4,R.RandRange(0,1)*180);
@@ -1772,6 +1763,19 @@ bool Install(UWorld* World)
     Groundwork(World);
     Campus(World);
     CampusFittings(World);
+    // Preserve pump identity, water and work orders. Only relocate the original yard pump.
+    for (TActorIterator<AHandPump> It(World);It;++It)
+    {
+        const FVector At=It->GetActorLocation();
+        if (FVector::DistSquared2D(At,P(-160,900,0))<FMath::Square(400.))
+        {
+            It->GetRootComponent()->SetMobility(EComponentMobility::Movable);
+            It->SetActorLocation(P(2930,2500,At.Z));
+            UE_LOG(LogAshFarm,Display,TEXT("Sanctuary pump %s"),*It->GetActorLocation().ToString());
+        }
+    }
+    Detail(World,TEXT("Sanctuary"));
+    Detail(World,TEXT("EmberWyrm"));
     Mill(World);
     UE_LOG(LogAshFarm, Log, TEXT("Farmstead assembly %.2f ms"), (FPlatformTime::Seconds()-AssemblyStart)*1000.);
     return true;
