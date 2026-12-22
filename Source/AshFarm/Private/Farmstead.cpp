@@ -1290,7 +1290,12 @@ static void Ramparts(UWorld* W,FKit& K)
             Walls->AddInstance(FTransform(FRotator(0,90,0),P(D*3970,-8900+400*I,0)));
         K.B("slate",3970*D,-2100,819,92,14000,1640,true);
         for(int N:{-9110,-6650,-2080,1260,4930})
-            Tower(4180*D,N,N==-9110||N==4930?1.16:.92);
+        {
+            // The Kings Hwy ramp runs along E=4259. Keep the northeast
+            // tower's plinth, buttresses and collision inside its west rail.
+            const int TowerEast=(D==1 && N==4930)?3780:4180*D;
+            Tower(TowerEast,N,N==-9110||N==4930?1.16:.92);
+        }
         for(int N:{-9110,4930})
         {
             int Mid=N>0?650:0;
