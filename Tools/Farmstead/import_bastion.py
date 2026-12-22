@@ -27,6 +27,8 @@ for key,col,metal,rough,glow in [
     ("hazard",(.84,.192,.016),.31,.33,zero)]:
     path=folder+"/M_"+key
     mat=lib.load_asset(path) if lib.does_asset_exist(path) else ue.AssetToolsHelpers.get_asset_tools().create_asset("M_"+key,folder,ue.Material,ue.MaterialFactoryNew())
+    if key in ("porcelain", "hazard", "screen", "signal", "honey", "phosphor"):
+        mat.set_editor_property("used_with_instanced_static_meshes",True)
     edit.delete_all_material_expressions(mat)
     for i,(value,prop) in enumerate([(col,"BASE_COLOR"),(metal,"METALLIC"),(rough,"ROUGHNESS"),(glow,"EMISSIVE_COLOR")]):
         vec=isinstance(value,tuple)

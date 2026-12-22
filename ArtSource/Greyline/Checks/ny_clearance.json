@@ -1,7 +1,7 @@
 {
   "passed": true,
   "frame": "ny_plan local XYZ in metres",
-  "faces": 3851112,
+  "faces": 3854796,
   "method": "Continuous upright rectangular clearance and projected centreline floor intervals",
   "limits": "Source geometry before FBX and text baking. Exterior and ground-floor routes. See UE Pawn sweeps separately.",
   "width_m": 0.84,

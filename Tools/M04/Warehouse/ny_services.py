@@ -92,7 +92,11 @@ def _public(p, kind):
         z = 3.8*i
         p.box("floor", 0, 2.5, z+3.71, 28, 19.5, .3)
         if i > 0:
-            p.box(wall, 0, 2.5, z+.87, 27.6, 19, 1.74)
+            # The solid sill used to put an invisible collision plane at
+            # chest height across the entire hospital/school floor.
+            for side in (-1,1):
+                p.box(wall, 0, 2.5+side*9.41, z+.87, 27.6, .18, 1.74)
+                p.box(wall, side*13.71, 2.5, z+.87, .18, 18.64, 1.74)
             p.box(trim, 0, -7.05, z+1.36, 27.4, .2, .24)
             x = p.rng.choice((-10.5, -6.3, 6.3, 10.5))
             p.beam("wood", (x-1.7, -6.65, z+1.6), (x+1.7, -6.65, z+3.6), .21)

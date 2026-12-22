@@ -42,19 +42,30 @@ LAND = {
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--parts', nargs='+')
+    parser.add_argument('--districts', action='store_true',
+                        help='Rebuild only the six occupied districts, preserving the scene manifest.')
     args = parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.unit_settings.system = 'METRIC'
     folder = ART / 'Basin'
     folder.mkdir(parents=True,exist_ok=True)
     s = Station()
-    motion = basin.build(s)
+    if args.districts:
+        import lost_city, ny_plan
+        lost_city.buildings(s, *ny_plan.lots())
+        motion = {}
+        prior = json.loads((folder/'basin.json').read_text(encoding='utf-8-sig'))
+        slots = {g["name"]:set(g["materials"]) for g in prior["groups"]}
+    else:
+        motion = basin.build(s)
     bake_labels(s)
     palette = {**PALETTE, **LAND}
     mats = {key:build_material(key, palette[key]) for key in sorted({m for g in s.groups.values() for m in g.slots})}
     coll = collection('Basin')
     groups = []
     for name,g in s.groups.items():
+        if args.districts:
+            assert set(g.slots)==slots[name], (name, set(g.slots)^slots[name])
         spec = dict(name=name,file=name+'.fbx',materials=g.slots)
         if name in motion:
             xyz,axis,speed,lift,period = motion[name]
@@ -101,8 +112,9 @@ def main():
             attr.data.foreach_set("color",[c for a in g.density for c in (a,a,a,1.)])
             mesh.color_attributes.active_color_index=0
         export_part(obj,[],folder)
-    (folder/'basin.json').write_text(json.dumps(dict(units="cm",groups=groups,materials=LAND),indent=2),
-                                     encoding='utf-8')
+    if not args.districts:
+        (folder/'basin.json').write_text(json.dumps(dict(units="cm",groups=groups,materials=LAND),indent=2),
+                                         encoding='utf-8')
     print(f'BASIN_READY {len(groups)} meshes')
 
 

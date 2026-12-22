@@ -7,7 +7,7 @@ of blocks can share the same FBX budget as a handful of detailed hero buildings.
 from math import cos, sin, tau
 from random import Random
 
-from ny_streetfront import ground_floor
+from ny_streetfront import ground_floor, stair_belt
 
 
 def _loft(d, mat, lower, upper):
@@ -272,7 +272,14 @@ def _storeys(d, r, wall, plan, base, levels, trim, parapet=True):
     roof = base+levels*3.1
     def prism(mat, bottom, top):
         _loft(d,mat,[(x,y,bottom) for x,y in plan],[(x,y,top) for x,y in plan])
-    prism(wall,base,roof)
+    if getattr(d,"stair_cut",False):
+        # The mansard is the only occupied upper band aligned with the
+        # walk-up core. Keep the original roof, with a hole at its base only.
+        assert len(plan)==4 and not parapet
+        (x0,y0),(x1,y1)=plan[0],plan[2]
+        stair_belt(d,wall,(x0+x1)/2,(y0+y1)/2,x1-x0,y1-y0,base,roof,cap=True)
+    else:
+        prism(wall,base,roof)
     _windows(d,r,plan,base,roof,wall,levels)
     prism(trim,roof,roof+.22)
     for a,b in zip(plan, plan[1:]+plan[:1]):
@@ -394,6 +401,7 @@ def _residences(d):
             ny_ruins.build(d,x,y,w,h,wall)
             continue
         pitched = style in ny_housing.DETACHED
+        d.pitched = pitched
         damage = 0
         if not pitched and home.floors>=4 and r.random()<.36:
             damage = r.randint(1,min(2,home.floors-2))
@@ -406,7 +414,10 @@ def _residences(d):
             _windows(d,r,_walls(x,y,w,h),3.6,z,wall,count)
         if damage or r.random()<.19:
             _scorch(d,r,x,y,w,h,z)
-        d.block("concrete_dark",(x,y,z+.13),(w+.41,h+.41,.28))
+        if d.stair_cut and not pitched:
+            stair_belt(d,"concrete_dark",x,y,w+.41,h+.41,z-.01,z+.27)
+        else:
+            d.block("concrete_dark",(x,y,z+.13),(w+.41,h+.41,.28))
         if pitched:
             ny_roofs.build(d,r,x,y,w,h,z+.27,style,wall)
             if home.detached:
@@ -498,7 +509,10 @@ def _tenement(d, r, x, y, w, h):
                 d.block("wood",(u-side*a*.34,front-.16,t+1.15),(1.45,.15,2.1),rot=(0,9,0))
             if i%2:
                 d.block("olive",(u+1.22,front-1.64,t-.21),(1.54,.08,2.38),rot=(4,0,0))
-        d.block("concrete",(u,v,z+.14),(a+.16,b+.71,.38))
+        if d.stair_cut:
+            stair_belt(d,"concrete",u,v,a+.16,b+.71,z-.05,z+.33)
+        else:
+            d.block("concrete",(u,v,z+.14),(a+.16,b+.71,.38))
         styles = ("corner","mansard","terrace","wing","split")
         style = styles[(d.lot[0]+2*d.lot[1]+j)%len(styles)]
         _crown(d,r,style,brick,u,v,a,b,z+.33,2,int(j==2 and style!="mansard"),historic=True)

@@ -123,6 +123,28 @@ def _panel_box(d, x, front, r):
                   ((0,.56),(.14,.56),(.29,.82),(.15,.82))],[(0,1,2,3)])
 
 
+def stair_belt(d, material, x, y, w, depth, bottom, top, cap=False):
+    """A real hole in the collision mesh. Match the rectangular well in CityStoreys."""
+    def loop(a,b,lo,hi,z):
+        return [(x+i,y+j,z) for i,j in ((a,lo),(b,lo),(b,hi),(a,hi))]
+    verts = []
+    for z in (bottom,top):
+        verts.extend(loop(-w/2,w/2,-depth/2,depth/2,z))
+        verts.extend(loop(-1.20,1.20,-1.25,2.55,z))
+    faces = []
+    for i in range(4):
+        j = (i+1)%4
+        faces.append((i,j,j+8,i+8))
+        faces.append((i,i+4,j+4,j))
+        if not cap:
+            faces.append((i+8,j+8,j+12,i+12))
+            if top-bottom < .5:
+                faces.append((j+4,i+4,i+12,j+12))
+    if cap:
+        faces.append((8,9,10,11))
+    d.surface(material,verts,faces)
+
+
 def ground_floor(d, rng, kind, wall, x, y, w, h, z, style=None):
     """Replace the bottom of a solid block. Keep the upper skyline RNG unchanged."""
     front, rear = y-h/2,y+h/2
@@ -138,7 +160,16 @@ def ground_floor(d, rng, kind, wall, x, y, w, h, z, style=None):
     if style is None:
         style = r.randrange(10)
     roof = 4.85 if kind=="times" else 3.18
-    d.block(wall,(x,y,(z+roof)/2),(w,h,z-roof))
+    # The same parcel replay is used by the UE runtime schedule. Only the
+    # district export needs a cut, not the independent surveys of its facade.
+    d.stair_cut = False
+    if getattr(d, "open_stairs", False) and kind in ("house", "row", "tenement"):
+        from ny_walkup_plans import uses_stair
+        d.stair_cut = uses_stair(x, y, kind)
+    if d.stair_cut:
+        stair_belt(d,wall,x,y,w,h,roof,z,cap=getattr(d,"pitched",False))
+    else:
+        d.block(wall,(x,y,(z+roof)/2),(w,h,z-roof))
     d.block("shop_floor" if kind in ("tenement","tower","times") else "floor",
             (x,y,.07),(w,h,.14))
     d.entry(kind if kind=="times" else f"{kind}_{style}",

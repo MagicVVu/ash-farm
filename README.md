@@ -1,5 +1,7 @@
 # Ash Farm
 
+**上楼探索**　按 `F` 进入第一人称。沿街住宅从 `STAIRS / UP` 左侧上楼，在平台右转折返。大厦入口找蓝灯标记的 `LIFT`，走近按 `E`，点击楼层即可抵达。[18 张实机图](Docs/Storeys/index.html) · [楼层与路线](Docs/Storeys/README.md) · [启动建筑巡览](查看建筑内饰.cmd)
+
 **街屋墙面与射击破窗**　[十二种墙面与射击前后实机对照](Docs/Wallcoverings/index.html)。按 `F` 进入第一人称，在 ARMORY 补给箱前按 `E` 领取武器。按 `2` 切到卡宾枪，瞄准玻璃后按鼠标左键击碎窗格。`H` 只用于治疗。
 
 **帝国大厦的盘塔巨蛇**　[Spire Viper 实机图](Docs/NightWatch/Fieldbook.html#spire-viper) · [战斗说明](Tools/CitySiege/SpireViper.md)。从曼哈顿帝国大厦西侧广场接近，看到颈褶张开就往侧面走出亮绿色的圈。等毒液消散再回到原位。命中蛇头、颈部或盘绕的蛇身都能削减同一条生命值。

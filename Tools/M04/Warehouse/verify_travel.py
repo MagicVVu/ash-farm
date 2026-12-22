@@ -61,8 +61,10 @@ def walks():
     sys.path.insert(0, str(Path(ue.Paths.project_dir())/"Tools/M04/Warehouse"))
     try:
         from verify_expedition import routes, doorways
+        import ny_storeys
         paths, _ = routes()
         entries = doorways()
+        walks_with_stairs = [b for b in ny_storeys.read() if b["kind"]==0]
     finally:
         sys.path.pop(0)
     # The player walks the first route directly from the level's PlayerStart.
@@ -96,6 +98,21 @@ def walks():
                  "camp","stadium","fire","house_4","tower_8","tenement_2","lookout",
                  *(f"row_{n}" for n in range(10))):
         route = next(path for name,path in entries.items() if name.endswith(" "+kind))
+        if kind.startswith(("house_", "tenement_", "row_")):
+            # The old centreline endpoint is now inside the stair spine.
+            # Walk down the side aisle to the same depth instead. Coordinates
+            # in this test are author (east, north), unlike the UE schedule.
+            for home in walks_with_stairs:
+                _,north,east,z,depth,_,_ = home["stops"][0]
+                t = math.radians(home["yaw"])
+                c,s = math.cos(t),math.sin(t)
+                def local(x,y):
+                    return (east+x*s+y*c,north+x*c-y*s,z)
+                if math.dist(local(-depth/2,0),route[-2])<1:
+                    # The tenement pharmacy has a counter on the left.
+                    aisle = 216 if kind=="tenement_2" else -229
+                    route = route[:-1]+[local(-318,0),local(-270,aisle),local(63,aisle)]
+                    break
         yield "Interior_"+kind,route+route[-2::-1]
 
 
@@ -110,7 +127,15 @@ def test():
     pawn=game.get_player_pawn(world,0)
     boom=pawn.get_component_by_class(ue.SpringArmComponent)
     camera=pawn.get_component_by_class(ue.CameraComponent)
+    # Sample on the first frames. GreylineMovingMesh stops updating the
+    # transforms of distant props after its 0.5 s visibility grace period.
+    animated=game.get_all_actors_of_class(world,ue.GreylineMovingMesh)
+    def orientation(actor):
+        r=actor.get_actor_rotation()
+        return (round(r.roll,3),round(r.pitch,3),round(r.yaw,3))
+    samples=[orientation(a) for a in animated]
     yield from frames(25)
+    yield from wait_for(lambda: game.get_game_state(world).get_editor_property("minute")>=361,150)
     def pose():
         return [round(boom.get_editor_property('target_arm_length'),1),
                 round(boom.get_world_rotation().pitch,1),
@@ -125,11 +150,6 @@ def test():
     yield from frames(6)
     report['travel_camera']=pose()
     assert report['travel_camera']==[325,-7,0,90],report['travel_camera']
-    animated=game.get_all_actors_of_class(world,ue.GreylineMovingMesh)
-    def orientation(actor):
-        r=actor.get_actor_rotation()
-        return (round(r.roll,3),round(r.pitch,3),round(r.yaw,3))
-    samples=[orientation(a) for a in animated]
     game.set_global_time_dilation(world,4)
     yield from frames(25)
     report['moving']=[a.static_mesh_component.static_mesh.get_name() for a,q in zip(animated,samples)

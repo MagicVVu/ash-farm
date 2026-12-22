@@ -26,6 +26,7 @@ suites = {
     "Traversal": "Traversal/verify_main.py",
     "Arsenal": "Arsenal/verify_main.py",
     "Glazing": "M04/Warehouse/verify_glazing.py",
+    "Storeys": "M04/Warehouse/verify_storeys.py",
     "Wallcoverings": "M04/Warehouse/verify_wallpapers.py",
     "Combat": "Combat/verify_pie.py",
     "Rover": "Rover/verify_main.py",

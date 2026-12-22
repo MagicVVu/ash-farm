@@ -93,6 +93,8 @@
 
 ![从街边透过受损外墙看到室内](Docs/Look/CityEntrance.png)
 
+多层建筑在 Main 游玩时加载上层。沿街住宅从门外能看见[楼梯入口](Docs/Storeys/Entrance.png)，上行看清踏步铜边和转向，下行看清[顶层护栏和梯井](Docs/Storeys/TopLanding.png)。大厦在门内以[蓝色灯柱](Docs/Storeys/LiftEntrance.png)和黄黑踏板标出电梯，检查[楼层面板](Docs/Storeys/LiftPanel.png)的当前层和首层、顶层按钮。到站时视线朝走廊，两侧留出绕行空间。按[实机路线](Docs/Storeys/README.md)复查楼层进出、房间照明、门牌与家具。上层沿用本页材质和破损程度，保持街上看到的退台与天际线。
+
 从街对面先辨认招牌，再看墙面裂纹、窗框、外挂冷凝机和变形的阳台栏杆。每跨窗格对齐原有窗间墙，保留受损窗、断电窗和零星亮窗的差别。靠近门边能看到铆钉、褪色的门牌和民防告示。室内让工位保留最亮的局部，后间的床铺、墙报和走线在暗处仍有轮廓。
 
 街屋按栋随机分配[十二种旧墙面](Docs/Wallcoverings/index.html)，同一栋的窗间墙和转角材质要连续，相邻楼栋尽量错开。剥落漆面、灰泥、锈铁皮、风化木板和外露钢筋都保留积灰。固定种子 423 让重新进城后外观稳定。移动街屋时按[材质和地块清单](ArtSource/Greyline/Wallcoverings/README.md)重建分配图。用[清晨](Docs/Wallcoverings/NorthDawn.png)、[正午](Docs/Wallcoverings/NorthCorner.png)和[黄昏](Docs/Wallcoverings/NorthSunset.png)的同机位检查背光面细节和招牌对比度。
@@ -103,6 +105,8 @@
 | --- | --- | --- |
 | 街屋立面 | 相邻楼栋可辨认出不同表面，门牌、招牌文字朝向正确，窗框与阳台不遮住入口 | [整排店面](Docs/Wallcoverings/CityShopRow.png) · [门边对讲机](Docs/Look/CityDoorbell.png) · [上层窗带](Docs/Wallcoverings/CityUpperWindows.png) |
 | 街屋夜景 | 从街上能找得到门，室内能分清前后铺位和两盏工作灯 | [街边](Docs/Wallcoverings/CityShopNight.png) · [宿舍](Docs/Look/CityHomeNight.png) |
+| 街屋上层 | 数字门牌与楼层一致，起居区保留暖色木作，育苗架和叶片在冷光下分层 | [二层门牌](Docs/Storeys/SecondLeft.png) · [休息室](Docs/Storeys/SecondLounge.png) · [四层育苗间](Docs/Storeys/TopRoom.png) |
+| 大厦和公共设施上层 | 办公桌、床头设备和讲台形成不同的视觉中心，桌椅避开门口和电梯回程 | [办公楼](Docs/Storeys/OfficeRoom.png) · [病房](Docs/Storeys/HospitalRoom.png) · [教室](Docs/Storeys/SchoolRoom.png) |
 | 普通街屋 | 门头与室内用途相符，铺位、货架、修理台避开中央通道。冷暖灯指引工作区和后间 | [洗衣铺](Docs/Look/CityLaundry.png) · [杂货铺](Docs/Look/CityMarket.png) · [药房](Docs/Look/CityPharmacy.png) · [无线电](Docs/Look/CityRadio.png) · [食堂](Docs/Look/CityKitchen.png) |
 | 住所与补给 | 床架、书本、旧屏幕、幼苗和水表按人物尺度布置，留出磨损和使用痕迹 | [旧书室](Docs/Look/CityLibrary.png) · [宿舍](Docs/Look/CityDorm.png) · [休息厅](Docs/Look/CityLounge.png) · [育苗间](Docs/Look/CitySeedlings.png) · [净水站](Docs/Look/CityPurifier.png) |
 | 曼哈顿地标 | 撤离厅的铜质罗盘、检修车、通信中继环、印刷机与演播室镜头各自形成视觉中心。入夜仍能辨明出口和设施 | [帝国](Docs/Look/CityEmpireHall.png) · [夜间](Docs/Look/CityHallNight.png) · [克莱斯勒](Docs/Look/CityChryslerHall.png) · [世贸](Docs/Look/CityTradeHall.png) · [熨斗](Docs/Look/CityFlatironHall.png) · [时代广场](Docs/Look/CityStudio.png) |

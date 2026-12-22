@@ -1,0 +1,2591 @@
+{
+  "engine": "5.8.4-58902052+++UE5+Release-5.8",
+  "checks": [
+    {
+      "check": "Main",
+      "actual": "/Game/0_/Maps/Main.Main",
+      "expected": "/Game/0_/Maps/Main.Main"
+    },
+    {
+      "check": "Brooklyn test storeys",
+      "actual": 4,
+      "expected": 4
+    },
+    {
+      "check": "first person",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "WingA E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "WingA close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "WingA faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "WingA E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "WingA close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "WingA faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "WingB E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "WingB close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "WingB faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "WingB E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "WingB close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "WingB faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Office E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Office close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Office faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Office E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Office close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Office faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Empire E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Empire close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Empire faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Empire E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Empire close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Empire faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Empire E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Empire close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Empire faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Trade E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Trade close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Trade faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Trade E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Trade close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Trade faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Trade E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Trade close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Trade faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Chrysler E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Chrysler close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Chrysler faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Chrysler E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Chrysler close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Chrysler faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Flatiron E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Flatiron close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Flatiron faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Flatiron E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Flatiron close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Flatiron faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Times E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Times close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Times faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Times E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Times close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Times faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Hospital E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Hospital close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Hospital faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Hospital E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Hospital close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Hospital faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "School E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "School close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "School faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "School E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "School close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "School faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Station E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Station close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Station faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Station E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Station close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Station faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Fire E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Fire close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Fire faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Fire E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Fire close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Fire faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Terminal E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Terminal close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Terminal faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Terminal E",
+      "actual": "CityLift",
+      "expected": "CityLift"
+    },
+    {
+      "check": "Terminal close panel",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Terminal faces out",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "all storey routes",
+      "actual": [],
+      "expected": []
+    },
+    {
+      "check": "district clearance",
+      "actual": 0,
+      "expected": 0
+    }
+  ],
+  "screenshots": [
+    "Entrance.png",
+    "Stairs.png",
+    "SecondRight.png",
+    "SecondLounge.png",
+    "SecondAnnex.png",
+    "SecondLeft.png",
+    "Top.png",
+    "TopRoom.png",
+    "TopLanding.png",
+    "WingA.png",
+    "WingB.png",
+    "LiftEntrance.png",
+    "Office.png",
+    "OfficeRoom.png",
+    "OfficeRear.png",
+    "OfficePad.png",
+    "LiftPanel.png",
+    "Empire.png",
+    "EmpireRoom.png",
+    "EmpirePad.png",
+    "Trade.png",
+    "Chrysler.png",
+    "Flatiron.png",
+    "Times.png",
+    "TimesRoom.png",
+    "TimesPad.png",
+    "Hospital.png",
+    "HospitalRoom.png",
+    "HospitalPad.png",
+    "School.png",
+    "SchoolRoom.png",
+    "SchoolRear.png",
+    "SchoolPad.png",
+    "Station.png",
+    "StationRoom.png",
+    "StationPad.png",
+    "Fire.png",
+    "Terminal.png",
+    "TerminalRoom.png",
+    "TerminalPad.png"
+  ],
+  "lighting": {},
+  "routes": {
+    "Brooklyn": {
+      "building": "Brooklyn / Lounge",
+      "yaw": -0.0,
+      "index": null,
+      "points": [
+        {
+          "stage": "threshold",
+          "feet": [
+            3296.4,
+            6416.8,
+            16.2
+          ],
+          "target": [
+            3305.3128662109375,
+            6416.81787109375,
+            14.0
+          ]
+        },
+        {
+          "stage": "corridor",
+          "feet": [
+            3768.1,
+            6357.8,
+            16.2
+          ],
+          "target": [
+            3776.255859375,
+            6356.81787109375,
+            14.0
+          ]
+        },
+        {
+          "stage": "start 2",
+          "feet": [
+            3857.5,
+            6356.9,
+            16.2
+          ],
+          "target": [
+            3866.255859375,
+            6356.81787109375,
+            14.0
+          ]
+        },
+        {
+          "stage": "halfway up 2",
+          "feet": [
+            4219.6,
+            6356.8,
+            189.1
+          ],
+          "target": [
+            4228.255859375,
+            6356.81787109375,
+            187.0
+          ]
+        },
+        {
+          "stage": "turn up 2",
+          "feet": [
+            4227.7,
+            6468.5,
+            189.1
+          ],
+          "target": [
+            4228.255859375,
+            6476.81787109375,
+            187.0
+          ]
+        },
+        {
+          "stage": "arrive 2",
+          "feet": [
+            3849.7,
+            6476.6,
+            362.2
+          ],
+          "target": [
+            3841.255859375,
+            6476.81787109375,
+            360.0
+          ]
+        },
+        {
+          "stage": "SecondLounge door",
+          "feet": [
+            3513.0,
+            6418.3,
+            362.2
+          ],
+          "target": [
+            3504.2938639322915,
+            6416.81787109375,
+            360.0
+          ]
+        },
+        {
+          "stage": "SecondLounge inside",
+          "feet": [
+            3504.5,
+            6072.4,
+            362.2
+          ],
+          "target": [
+            3504.2938639322915,
+            6063.81787109375,
+            360.0
+          ]
+        },
+        {
+          "stage": "SecondLounge out",
+          "feet": [
+            3504.3,
+            6408.6,
+            362.2
+          ],
+          "target": [
+            3504.2938639322915,
+            6416.81787109375,
+            360.0
+          ]
+        },
+        {
+          "stage": "SecondAnnex door",
+          "feet": [
+            3504.3,
+            6408.6,
+            362.2
+          ],
+          "target": [
+            3504.2938639322915,
+            6416.81787109375,
+            360.0
+          ]
+        },
+        {
+          "stage": "SecondAnnex inside",
+          "feet": [
+            3504.3,
+            6760.9,
+            362.2
+          ],
+          "target": [
+            3504.2938639322915,
+            6769.81787109375,
+            360.0
+          ]
+        },
+        {
+          "stage": "SecondAnnex out",
+          "feet": [
+            3504.3,
+            6424.7,
+            362.2
+          ],
+          "target": [
+            3504.2938639322915,
+            6416.81787109375,
+            360.0
+          ]
+        },
+        {
+          "stage": "cross 2",
+          "feet": [
+            3832.9,
+            6358.5,
+            362.2
+          ],
+          "target": [
+            3841.255859375,
+            6356.81787109375,
+            360.0
+          ]
+        },
+        {
+          "stage": "start 3",
+          "feet": [
+            3857.9,
+            6357.2,
+            362.2
+          ],
+          "target": [
+            3866.255859375,
+            6356.81787109375,
+            360.0
+          ]
+        },
+        {
+          "stage": "halfway up 3",
+          "feet": [
+            4219.7,
+            6356.8,
+            534.7
+          ],
+          "target": [
+            4228.255859375,
+            6356.81787109375,
+            532.5
+          ]
+        },
+        {
+          "stage": "turn up 3",
+          "feet": [
+            4227.7,
+            6468.5,
+            534.7
+          ],
+          "target": [
+            4228.255859375,
+            6476.81787109375,
+            532.5
+          ]
+        },
+        {
+          "stage": "arrive 3",
+          "feet": [
+            3849.9,
+            6476.6,
+            707.1
+          ],
+          "target": [
+            3841.255859375,
+            6476.81787109375,
+            705.0
+          ]
+        },
+        {
+          "stage": "cross 3",
+          "feet": [
+            3841.9,
+            6365.1,
+            707.1
+          ],
+          "target": [
+            3841.255859375,
+            6356.81787109375,
+            705.0
+          ]
+        },
+        {
+          "stage": "start 4",
+          "feet": [
+            3857.9,
+            6359.6,
+            707.1
+          ],
+          "target": [
+            3866.255859375,
+            6356.81787109375,
+            705.0
+          ]
+        },
+        {
+          "stage": "halfway up 4",
+          "feet": [
+            4219.7,
+            6356.9,
+            862.2
+          ],
+          "target": [
+            4228.255859375,
+            6356.81787109375,
+            860.0
+          ]
+        },
+        {
+          "stage": "turn up 4",
+          "feet": [
+            4227.7,
+            6468.5,
+            862.2
+          ],
+          "target": [
+            4228.255859375,
+            6476.81787109375,
+            860.0
+          ]
+        },
+        {
+          "stage": "arrive 4",
+          "feet": [
+            3849.8,
+            6476.6,
+            1017.2
+          ],
+          "target": [
+            3841.255859375,
+            6476.81787109375,
+            1015.0
+          ]
+        },
+        {
+          "stage": "cross 4",
+          "feet": [
+            3841.9,
+            6365.1,
+            1017.2
+          ],
+          "target": [
+            3841.255859375,
+            6356.81787109375,
+            1015.0
+          ]
+        },
+        {
+          "stage": "TopRoom door",
+          "feet": [
+            3529.0,
+            6415.4,
+            1017.2
+          ],
+          "target": [
+            3520.2938639322915,
+            6416.81787109375,
+            1015.0
+          ]
+        },
+        {
+          "stage": "TopRoom inside",
+          "feet": [
+            3520.5,
+            6761.2,
+            1017.2
+          ],
+          "target": [
+            3520.2938639322915,
+            6769.81787109375,
+            1015.0
+          ]
+        },
+        {
+          "stage": "TopRoom out",
+          "feet": [
+            3520.3,
+            6425.0,
+            1017.2
+          ],
+          "target": [
+            3520.2938639322915,
+            6416.81787109375,
+            1015.0
+          ]
+        },
+        {
+          "stage": "top return",
+          "feet": [
+            3832.8,
+            6358.6,
+            1017.2
+          ],
+          "target": [
+            3841.255859375,
+            6356.81787109375,
+            1015.0
+          ]
+        },
+        {
+          "stage": "return 3",
+          "feet": [
+            3840.7,
+            6468.4,
+            1017.2
+          ],
+          "target": [
+            3841.255859375,
+            6476.81787109375,
+            1015.0
+          ]
+        },
+        {
+          "stage": "halfway down 3",
+          "feet": [
+            4219.4,
+            6476.6,
+            862.1
+          ],
+          "target": [
+            4228.255859375,
+            6476.81787109375,
+            860.0
+          ]
+        },
+        {
+          "stage": "turn down 3",
+          "feet": [
+            4227.6,
+            6365.1,
+            862.1
+          ],
+          "target": [
+            4228.255859375,
+            6356.81787109375,
+            860.0
+          ]
+        },
+        {
+          "stage": "descend 3",
+          "feet": [
+            3849.8,
+            6357.0,
+            707.1
+          ],
+          "target": [
+            3841.255859375,
+            6356.81787109375,
+            705.0
+          ]
+        },
+        {
+          "stage": "return 2",
+          "feet": [
+            3841.8,
+            6468.5,
+            707.1
+          ],
+          "target": [
+            3841.255859375,
+            6476.81787109375,
+            705.0
+          ]
+        },
+        {
+          "stage": "halfway down 2",
+          "feet": [
+            4219.7,
+            6476.6,
+            534.5
+          ],
+          "target": [
+            4228.255859375,
+            6476.81787109375,
+            532.5
+          ]
+        },
+        {
+          "stage": "turn down 2",
+          "feet": [
+            4227.7,
+            6365.1,
+            534.5
+          ],
+          "target": [
+            4228.255859375,
+            6356.81787109375,
+            532.5
+          ]
+        },
+        {
+          "stage": "descend 2",
+          "feet": [
+            3849.8,
+            6357.0,
+            362.1
+          ],
+          "target": [
+            3841.255859375,
+            6356.81787109375,
+            360.0
+          ]
+        },
+        {
+          "stage": "return 1",
+          "feet": [
+            3841.9,
+            6468.5,
+            362.1
+          ],
+          "target": [
+            3841.255859375,
+            6476.81787109375,
+            360.0
+          ]
+        },
+        {
+          "stage": "halfway down 1",
+          "feet": [
+            4219.6,
+            6476.6,
+            189.2
+          ],
+          "target": [
+            4228.255859375,
+            6476.81787109375,
+            187.0
+          ]
+        },
+        {
+          "stage": "turn down 1",
+          "feet": [
+            4227.7,
+            6365.1,
+            189.2
+          ],
+          "target": [
+            4228.255859375,
+            6356.81787109375,
+            187.0
+          ]
+        },
+        {
+          "stage": "descend 1",
+          "feet": [
+            3849.8,
+            6357.0,
+            16.1
+          ],
+          "target": [
+            3841.255859375,
+            6356.81787109375,
+            14.0
+          ]
+        },
+        {
+          "stage": "exit hall",
+          "feet": [
+            3313.8,
+            6415.9,
+            16.1
+          ],
+          "target": [
+            3305.3128662109375,
+            6416.81787109375,
+            14.0
+          ]
+        },
+        {
+          "stage": "street",
+          "feet": [
+            2996.4,
+            6416.8,
+            14.1
+          ],
+          "target": [
+            2988.3128662109375,
+            6416.81787109375,
+            10.6
+          ]
+        }
+      ]
+    },
+    "WingA": {
+      "building": "Queens / Lounge",
+      "yaw": -176.63414001464844,
+      "index": 2,
+      "points": [
+        {
+          "stage": "lobby",
+          "feet": [
+            48994.3,
+            54163.2,
+            16.2
+          ],
+          "target": [
+            48994.3203125,
+            54163.21875,
+            14.0
+          ]
+        },
+        {
+          "stage": "stop 2 level 3",
+          "feet": [
+            48275.4,
+            54551.7,
+            707.1
+          ],
+          "target": [
+            48275.40625,
+            54551.73046875,
+            705.0
+          ]
+        },
+        {
+          "stage": "room",
+          "feet": [
+            48376.4,
+            54557.7,
+            707.1
+          ],
+          "target": [
+            48385.21649876257,
+            54558.18873993521,
+            705.0
+          ]
+        },
+        {
+          "stage": "back to lift",
+          "feet": [
+            48283.5,
+            54552.2,
+            707.1
+          ],
+          "target": [
+            48275.40625,
+            54551.73046875,
+            705.0
+          ]
+        },
+        {
+          "stage": "stop 0 level 1",
+          "feet": [
+            48994.3,
+            54163.2,
+            16.1
+          ],
+          "target": [
+            48994.3203125,
+            54163.21875,
+            14.0
+          ]
+        }
+      ]
+    },
+    "WingB": {
+      "building": "Queens / Lounge",
+      "yaw": -176.63414001464844,
+      "index": 3,
+      "points": [
+        {
+          "stage": "lobby",
+          "feet": [
+            48994.3,
+            54163.2,
+            16.2
+          ],
+          "target": [
+            48994.3203125,
+            54163.21875,
+            14.0
+          ]
+        },
+        {
+          "stage": "stop 3 level 3",
+          "feet": [
+            48325.9,
+            53693.1,
+            707.1
+          ],
+          "target": [
+            48325.90625,
+            53693.109375,
+            705.0
+          ]
+        },
+        {
+          "stage": "room",
+          "feet": [
+            48426.8,
+            53699.0,
+            707.1
+          ],
+          "target": [
+            48435.71649876257,
+            53699.56764618521,
+            705.0
+          ]
+        },
+        {
+          "stage": "back to lift",
+          "feet": [
+            48334.3,
+            53693.6,
+            707.1
+          ],
+          "target": [
+            48325.90625,
+            53693.109375,
+            705.0
+          ]
+        },
+        {
+          "stage": "stop 0 level 1",
+          "feet": [
+            48994.3,
+            54163.2,
+            16.1
+          ],
+          "target": [
+            48994.3203125,
+            54163.21875,
+            14.0
+          ]
+        }
+      ]
+    },
+    "Office": {
+      "building": "Downtown Office",
+      "yaw": 0.0,
+      "index": 17,
+      "points": [
+        {
+          "stage": "lobby",
+          "feet": [
+            43085.0,
+            -35745.0,
+            16.1
+          ],
+          "target": [
+            43085.0,
+            -35745.0,
+            14.0
+          ]
+        },
+        {
+          "stage": "lift approach",
+          "feet": [
+            42982.4,
+            -35745.0,
+            16.1
+          ],
+          "target": [
+            42974.0,
+            -35745.0,
+            14.0
+          ]
+        },
+        {
+          "stage": "enter pad",
+          "feet": [
+            43076.9,
+            -35745.0,
+            16.1
+          ],
+          "target": [
+            43085.0,
+            -35745.0,
+            14.0
+          ]
+        },
+        {
+          "stage": "stop 17 level 18",
+          "feet": [
+            43769.5,
+            -36082.8,
+            7405.2
+          ],
+          "target": [
+            43769.4765625,
+            -36082.796875,
+            7403.025390625
+          ]
+        },
+        {
+          "stage": "room",
+          "feet": [
+            43668.3,
+            -36082.8,
+            7405.2
+          ],
+          "target": [
+            43659.4765625,
+            -36082.796875,
+            7403.025390625
+          ]
+        },
+        {
+          "stage": "OfficeRoom door",
+          "feet": [
+            43480.8,
+            -36082.8,
+            7405.2
+          ],
+          "target": [
+            43471.82775878906,
+            -36082.796875,
+            7403.025390625
+          ]
+        },
+        {
+          "stage": "OfficeRoom inside",
+          "feet": [
+            43472.1,
+            -36392.0,
+            7405.2
+          ],
+          "target": [
+            43471.82775878906,
+            -36400.796875,
+            7403.025390625
+          ]
+        },
+        {
+          "stage": "OfficeRoom out",
+          "feet": [
+            43471.8,
+            -36091.5,
+            7405.2
+          ],
+          "target": [
+            43471.82775878906,
+            -36082.796875,
+            7403.025390625
+          ]
+        },
+        {
+          "stage": "outside cab",
+          "feet": [
+            43651.2,
+            -36083.2,
+            7405.2
+          ],
+          "target": [
+            43659.4765625,
+            -36082.796875,
+            7403.025390625
+          ]
+        },
+        {
+          "stage": "OfficeRear turn",
+          "feet": [
+            43696.8,
+            -35948.6,
+            7405.2
+          ],
+          "target": [
+            43699.4765625,
+            -35940.796875,
+            7403.025390625
+          ]
+        },
+        {
+          "stage": "OfficeRear behind lift",
+          "feet": [
+            44058.6,
+            -35941.0,
+            7405.2
+          ],
+          "target": [
+            44067.12536621094,
+            -35940.796875,
+            7403.025390625
+          ]
+        },
+        {
+          "stage": "OfficeRear inside",
+          "feet": [
+            44066.7,
+            -35772.9,
+            7405.2
+          ],
+          "target": [
+            44067.12536621094,
+            -35764.796875,
+            7403.025390625
+          ]
+        },
+        {
+          "stage": "OfficeRear out",
+          "feet": [
+            44067.1,
+            -35932.4,
+            7405.2
+          ],
+          "target": [
+            44067.12536621094,
+            -35940.796875,
+            7403.025390625
+          ]
+        },
+        {
+          "stage": "OfficeRear pass",
+          "feet": [
+            43707.4,
+            -35940.6,
+            7405.2
+          ],
+          "target": [
+            43699.4765625,
+            -35940.796875,
+            7403.025390625
+          ]
+        },
+        {
+          "stage": "OfficeRear return",
+          "feet": [
+            43662.1,
+            -36075.0,
+            7405.2
+          ],
+          "target": [
+            43659.4765625,
+            -36082.796875,
+            7403.025390625
+          ]
+        },
+        {
+          "stage": "back to lift",
+          "feet": [
+            43761.2,
+            -36082.2,
+            7405.2
+          ],
+          "target": [
+            43769.4765625,
+            -36082.796875,
+            7403.025390625
+          ]
+        },
+        {
+          "stage": "stop 0 level 1",
+          "feet": [
+            43085.0,
+            -35745.0,
+            16.2
+          ],
+          "target": [
+            43085.0,
+            -35745.0,
+            14.0
+          ]
+        }
+      ]
+    },
+    "Empire": {
+      "building": "Empire State",
+      "yaw": 0.0,
+      "index": 50,
+      "points": [
+        {
+          "stage": "lobby",
+          "feet": [
+            87275.0,
+            -40614.0,
+            14.9
+          ],
+          "target": [
+            87275.0,
+            -40614.0,
+            12.800000190734863
+          ]
+        },
+        {
+          "stage": "stop 50 level 51",
+          "feet": [
+            88000.0,
+            -40800.0,
+            13012.2
+          ],
+          "target": [
+            88000.0,
+            -40800.0,
+            13010.0
+          ]
+        },
+        {
+          "stage": "room",
+          "feet": [
+            87898.1,
+            -40800.0,
+            13012.2
+          ],
+          "target": [
+            87890.0,
+            -40800.0,
+            13010.0
+          ]
+        },
+        {
+          "stage": "EmpireRoom open plan",
+          "feet": [
+            87931.3,
+            -40800.0,
+            13012.2
+          ],
+          "target": [
+            87940.0,
+            -40800.0,
+            13010.0
+          ]
+        },
+        {
+          "stage": "outside cab",
+          "feet": [
+            87898.6,
+            -40800.0,
+            13012.2
+          ],
+          "target": [
+            87890.0,
+            -40800.0,
+            13010.0
+          ]
+        },
+        {
+          "stage": "back to lift",
+          "feet": [
+            87991.6,
+            -40800.0,
+            13012.2
+          ],
+          "target": [
+            88000.0,
+            -40800.0,
+            13010.0
+          ]
+        },
+        {
+          "stage": "stop 25 level 26",
+          "feet": [
+            88000.0,
+            -40800.0,
+            6761.1
+          ],
+          "target": [
+            88000.0,
+            -40800.0,
+            6758.96533203125
+          ]
+        },
+        {
+          "stage": "stop 0 level 1",
+          "feet": [
+            87275.0,
+            -40614.0,
+            15.0
+          ],
+          "target": [
+            87275.0,
+            -40614.0,
+            12.800000190734863
+          ]
+        }
+      ]
+    },
+    "Trade": {
+      "building": "One World Trade",
+      "yaw": 0.0,
+      "index": 56,
+      "points": [
+        {
+          "stage": "lobby",
+          "feet": [
+            51265.0,
+            -54950.0,
+            14.9
+          ],
+          "target": [
+            51265.0,
+            -54950.0,
+            12.800000190734863
+          ]
+        },
+        {
+          "stage": "stop 56 level 57",
+          "feet": [
+            52000.0,
+            -55200.0,
+            13376.4
+          ],
+          "target": [
+            52000.0,
+            -55200.0,
+            13374.2119140625
+          ]
+        },
+        {
+          "stage": "room",
+          "feet": [
+            51898.7,
+            -55200.0,
+            13376.4
+          ],
+          "target": [
+            51890.0,
+            -55200.0,
+            13374.2119140625
+          ]
+        },
+        {
+          "stage": "back to lift",
+          "feet": [
+            51991.9,
+            -55200.0,
+            13376.4
+          ],
+          "target": [
+            52000.0,
+            -55200.0,
+            13374.2119140625
+          ]
+        },
+        {
+          "stage": "stop 28 level 29",
+          "feet": [
+            52000.0,
+            -55200.0,
+            7026.3
+          ],
+          "target": [
+            52000.0,
+            -55200.0,
+            7024.134765625
+          ]
+        },
+        {
+          "stage": "stop 0 level 1",
+          "feet": [
+            51265.0,
+            -54950.0,
+            14.9
+          ],
+          "target": [
+            51265.0,
+            -54950.0,
+            12.800000190734863
+          ]
+        }
+      ]
+    },
+    "Chrysler": {
+      "building": "Chrysler",
+      "yaw": 0.0,
+      "index": 39,
+      "points": [
+        {
+          "stage": "lobby",
+          "feet": [
+            99275.0,
+            -30950.0,
+            15.0
+          ],
+          "target": [
+            99275.0,
+            -30950.0,
+            12.800000190734863
+          ]
+        },
+        {
+          "stage": "stop 39 level 40",
+          "feet": [
+            100000.0,
+            -31200.0,
+            9912.2
+          ],
+          "target": [
+            100000.0,
+            -31200.0,
+            9910.0
+          ]
+        },
+        {
+          "stage": "room",
+          "feet": [
+            99898.9,
+            -31200.0,
+            9912.2
+          ],
+          "target": [
+            99890.0,
+            -31200.0,
+            9910.0
+          ]
+        },
+        {
+          "stage": "back to lift",
+          "feet": [
+            99991.9,
+            -31200.0,
+            9912.2
+          ],
+          "target": [
+            100000.0,
+            -31200.0,
+            9910.0
+          ]
+        },
+        {
+          "stage": "stop 0 level 1",
+          "feet": [
+            99275.0,
+            -30950.0,
+            15.0
+          ],
+          "target": [
+            99275.0,
+            -30950.0,
+            12.800000190734863
+          ]
+        }
+      ]
+    },
+    "Flatiron": {
+      "building": "Flatiron",
+      "yaw": 0.0,
+      "index": 15,
+      "points": [
+        {
+          "stage": "lobby",
+          "feet": [
+            75518.0,
+            -36194.0,
+            15.0
+          ],
+          "target": [
+            75518.0,
+            -36194.0,
+            12.800000190734863
+          ]
+        },
+        {
+          "stage": "stop 15 level 16",
+          "feet": [
+            76491.4,
+            -36000.0,
+            4417.1
+          ],
+          "target": [
+            76491.421875,
+            -36000.0,
+            4415.0
+          ]
+        },
+        {
+          "stage": "room",
+          "feet": [
+            76389.8,
+            -36000.0,
+            4417.1
+          ],
+          "target": [
+            76381.421875,
+            -36000.0,
+            4415.0
+          ]
+        },
+        {
+          "stage": "back to lift",
+          "feet": [
+            76483.2,
+            -36000.0,
+            4417.1
+          ],
+          "target": [
+            76491.421875,
+            -36000.0,
+            4415.0
+          ]
+        },
+        {
+          "stage": "stop 0 level 1",
+          "feet": [
+            75518.0,
+            -36194.0,
+            15.0
+          ],
+          "target": [
+            75518.0,
+            -36194.0,
+            12.800000190734863
+          ]
+        }
+      ]
+    },
+    "Times": {
+      "building": "Times Square",
+      "yaw": 0.0,
+      "index": 15,
+      "points": [
+        {
+          "stage": "lobby",
+          "feet": [
+            103490.0,
+            -55450.0,
+            16.1
+          ],
+          "target": [
+            103490.0,
+            -55450.0,
+            14.0
+          ]
+        },
+        {
+          "stage": "stop 15 level 16",
+          "feet": [
+            104143.0,
+            -55200.0,
+            5441.3
+          ],
+          "target": [
+            104143.0,
+            -55200.0,
+            5439.13330078125
+          ]
+        },
+        {
+          "stage": "room",
+          "feet": [
+            104040.9,
+            -55200.0,
+            5441.3
+          ],
+          "target": [
+            104033.0,
+            -55200.0,
+            5439.13330078125
+          ]
+        },
+        {
+          "stage": "TimesRoom door",
+          "feet": [
+            103611.1,
+            -55200.0,
+            5441.3
+          ],
+          "target": [
+            103603.0,
+            -55200.0,
+            5439.13330078125
+          ]
+        },
+        {
+          "stage": "TimesRoom inside",
+          "feet": [
+            103603.2,
+            -55509.2,
+            5441.3
+          ],
+          "target": [
+            103603.0,
+            -55518.0,
+            5439.13330078125
+          ]
+        },
+        {
+          "stage": "TimesRoom desk",
+          "feet": [
+            103603.0,
+            -55736.0,
+            5441.3
+          ],
+          "target": [
+            103603.0,
+            -55744.0,
+            5439.13330078125
+          ]
+        },
+        {
+          "stage": "TimesRoom out",
+          "feet": [
+            103603.0,
+            -55208.1,
+            5441.3
+          ],
+          "target": [
+            103603.0,
+            -55200.0,
+            5439.13330078125
+          ]
+        },
+        {
+          "stage": "outside cab",
+          "feet": [
+            104024.2,
+            -55200.2,
+            5441.3
+          ],
+          "target": [
+            104033.0,
+            -55200.0,
+            5439.13330078125
+          ]
+        },
+        {
+          "stage": "back to lift",
+          "feet": [
+            104134.1,
+            -55200.0,
+            5441.3
+          ],
+          "target": [
+            104143.0,
+            -55200.0,
+            5439.13330078125
+          ]
+        },
+        {
+          "stage": "stop 0 level 1",
+          "feet": [
+            103490.0,
+            -55450.0,
+            16.1
+          ],
+          "target": [
+            103490.0,
+            -55450.0,
+            14.0
+          ]
+        }
+      ]
+    },
+    "Hospital": {
+      "building": "Hospital",
+      "yaw": 0.0,
+      "index": 4,
+      "points": [
+        {
+          "stage": "lobby",
+          "feet": [
+            -12445.7,
+            7436.8,
+            16.5
+          ],
+          "target": [
+            -12445.7138671875,
+            7436.78564453125,
+            14.314299583435059
+          ]
+        },
+        {
+          "stage": "stop 4 level 5",
+          "feet": [
+            -11675.0,
+            7200.0,
+            1433.5
+          ],
+          "target": [
+            -11675.0,
+            7200.0,
+            1431.3143310546875
+          ]
+        },
+        {
+          "stage": "room",
+          "feet": [
+            -11777.1,
+            7200.0,
+            1433.5
+          ],
+          "target": [
+            -11785.0,
+            7200.0,
+            1431.3143310546875
+          ]
+        },
+        {
+          "stage": "HospitalRoom door",
+          "feet": [
+            -12111.2,
+            7200.0,
+            1433.5
+          ],
+          "target": [
+            -12119.333333333334,
+            7200.0,
+            1431.3143310546875
+          ]
+        },
+        {
+          "stage": "HospitalRoom inside",
+          "feet": [
+            -12119.1,
+            6890.8,
+            1433.5
+          ],
+          "target": [
+            -12119.333333333334,
+            6882.0,
+            1431.3143310546875
+          ]
+        },
+        {
+          "stage": "HospitalRoom desk",
+          "feet": [
+            -12119.3,
+            6544.3,
+            1433.5
+          ],
+          "target": [
+            -12119.333333333334,
+            6535.5,
+            1431.3143310546875
+          ]
+        },
+        {
+          "stage": "HospitalRoom out",
+          "feet": [
+            -12119.3,
+            7191.4,
+            1433.5
+          ],
+          "target": [
+            -12119.333333333334,
+            7200.0,
+            1431.3143310546875
+          ]
+        },
+        {
+          "stage": "outside cab",
+          "feet": [
+            -11793.9,
+            7199.8,
+            1433.5
+          ],
+          "target": [
+            -11785.0,
+            7200.0,
+            1431.3143310546875
+          ]
+        },
+        {
+          "stage": "back to lift",
+          "feet": [
+            -11684.0,
+            7200.0,
+            1433.5
+          ],
+          "target": [
+            -11675.0,
+            7200.0,
+            1431.3143310546875
+          ]
+        },
+        {
+          "stage": "stop 0 level 1",
+          "feet": [
+            -12445.7,
+            7436.8,
+            16.5
+          ],
+          "target": [
+            -12445.7138671875,
+            7436.78564453125,
+            14.314299583435059
+          ]
+        }
+      ]
+    },
+    "School": {
+      "building": "School",
+      "yaw": 0.0,
+      "index": 2,
+      "points": [
+        {
+          "stage": "lobby",
+          "feet": [
+            7554.3,
+            7436.8,
+            16.5
+          ],
+          "target": [
+            7554.28564453125,
+            7436.78564453125,
+            14.314299583435059
+          ]
+        },
+        {
+          "stage": "stop 2 level 3",
+          "feet": [
+            8375.1,
+            7200.0,
+            727.7
+          ],
+          "target": [
+            8375.142578125,
+            7200.0,
+            725.5999755859375
+          ]
+        },
+        {
+          "stage": "room",
+          "feet": [
+            8273.7,
+            7200.0,
+            727.7
+          ],
+          "target": [
+            8265.142578125,
+            7200.0,
+            725.5999755859375
+          ]
+        },
+        {
+          "stage": "SchoolRoom door",
+          "feet": [
+            8075.9,
+            7200.0,
+            727.7
+          ],
+          "target": [
+            8066.964019775391,
+            7200.0,
+            725.5999755859375
+          ]
+        },
+        {
+          "stage": "SchoolRoom inside",
+          "feet": [
+            8067.2,
+            6890.8,
+            727.7
+          ],
+          "target": [
+            8066.964019775391,
+            6882.0,
+            725.5999755859375
+          ]
+        },
+        {
+          "stage": "SchoolRoom desk",
+          "feet": [
+            8067.0,
+            6544.3,
+            727.7
+          ],
+          "target": [
+            8066.964019775391,
+            6535.5,
+            725.5999755859375
+          ]
+        },
+        {
+          "stage": "SchoolRoom out",
+          "feet": [
+            8067.0,
+            7191.6,
+            727.7
+          ],
+          "target": [
+            8066.964019775391,
+            7200.0,
+            725.5999755859375
+          ]
+        },
+        {
+          "stage": "outside cab",
+          "feet": [
+            8256.9,
+            7199.7,
+            727.7
+          ],
+          "target": [
+            8265.142578125,
+            7200.0,
+            725.5999755859375
+          ]
+        },
+        {
+          "stage": "SchoolRear turn",
+          "feet": [
+            8302.5,
+            7334.2,
+            727.7
+          ],
+          "target": [
+            8305.142578125,
+            7342.0,
+            725.5999755859375
+          ]
+        },
+        {
+          "stage": "SchoolRear behind lift",
+          "feet": [
+            8674.8,
+            7341.8,
+            727.7
+          ],
+          "target": [
+            8683.32113647461,
+            7342.0,
+            725.5999755859375
+          ]
+        },
+        {
+          "stage": "SchoolRear inside",
+          "feet": [
+            8682.9,
+            7509.9,
+            727.7
+          ],
+          "target": [
+            8683.32113647461,
+            7518.0,
+            725.5999755859375
+          ]
+        },
+        {
+          "stage": "SchoolRear desk",
+          "feet": [
+            8683.3,
+            7855.9,
+            727.7
+          ],
+          "target": [
+            8683.32113647461,
+            7864.5,
+            725.5999755859375
+          ]
+        },
+        {
+          "stage": "SchoolRear out",
+          "feet": [
+            8683.3,
+            7349.9,
+            727.7
+          ],
+          "target": [
+            8683.32113647461,
+            7342.0,
+            725.5999755859375
+          ]
+        },
+        {
+          "stage": "SchoolRear pass",
+          "feet": [
+            8313.1,
+            7342.2,
+            727.7
+          ],
+          "target": [
+            8305.142578125,
+            7342.0,
+            725.5999755859375
+          ]
+        },
+        {
+          "stage": "SchoolRear return",
+          "feet": [
+            8267.8,
+            7207.8,
+            727.7
+          ],
+          "target": [
+            8265.142578125,
+            7200.0,
+            725.5999755859375
+          ]
+        },
+        {
+          "stage": "back to lift",
+          "feet": [
+            8366.7,
+            7200.6,
+            727.7
+          ],
+          "target": [
+            8375.142578125,
+            7200.0,
+            725.5999755859375
+          ]
+        },
+        {
+          "stage": "stop 0 level 1",
+          "feet": [
+            7554.3,
+            7436.8,
+            16.5
+          ],
+          "target": [
+            7554.28564453125,
+            7436.78564453125,
+            14.314299583435059
+          ]
+        }
+      ]
+    },
+    "Station": {
+      "building": "Station",
+      "yaw": 0.0,
+      "index": 1,
+      "points": [
+        {
+          "stage": "lobby",
+          "feet": [
+            47647.1,
+            7538.9,
+            16.5
+          ],
+          "target": [
+            47647.14453125,
+            7538.9287109375,
+            14.314299583435059
+          ]
+        },
+        {
+          "stage": "stop 1 level 2",
+          "feet": [
+            48311.1,
+            7200.0,
+            556.9
+          ],
+          "target": [
+            48311.0703125,
+            7200.0,
+            554.742919921875
+          ]
+        },
+        {
+          "stage": "room",
+          "feet": [
+            48209.2,
+            7200.0,
+            556.9
+          ],
+          "target": [
+            48201.0703125,
+            7200.0,
+            554.742919921875
+          ]
+        },
+        {
+          "stage": "StationRoom door",
+          "feet": [
+            47824.9,
+            7200.0,
+            556.9
+          ],
+          "target": [
+            47815.97505696615,
+            7200.0,
+            554.742919921875
+          ]
+        },
+        {
+          "stage": "StationRoom inside",
+          "feet": [
+            47816.2,
+            6890.8,
+            556.9
+          ],
+          "target": [
+            47815.97505696615,
+            6882.0,
+            554.742919921875
+          ]
+        },
+        {
+          "stage": "StationRoom desk",
+          "feet": [
+            47816.0,
+            6353.5,
+            556.9
+          ],
+          "target": [
+            47815.97505696615,
+            6345.142822265625,
+            554.742919921875
+          ]
+        },
+        {
+          "stage": "StationRoom out",
+          "feet": [
+            47816.0,
+            7192.2,
+            556.9
+          ],
+          "target": [
+            47815.97505696615,
+            7200.0,
+            554.742919921875
+          ]
+        },
+        {
+          "stage": "outside cab",
+          "feet": [
+            48192.4,
+            7199.8,
+            556.9
+          ],
+          "target": [
+            48201.0703125,
+            7200.0,
+            554.742919921875
+          ]
+        },
+        {
+          "stage": "back to lift",
+          "feet": [
+            48303.0,
+            7200.0,
+            556.9
+          ],
+          "target": [
+            48311.0703125,
+            7200.0,
+            554.742919921875
+          ]
+        },
+        {
+          "stage": "stop 0 level 1",
+          "feet": [
+            47647.1,
+            7538.9,
+            16.5
+          ],
+          "target": [
+            47647.14453125,
+            7538.9287109375,
+            14.314299583435059
+          ]
+        }
+      ]
+    },
+    "Fire": {
+      "building": "Fire Station",
+      "yaw": 0.0,
+      "index": 2,
+      "points": [
+        {
+          "stage": "lobby",
+          "feet": [
+            -16430.9,
+            12422.5,
+            16.5
+          ],
+          "target": [
+            -16430.857421875,
+            12422.5,
+            14.314299583435059
+          ]
+        },
+        {
+          "stage": "stop 2 level 3",
+          "feet": [
+            -16037.1,
+            10922.9,
+            1306.2
+          ],
+          "target": [
+            -16037.142578125,
+            10922.857421875,
+            1304.0999755859375
+          ]
+        },
+        {
+          "stage": "room",
+          "feet": [
+            -16138.5,
+            10922.9,
+            1306.2
+          ],
+          "target": [
+            -16147.142578125,
+            10922.857421875,
+            1304.0999755859375
+          ]
+        },
+        {
+          "stage": "back to lift",
+          "feet": [
+            -16045.5,
+            10922.9,
+            1306.2
+          ],
+          "target": [
+            -16037.142578125,
+            10922.857421875,
+            1304.0999755859375
+          ]
+        },
+        {
+          "stage": "stop 0 level 1",
+          "feet": [
+            -16430.9,
+            12422.5,
+            16.5
+          ],
+          "target": [
+            -16430.857421875,
+            12422.5,
+            14.314299583435059
+          ]
+        }
+      ]
+    },
+    "Terminal": {
+      "building": "JFK Terminal",
+      "yaw": 0.0,
+      "index": 1,
+      "points": [
+        {
+          "stage": "lobby",
+          "feet": [
+            47943.6,
+            67558.2,
+            16.7
+          ],
+          "target": [
+            47943.59375,
+            67558.2421875,
+            14.525899887084961
+          ]
+        },
+        {
+          "stage": "stop 1 level 2",
+          "feet": [
+            46865.9,
+            66513.0,
+            491.7
+          ],
+          "target": [
+            46865.92578125,
+            66512.9609375,
+            489.56298828125
+          ]
+        },
+        {
+          "stage": "room",
+          "feet": [
+            46763.9,
+            66513.0,
+            491.7
+          ],
+          "target": [
+            46755.92578125,
+            66512.9609375,
+            489.56298828125
+          ]
+        },
+        {
+          "stage": "TerminalRoom door",
+          "feet": [
+            45894.3,
+            66513.0,
+            491.7
+          ],
+          "target": [
+            45885.46650390625,
+            66512.9609375,
+            489.56298828125
+          ]
+        },
+        {
+          "stage": "TerminalRoom inside",
+          "feet": [
+            45885.7,
+            66203.8,
+            491.7
+          ],
+          "target": [
+            45885.46650390625,
+            66194.9609375,
+            489.56298828125
+          ]
+        },
+        {
+          "stage": "TerminalRoom out",
+          "feet": [
+            45885.5,
+            66504.5,
+            491.7
+          ],
+          "target": [
+            45885.46650390625,
+            66512.9609375,
+            489.56298828125
+          ]
+        },
+        {
+          "stage": "outside cab",
+          "feet": [
+            46748.0,
+            66512.9,
+            491.7
+          ],
+          "target": [
+            46755.92578125,
+            66512.9609375,
+            489.56298828125
+          ]
+        },
+        {
+          "stage": "back to lift",
+          "feet": [
+            46857.0,
+            66513.0,
+            491.7
+          ],
+          "target": [
+            46865.92578125,
+            66512.9609375,
+            489.56298828125
+          ]
+        },
+        {
+          "stage": "stop 0 level 1",
+          "feet": [
+            47943.6,
+            67558.2,
+            16.7
+          ],
+          "target": [
+            47943.59375,
+            67558.2421875,
+            14.525899887084961
+          ]
+        }
+      ]
+    }
+  },
+  "failures": {},
+  "clearance": {
+    "stops": 6349,
+    "doors": 27352,
+    "sweeps": 41758,
+    "blocked": 0,
+    "examples": []
+  },
+  "result": "PASS"
+}

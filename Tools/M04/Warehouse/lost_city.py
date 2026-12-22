@@ -403,6 +403,7 @@ def buildings(s, cells, parcels, district_type=District):
             continue
         district = cells[i,j]
         d = district_type(s,"NY_"+district)
+        d.open_stairs = district_type is District
         d.lot = (i,j)
         r = Random(7761+453*i+j)
         module = ny_blocks if kind in ("block","tenement","wtc","empire","chrysler","flatiron","times") else ny_services

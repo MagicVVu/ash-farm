@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>上楼探索 · Ash Farm</title>
+<style>
+*{box-sizing:border-box}html{background:#151817;color:#eee8d8;font:16px/1.55 "Microsoft YaHei",sans-serif}body{max-width:1440px;margin:auto;padding:3vw}
+header,nav,.line,footer{display:flex;align-items:center;justify-content:space-between;gap:16px}header{border-bottom:1px solid #4b5049;padding-bottom:15px}
+small,.counter,.floor{font:600 14px/1.4 Consolas,monospace;letter-spacing:.12em;color:#eeb676}
+a{color:#a9d2cd;text-decoration:none}a:hover{text-decoration:underline}
+h1{font-size:clamp(1.9rem,4vw,3.5rem);margin:18px 0}h2{margin:8px 0;font-size:1.55rem}p{color:#c6c7bd;margin:6px 0 16px}
+button{cursor:pointer;color:inherit;background:transparent;border:1px solid #474f4a;font:inherit;padding:8px 14px;border-radius:3px}button:hover{border-color:#eeb676}button[aria-pressed=true]{color:#1a1e1b;background:#eeb676;border-color:#eeb676;font-weight:700}button:focus-visible,a:focus-visible{outline:3px solid #81d2ca;outline-offset:3px}
+main{display:grid;grid-template-columns:minmax(0,2.65fr) minmax(300px,1fr);gap:2vw;align-items:start}aside{border-top:3px solid #eeb676;padding-top:20px}
+img{width:100%;aspect-ratio:1086/711;object-fit:contain;display:block;background:#101210}figure{margin:0}
+nav{justify-content:flex-start;flex-wrap:wrap;gap:8px}#steps{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:18px}#steps button{font-size:15px}
+figcaption{padding:12px 0;color:#b6c9bf}footer{border-top:1px solid #464940;padding-top:15px;font-size:14px;color:#bebeb2}footer a{white-space:nowrap}.route{font-size:15px;color:#c7cabf}kbd{border:1px solid #6e7269;color:#eeb676;padding:2px 6px;border-radius:3px}
+@media(max-width:980px){main{display:block}aside{padding-top:10px;margin-bottom:24px}#steps{grid-template-columns:repeat(3,1fr)}.line{flex-wrap:wrap;margin:0 0 16px}h1{margin:12px 0 0}body{padding:20px 4vw}button{padding:7px 10px}#steps button{padding:8px 3px;font-size:14px}header,footer{font-size:13px}}
+</style>
+<header><small>ASH FARM &nbsp; / &nbsp; NEW YORK</small><a href="README.md">游玩说明 ↗</a></header>
+<div class="line"><h1>上楼探索</h1><nav id="groups" aria-label="路线"></nav></div>
+<main>
+<figure>
+<a id="full" href="LiftEntrance.png" title="打开原始实机图"><img id="shot" src="LiftEntrance.png" alt="大厦电梯入口"></a>
+<figcaption class="line"><span class="counter" id="count"></span><nav aria-label="实机图"><button id="prev">← 上一张</button><button id="next">下一张 →</button></nav></figcaption>
+</figure>
+<aside>
+<div aria-live="polite"><div id="floor" class="floor"></div><h2 id="title"></h2><p id="caption"></p></div>
+<div class="route" id="route"></div>
+<nav id="steps" aria-label="地点"></nav>
+</aside>
+</main>
+<footer><span>Main 实机 · 点击图片查看原图，左右方向键切换</span><a href="main-pie.json">检查记录 ↗</a></footer>
+<script>
+const groups=[
+ ['大厦电梯','<kbd>F</kbd> 第一人称　<kbd>E</kbd> 打开选层面板',[
+  ['LiftEntrance','首层入口','01F　/　DOWNTOWN','寻找蓝色灯柱','进入大堂后找 LIFT 标记。踏板边缘有警示条，站到灯柱之间就能选层。'],
+  ['LiftPanel','选层面板','01F　/　EMPIRE STATE','直达任意开放楼层','琥珀色按钮标记当前楼层。用鼠标选择目的地，也可以直接去顶层或返回首层。'],
+  ['OfficePad','到站','18F　/　DOWNTOWN','回程认准电梯门','离开踏板探索房间后，回到蓝色灯柱前按 E 换层。'],
+  ['OfficeRoom','办公室','18F　/　DOWNTOWN','靠窗的旧工位','沿走廊走到第一间办公室。显示器和旧文件留在桌面，地毯标出工位位置。'],
+  ['OfficeRear','后排房间','18F　/　DOWNTOWN','绕到电梯背后','从轿门侧面沿走廊通行，可以进入另一排房间。窗外能看到城市边缘的山脊。'],
+  ['EmpireRoom','大厦顶层','51F　/　EMPIRE STATE','塔尖下的工作间','楼体逐层收窄，最上方改用沿墙布置的工位，中央留给乘梯和转身。']
+ ]],
+ ['住宅楼梯','<kbd>WASD</kbd> 移动　半层平台向右折返',[
+  ['Entrance','街边入口','01F　/　BROOKLYN','从街面找到楼梯','进入四层住宅，朝有 STAIRS 字样的楼梯走。建筑巡览中，从第一站按 Page Up 可到此处。'],
+  ['Stairs','折返梯','01F → 02F','靠左上行','沿左侧扶手上楼。走到底再向右转，走过平台，从另一段折返。'],
+  ['SecondLeft','门牌','02F　/　BROOKLYN','找到 201 室','走出楼梯看门旁的房号。门头有照明，房间用途标在另一侧。'],
+  ['SecondLounge','休息室','02F　/　201','临窗休息室','二层临街一侧保留了沙发、矮桌和墙板，窗外可以看到相邻的房子。'],
+  ['SecondAnnex','厨房','02F　/　202','走廊对面的厨房','从休息室穿过走廊，料理台和旧炉灶沿窗排开。'],
+  ['TopRoom','育苗间','04F　/　BROOKLYN','屋顶下的育苗架','继续沿楼梯上到四层。靠窗的育苗架用冷色工作灯照亮，旁边的小桌留着记录纸。'],
+  ['TopLanding','下楼口','04F → 03F','沿护栏回到下行梯段','顶层护栏围住梯井三面。通过开口往下走，半层折返，逐层回到街面。']
+ ]],
+ ['公共设施','<kbd>E</kbd> 选层　返回同一块踏板可下楼',[
+  ['HospitalRoom','医院','05F　/　HOSPITAL','医院病房','病床旁保留输液架和医疗标记，窗边留出照护空间。'],
+  ['SchoolRoom','学校','03F　/　SCHOOL','学校教室','黑板上保留统计图和记录，桌边散落着纸张。'],
+  ['StationRoom','车站','02F　/　STATION','候车室','座位上留着一只行李箱，出发信息板仍有微光。'],
+  ['Fire','消防塔','03F　/　FIRE STATION','塔楼器材间','三层只剩消防塔的狭长空间，储物柜、器材箱和长凳靠墙放置。'],
+  ['TerminalRoom','航站楼','02F　/　JFK','候机区','长排座椅沿两侧排列，中央通道一直通向远端的登机信息板。']
+ ]]
+]
+const el=id=>document.getElementById(id)
+let g=0,i=0
+function buttons(id,items,active,choose){
+ el(id).replaceChildren(...items.map((item,k)=>{
+  const b=document.createElement('button')
+  b.textContent=item
+  b.setAttribute('aria-pressed',String(k===active))
+  b.onclick=()=>{choose(k);el(id).children[k].focus({preventScroll:true})}
+  return b
+ }))
+}
+function show(group,index){
+ g=group
+ i=index
+ const [name,tip,steps]=groups[g]
+ const [file,place,floor,title,caption]=steps[i]
+ el('shot').src=el('full').href=file+'.png'
+ el('shot').alt=title
+ el('count').textContent=String(i+1).padStart(2,'0')+' / 0'+steps.length+'　'+name
+ el('floor').textContent=floor
+ el('title').textContent=title
+ el('caption').textContent=caption
+ el('route').innerHTML=tip
+ buttons('groups',groups.map(a=>a[0]),g,k=>show(k,0))
+ buttons('steps',steps.map(a=>a[1]),i,k=>show(g,k))
+}
+function turn(d){
+ let n=i+d,t=g
+ if(n<0){t=(g+groups.length-1)%groups.length;n=groups[t][2].length-1}
+ if(n>=groups[t][2].length){t=(g+1)%groups.length;n=0}
+ show(t,n)
+}
+el('prev').onclick=()=>turn(-1)
+el('next').onclick=()=>turn(1)
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey)return
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  e.preventDefault()
+  turn(e.key==='ArrowLeft'?-1:1)
+ }
+})
+show(0,0)
+</script>
+</html>

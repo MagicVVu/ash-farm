@@ -21,7 +21,7 @@ finally:
     sys.path.pop(0)
 
 # Visit the actual public approaches. The player crosses each door on foot.
-stops = [("empire","帝国大厦 · 飞艇撤离厅"),("chrysler","克莱斯勒大厦 · 车辆检修"),
+stops = [("empire","帝国大厦 · 进门右侧按 E 乘电梯"),("chrysler","克莱斯勒大厦 · 车辆检修"),
          ("wtc","世贸一号 · 通信中继"),("flatiron","熨斗大厦 · 末版印刷"),
          ("times","时代广场 · 42 台演播室"),("theatre","剧院"),("hospital","急诊分流"),
          ("station","车站"),("cityhall","市政厅"),("airport","机场航站楼")]
@@ -37,6 +37,11 @@ for i,(view,title) in enumerate((
     kind = f"row_{i}"
     stops.append((kind,title))
     anchors[kind] = INTERIORS[view][0][:2]
+
+# Keep the existing tour order. One Page Up from the Empire State lobby
+# switches to the walk-up used by the round-trip PIE check.
+stops.append(("stairs","布鲁克林 · 四层住宅，左侧上楼，平台右转"))
+anchors["stairs"] = (688.16818,-350.11687)
 
 
 def exterior_stops():
@@ -96,6 +101,8 @@ def show(game, pc, pawn, index):
         return
     kind,label = stops[index]
     east,north = anchors.get(kind,(624,-380))
+    if kind=="stairs":
+        kind = "row_7"
     def distance(item):
         x,y,z = item[0]
         return (x-east)**2+(y-north)**2

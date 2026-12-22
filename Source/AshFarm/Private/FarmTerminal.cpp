@@ -1,4 +1,5 @@
 #include "FarmTerminal.h"
+#include "CityStoreys.h"
 #include "FarmGate.h"
 #include "Farmstead.h"
 #include "ExpeditionLoadout.h"
@@ -361,7 +362,12 @@ bool UFarmTerminal::VisitEast()
 {
     auto* PC=GetOwningPlayer<AFarmPlayerController>();
     if(!PC) return false;
-    if(EastStop(PC->GetPawn(),false)) Show("EastLift");
+    auto* City=GetWorld()->GetSubsystem<UCityStoreys>();
+    FString Name;
+    TArray<FString> Floors;
+    int32 Current;
+    if(City && City->Panel(PC->GetPawn(),Name,Floors,Current)) Show("CityLift");
+    else if(EastStop(PC->GetPawn(),false)) Show("EastLift");
     else if(EastStop(PC->GetPawn(),true))
     {
         NurseLine=TEXT("欢迎回来！我是乔伊。今天哪里不舒服？");
@@ -418,6 +424,22 @@ void UFarmTerminal::Command(FName A)
             return;
         }
         if (Page=="Pause") { Rules->Speed(1); return; }
+    }
+    if (Page=="CityLift" && A!="Close")
+    {
+        auto* City=GetWorld()->GetSubsystem<UCityStoreys>();
+        FString Name;
+        TArray<FString> Floors;
+        int32 Current;
+        if (!City || !City->Panel(PC->GetPawn(),Name,Floors,Current)) { Show(NAME_None); return; }
+        for (int32 I=0;I<Floors.Num();++I)
+            if (A==FName(*FString::Printf(TEXT("Storey%d"),I)))
+            {
+                if (City->Ride(Cast<ACharacter>(PC->GetPawn()),I)) Show(NAME_None);
+                else Notify(TEXT("出口受阻，请选择其他楼层。"));
+                return;
+            }
+        return;
     }
     if ((Page=="EastLift" || Page=="Clinic") && A!="Close")
     {
@@ -920,6 +942,20 @@ void UFarmTerminal::Refresh()
     if (!Modal() && !Message.IsEmpty()) Put(HAlign_Left,VAlign_Bottom,FMargin(24,0,0,PC->Exploring()?175:132),Plate(Label(Message,15,Amber)));
     if (!Modal() && PC->Exploring() && PC->GetPawn())
     {
+        TWeakObjectPtr<AFarmPlayerController> VisitorPC(PC);
+        auto Wayfinding=Label(TEXT(""),15,Amber);
+        Wayfinding->SetText(TAttribute<FText>::CreateLambda([VisitorPC]()
+        {
+            if (!VisitorPC.IsValid() || VisitorPC->IsDriving() || VisitorPC->IsJetpackActive()) return FText::GetEmpty();
+            auto* City=VisitorPC->GetWorld()->GetSubsystem<UCityStoreys>();
+            return City?FText::FromString(City->Hint(VisitorPC->GetPawn())):FText::GetEmpty();
+        }));
+        auto Sign=Plate(Wayfinding,Ink,9);
+        Sign->SetVisibility(TAttribute<EVisibility>::CreateLambda([Wayfinding]()
+        {
+            return Wayfinding->GetText().IsEmpty()?EVisibility::Collapsed:EVisibility::HitTestInvisible;
+        }));
+        Put(HAlign_Center,VAlign_Bottom,FMargin(0,0,0,118),Sign);
         // A monster can finish its warning before the next calendar minute.
         auto Warning=Label(TEXT(""),16,Amber);
         auto Banner=Plate(Warning,Ink,12);
@@ -1024,7 +1060,37 @@ void UFarmTerminal::Refresh()
         Add(GaugeTrack(N,Max,C));
     };
     FString Caption;
-    if (Page=="EastLift")
+    if (Page=="CityLift")
+    {
+        Caption=TEXT("电梯  /  选择楼层");
+        FString Name;
+        TArray<FString> Floors;
+        int32 Current;
+        auto* City=GetWorld()->GetSubsystem<UCityStoreys>();
+        if (City && City->Panel(PC->GetPawn(),Name,Floors,Current))
+        {
+            Add(Pair(Label(Name,17,Cream),Label(TEXT("当前  ")+Floors[Current],16,Amber)));
+            if (Floors.Num()>8)
+            {
+                auto Shortcuts=SNew(SHorizontalBox);
+                Row(Shortcuts,Button(TEXT("返回首层"),"Storey0"));
+                Row(Shortcuts,Button(TEXT("前往顶层"),FName(*FString::Printf(TEXT("Storey%d"),Floors.Num()-1))));
+                Add(Shortcuts);
+            }
+            constexpr int32 Columns=7;
+            for (int32 I=0;I<Floors.Num();I+=Columns)
+            {
+                auto Keys=SNew(SHorizontalBox);
+                for (int32 J=I;J<I+Columns;++J)
+                    Keys->AddSlot().FillWidth(1).Padding(2,0)[Floors.IsValidIndex(J)
+                        ?Button(Floors[J],FName(*FString::Printf(TEXT("Storey%d"),J)),J==Current)
+                        :SNullWidget::NullWidget];
+                Add(Keys);
+            }
+            Add(Label(TEXT("到站后走出升降台。按 E 再次选层。"),14,Mist));
+        }
+    }
+    else if (Page=="EastLift")
     {
         Caption=TEXT("升降台  /  选择楼层");
         if(const auto* Building=EastStop(PC->GetPawn(),false))
