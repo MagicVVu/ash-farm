@@ -15,6 +15,12 @@ class ASHFARM_API UFarmVRPanel : public UUserWidget
 
 public:
     void RefreshPanel(AFarmPlayerController* PC);
+    bool BeginVisit(APawn* Pawn);
+    void ClearContext();
+    bool StillInRange(APawn* Pawn) const;
+    bool VisitingClinic() const;
+    bool TravelRequested() const;
+    bool TravelToFloor(APawn* Pawn);
     virtual void ReleaseSlateResources(bool bReleaseChildren) override;
 
 protected:
@@ -25,6 +31,7 @@ private:
     TSharedPtr<FFarmVRReadout> Readout;
     TWeakObjectPtr<AActor> Subject;
     int32 StockPage = 0;
+    bool bLabSeeds = false;
     FString Feedback;
     double FeedbackUntil = 0;
 };

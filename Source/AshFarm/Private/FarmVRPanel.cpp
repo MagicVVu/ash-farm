@@ -7,11 +7,13 @@
 #include "FarmGameMode.h"
 #include "FarmPlayerController.h"
 #include "FarmSeason.h"
+#include "Farmstead.h"
 #include "FieldLedger.h"
 #include "GreenhouseCoverComponent.h"
 #include "HandPump.h"
 #include "PlantBase.h"
 #include "PlantBed.h"
+#include "SeedLab.h"
 #include "Brushes/SlateColorBrush.h"
 #include "EngineUtils.h"
 #include "Styling/CoreStyle.h"
@@ -31,6 +33,7 @@ namespace FarmVRDisplay
     const FLinearColor Mist = FColor::FromHex("AFC3BA");
     const FLinearColor Blue = FColor::FromHex("83C4BF");
     constexpr int32 PageSize = 6;
+    static_assert(2*UE_ARRAY_COUNT(ASeedLab::Crops)<=PageSize, "Reserve a pair of cells for each seed line");
 
     TSharedRef<STextBlock> Label(int32 Points, FLinearColor Tint, const TCHAR* Text = TEXT(""))
     {
@@ -58,11 +61,74 @@ namespace FarmVRDisplay
 
 struct FFarmVRReadout
 {
+    Farmstead::FStation Source;
+    Farmstead::EClinicReply Reply = Farmstead::EClinicReply::Welcome;
+    int32 Destination = INDEX_NONE;
     TSharedPtr<STextBlock> Status, Heading, Capacity, Note;
     TSharedPtr<STextBlock> Values[FarmVRDisplay::PageSize];
     TSharedPtr<SVerticalBox> Actions;
     TArray<FName> BoundKeys;
 };
+
+bool UFarmVRPanel::BeginVisit(APawn* Pawn)
+{
+    if (!Readout) return false;
+    Readout->Source = Farmstead::FindStation(Pawn);
+    return Readout->Source.Kind != Farmstead::EStation::None;
+}
+
+void UFarmVRPanel::ClearContext()
+{
+    bLabSeeds = false;
+    Feedback.Reset();
+    StockPage = 0;
+    if (!Readout) return;
+    Readout->Source = {};
+    Readout->Reply = Farmstead::EClinicReply::Welcome;
+    Readout->Destination = INDEX_NONE;
+}
+
+bool UFarmVRPanel::StillInRange(APawn* Pawn) const
+{
+    return Readout && (Readout->Source.Kind == Farmstead::EStation::None ||
+        Readout->Source == Farmstead::FindStation(Pawn));
+}
+
+bool UFarmVRPanel::VisitingClinic() const
+{
+    return Readout && Readout->Source.Kind == Farmstead::EStation::Clinic;
+}
+
+bool UFarmVRPanel::TravelRequested() const
+{
+    return Readout && Readout->Destination != INDEX_NONE;
+}
+
+bool UFarmVRPanel::TravelToFloor(APawn* Pawn)
+{
+    if (!TravelRequested()) return false;
+    const int32 Floor = Readout->Destination;
+    Readout->Destination = INDEX_NONE;
+    if (Farmstead::Travel(Pawn, Readout->Source, Floor)) return true;
+    Feedback = TEXT("Transfer blocked. Check the landing and try again.");
+    FeedbackUntil = FPlatformTime::Seconds()+3.;
+    return false;
+}
+
+static FString JoyResponse(Farmstead::EClinicReply Reply)
+{
+    using EReply = Farmstead::EClinicReply;
+    switch (Reply)
+    {
+    case EReply::Healthy: return TEXT("You're in good health. No treatment needed.");
+    case EReply::Treated: return TEXT("All patched up. Your health is back to 100.");
+    case EReply::Busy: return TEXT("Finish reloading and I'll take another look.");
+    case EReply::Talk: return TEXT("I listen to the radio on night duty. Do you?");
+    case EReply::Radio: return TEXT("Tell me the next good song you hear.");
+    case EReply::Quiet: return TEXT("Try the bed by the window upstairs. It's quiet.");
+    default: return TEXT("Welcome back. I'm Joy. How are you feeling?");
+    }
+}
 
 void UFarmVRPanel::ReleaseSlateResources(bool bReleaseChildren)
 {
@@ -130,6 +196,7 @@ void UFarmVRPanel::RefreshPanel(AFarmPlayerController* PC)
     {
         Subject = Target;
         StockPage = 0;
+        bLabSeeds = false;
         Feedback.Reset();
         UI.BoundKeys.Reset();
         UI.Actions->ClearChildren();
@@ -159,6 +226,41 @@ void UFarmVRPanel::RefreshPanel(AFarmPlayerController* PC)
         Hint = TEXT("Start a new season to reset the farm.");
         Key("Restart",TEXT("Start new season"));
     }
+    else if (VisitingClinic())
+    {
+        Heading = TEXT("Medical center   /   Joy");
+        Values[0] = TEXT("Ground floor");
+        Values[1] = TEXT("Walk-in care");
+        Values[2] = TEXT("Treatment   Free");
+        Values[3] = TEXT("No medkit required");
+        Values[4] = Kit && Kit->GetHealth()<100.f ? TEXT("Injured") : TEXT("Full health");
+        Values[5] = Kit ? FString::Printf(TEXT("HP   %d / 100"),FMath::CeilToInt(Kit->GetHealth())) : FString();
+        Hint = JoyResponse(UI.Reply);
+        Key("Treat",TEXT("Treatment"));
+        Key("Talk",TEXT("Night shift"));
+        Key("Radio",TEXT("I like the radio"));
+        Key("Quiet",TEXT("I prefer quiet"));
+    }
+    else if (UI.Source.Kind != Farmstead::EStation::None)
+    {
+        const auto* Block = UI.Source.Building;
+        const int32 Count = Block ? Block->Floors : 2;
+        Heading = !Block ? TEXT("Command tower") :
+            Block->North == -450 ? TEXT("Communications") :
+            Block->North == -2460 ? TEXT("Residences") : TEXT("Medical center");
+        Values[0] = FString::Printf(TEXT("Floor   %02d / %02d"), UI.Source.Floor+1, Count);
+        Values[1] = TEXT("Lift online");
+        Values[2] = !Block ? (UI.Source.Floor ? TEXT("Command deck") : TEXT("Lobby")) : TEXT("East district");
+        Values[3] = Block && Block->North==-4540 ? TEXT("Joy   /   Floor 01") : TEXT("Step off to exit");
+        Hint = TEXT("Select a destination. Stay on the pad until arrival.");
+        for (int32 I=0; I<Count; ++I)
+        {
+            if (I == UI.Source.Floor) continue;
+            const FString Title = Block ? FString::Printf(TEXT("Floor %02d"),I+1) :
+                (I ? TEXT("Go to command deck") : TEXT("Return to lobby"));
+            Key(FName(*FString::Printf(TEXT("Deck%d"),I)),*Title);
+        }
+    }
     else if (auto* Bed = Cast<APlantBed>(Target))
     {
         Heading = FString::Printf(TEXT("Planting bed %02d"),Bed->BedID);
@@ -172,19 +274,70 @@ void UFarmVRPanel::RefreshPanel(AFarmPlayerController* PC)
             FMath::FloorToFloat(100.f*Plant->GetProgress())) : TEXT("No crop planted");
         Values[5] = Covered ? TEXT("Greenhouse") : TEXT("Open field");
         Hint = TEXT("Repair this bed to resume production.");
-        if (Bed->IsOperational())
+        // Estate harvests do not unlock their seed lines. Give research its own
+        // page so repair, cover and watering stay large enough for a controller.
+        if (Plant || !Bed->IsOperational()) bLabSeeds = false;
+        if (bLabSeeds)
+        {
+            Heading = FString::Printf(TEXT("Lab seeds   /   Bed %02d"),Bed->BedID);
+            Hint = TEXT("Analyze samples at the lab. Replace depleted seeds there.");
+            int32 Cell = 0;
+            for (const auto& Crop : ASeedLab::Crops)
+            {
+                const bool Unlocked = ASeedLab::Unlocked(PC->GetWorld(),Crop.Row);
+                const int32 Count = Stock->GetQuantity(Crop.Seed());
+                Values[Cell++] = Crop.Name;
+                Values[Cell++] = Unlocked ? FString::Printf(TEXT("Seeds   %d"),Count) : Crop.Site;
+                if (Unlocked && Count>0) Key(Crop.Row,*FString::Printf(TEXT("Plant %s"),Crop.Name));
+            }
+            Key("FieldCare",TEXT("Back to bed"));
+        }
+        else if (Bed->IsOperational())
         {
             Hint = TEXT("Water draws up to 25 units from a working well.");
             if (!Plant)
             {
                 Key("Carrot",TEXT("Plant carrot"));
                 Key("Cabbage",TEXT("Plant cabbage"));
+                Key("LabSeeds",TEXT("Lab seeds"));
             }
             else if (Plant->IsMature()) Key("Harvest",TEXT("Harvest"));
             Key("Irrigate",TEXT("Water"));
             if (!Covered) Key("Cover",TEXT("Cover / 3 wood"));
         }
-        if (Bed->GetDurability()<100) Key("Repair",TEXT("Repair / 1 wood"));
+        if (!bLabSeeds && Bed->GetDurability()<100) Key("Repair",TEXT("Repair / 1 wood"));
+    }
+    else if (auto* Lab = Cast<ASeedLab>(Target))
+    {
+        const bool Field = Lab->SiteIndex!=INDEX_NONE;
+        const bool InReach = Lab->CanUse(PC);
+        Heading = Field ? TEXT("Sample cache") : Lab->bHatch ? TEXT("Sample intake") : TEXT("Seed analysis");
+        Hint = !InReach ? TEXT("Move closer to the station.") :
+            Field ? TEXT("Take samples to the lab south of the fields.") :
+            Lab->bHatch ? TEXT("Register samples here. Use the analyzer inside.") :
+            TEXT("Analysis gives 3 seeds. Replace a depleted stock with 1.");
+        int32 Cell = 0;
+        for (int32 I=0; I<int32(UE_ARRAY_COUNT(ASeedLab::Crops)); ++I)
+        {
+            if (Field && Lab->SiteIndex!=I) continue;
+            const auto& Crop = ASeedLab::Crops[I];
+            const auto Stage = Lab->Stage(I);
+            const bool Archived = Stage==ERecoveryStage::Archived;
+            const int32 Count = Stock->GetQuantity(Crop.Seed());
+            Values[Cell++] = Crop.Site;
+            Values[Cell++] = Archived ? FString::Printf(TEXT("%s   /   %d seeds"),Crop.Name,Count) :
+                Stage==ERecoveryStage::Field ? TEXT("In field") :
+                Stage==ERecoveryStage::Carried ? TEXT("Bagged") : TEXT("Awaiting analysis");
+            const FName Action = Lab->ActionFor(I);
+            if (!InReach || Action.IsNone() || (Archived && Count>0)) continue;
+            if (Field) Key(Action,TEXT("Collect sample"));
+            else
+            {
+                const TCHAR* Verb = Archived ? TEXT("Replace") :
+                    Stage==ERecoveryStage::Carried ? TEXT("Register") : TEXT("Analyze");
+                Key(Action,*FString::Printf(TEXT("%s   %c"),Verb,Crop.Site[0]));
+            }
+        }
     }
     else if (auto* Well = Cast<AHandPump>(Target))
     {
@@ -279,7 +432,16 @@ FReply UFarmVRPanel::ActivateKey(FName Action)
     auto* Target = Subject.Get();
     auto* Kit = PC->GetExpeditionLoadout();
     Feedback.Reset();
-    if (Action=="Next") ++StockPage;
+    if (VisitingClinic())
+        Readout->Reply = Farmstead::ClinicAction(PC->GetPawn(), Action);
+    else if (Readout->Source.Kind != Farmstead::EStation::None)
+    {
+        // Only a bound destination can reach this branch. The rig fades first
+        // and Travel rechecks both ends before moving the physical capsule.
+        if (!TravelRequested() && StillInRange(PC->GetPawn()))
+            Readout->Destination = FCString::Atoi(*Action.ToString().RightChop(4));
+    }
+    else if (Action=="Next") ++StockPage;
     else if (Action=="Medkit" && Kit)
         Feedback = Kit->UseMedkit() ? TEXT("Medkit used") : TEXT("Check health, medkits and reload status.");
     else if (Action=="Repair")
@@ -290,9 +452,13 @@ FReply UFarmVRPanel::ActivateKey(FName Action)
             Feedback = Hazards->GetLastMessage();
         }
     }
+    else if (auto* Lab = Cast<ASeedLab>(Target))
+        Feedback = Lab->Act(PC,Action);
     else if (auto* Bed = Cast<APlantBed>(Target); Bed && Bed->IsOperational())
     {
-        if (Action=="Carrot" || Action=="Cabbage")
+        if (Action=="LabSeeds" || Action=="FieldCare")
+            bLabSeeds = Action=="LabSeeds" && !Bed->CurrentPlant;
+        else if (Action=="Carrot" || Action=="Cabbage" || ASeedLab::Unlocked(PC->GetWorld(),Action))
             Feedback = Bed->PlantSeed(Action) ? TEXT("Seeds planted") : TEXT("Check seed stock and bed.");
         else if (Action=="Harvest")
             Feedback = Bed->HarvestToWarehouse() ? TEXT("Harvest stored") : TEXT("Check ripeness and free space.");

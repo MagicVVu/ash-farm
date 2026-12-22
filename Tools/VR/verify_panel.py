@@ -11,6 +11,9 @@ output = root / "Saved/QuestPanel"
 def exercise():
     check("Main loaded", editor.get_editor_world().get_path_name(), "/Game/0_/Maps/Main.Main")
     world, pc, hud, mode = yield from start()
+    mode.speed(1)
+    state = unreal.GameplayStatics.get_game_state(world)
+    yield from until(lambda: state.get_editor_property("minute") >= 361, "estate ready", 180)
     check("Ordinary PIE remains desktop", pc.is_farm_vr(), False)
     ui = pc.get_editor_property("terminal")
     # Keep the desktop capture command available but do not stack its ledger
@@ -19,12 +22,21 @@ def exercise():
     unreal.SystemLibrary.execute_console_command(world, "showhud", pc)
     pump, = actors(world, unreal.HandPump)
     depot, = actors(world, unreal.AshFarmWarehouse)
-    bed = next(b for b in actors(world, unreal.PlantBed) if not b.get_editor_property("current_plant"))
+    beds = sorted(actors(world, unreal.PlantBed), key=lambda item: item.get_editor_property("bed_id"))
+    check("Six production fields", len(beds), 6)
+    bed = next((b for b in beds if not b.get_editor_property("current_plant")), None)
+    if not bed:
+        bed = beds[0]
+        bed.apply_water(80)
+        bed.set_editor_property("debug_growth_seconds", 10000)
+        bed.debug_advance_growth()
+        check("Harvest a plot in the temporary world", bed.harvest_to_warehouse(), True)
     gate = next(iter(actors(world, unreal.FarmGate)))
     before = pump.get_current_water(), depot.get_inventory().get_used_capacity()
     # Create is marked BlueprintInternalUseOnly and lacks a Python wrapper in UE 5.8.
     factory = unreal.get_default_object(unreal.WidgetLibrary)
-    for name, target in (("Stock", None), ("Well", pump), ("Bed", bed), ("Gate", gate), ("Depot", depot)):
+    for name, target in (("Stock", None), ("Well", pump), ("Bed", bed), ("EstateCrop", beds[2]),
+                         ("Gate", gate), ("Depot", depot)):
         if target:
             check(name + " selection", pc.select_farm_actor(target), True)
         widget = factory.call_method("Create", args=(world, unreal.FarmVRPanel, pc))

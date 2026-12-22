@@ -1,4 +1,6 @@
 #include "Farmstead.h"
+#include "ExpeditionLoadout.h"
+#include "FarmPlayerController.h"
 #include "Components/TextRenderComponent.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -735,6 +737,7 @@ static void Detail(UWorld* W,const TCHAR* Name,int E=0,int N=0,int Z=0,int Range
     auto* Mesh=LoadObject<UStaticMesh>(nullptr,*Path);
     if (!ensure(Mesh)) return;
     auto* Owner=Assembly(W,P(E,N,Z));
+    if (FCString::Strcmp(Name,TEXT("Joy"))==0) Owner->Tags.Add("FarmClinic");
     auto* Part=NewObject<UStaticMeshComponent>(Owner);
     Part->SetupAttachment(Owner->GetRootComponent());
     Part->SetStaticMesh(Mesh);
@@ -839,7 +842,8 @@ static const FVector Lower=P(-620,3210,6), Upper=P(0,4180,2520);
 static void Lift(UWorld* W,FVector At,bool Up,bool IsEast=false)
 {
     auto* Owner=Assembly(W,At);
-    Owner->Tags.Add(IsEast?"EastLift":Up?"KeepUp":"KeepDown");
+    const FName StopTag=IsEast?"EastLift":Up?"KeepUp":"KeepDown";
+    Owner->Tags.Add(StopTag);
     FKit K(Owner);
     K.C("onyx",0,0,1,144,4);
     K.C("nickel",0,0,3,124,2);
@@ -860,6 +864,8 @@ static void Lift(UWorld* W,FVector At,bool Up,bool IsEast=false)
     }
     K.B("onyx",0,74,277,202,26,42);
     auto* Sign=NewObject<UTextRenderComponent>(Owner);
+    Sign->ComponentTags.Add("FarmLiftSign");
+    Sign->ComponentTags.Add(StopTag);
     Sign->SetupAttachment(Owner->GetRootComponent());
     Sign->SetRelativeLocationAndRotation(P(0,59,278),FRotator(0,180,0));
     Sign->SetHorizontalAlignment(EHTA_Center);
@@ -871,27 +877,97 @@ static void Lift(UWorld* W,FVector At,bool Up,bool IsEast=false)
     K.Light(0,12,195,6500,318,FLinearColor(.28f,.85f,1));
 }
 
+// Only look for a marker after the spatial checks succeed. The same coordinates
+// also exist in the classic farm, which has no stations.
+static bool HasLift(UWorld* World, FName Tag, const FVector& At)
+{
+    for (TActorIterator<AActor> It(World); It; ++It)
+        if (It->ActorHasTag(Tag) && It->GetActorLocation().Equals(At,2.)) return true;
+    return false;
+}
+
+FStation FindStation(APawn* Pawn)
+{
+    const auto* Character = Cast<ACharacter>(Pawn);
+    if (!IsValid(Character) || !Character->GetWorld()) return {};
+    const FVector Feet = Character->GetActorLocation() -
+        FVector(0,0,Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+    UWorld* World = Character->GetWorld();
+    const bool Up = Feet.Z < 120.;
+    const FVector& Stop = Up ? Lower : Upper;
+    if (FMath::Abs(Feet.Z-Stop.Z) <= 60. && FVector::DistSquared2D(Feet,Stop) <= FMath::Square(153.) &&
+        HasLift(World,Up ? "KeepUp" : "KeepDown",Stop))
+        return {Up ? EStation::KeepUp : EStation::KeepDown, nullptr, Up ? 0 : 1};
+
+    for (const auto& Building : East)
+        for (int32 Floor = 0; Floor < Building.Floors; ++Floor)
+        {
+            const FVector Pad = Building.Pad(Floor);
+            const FVector Delta = Feet-Pad;
+            if (FMath::Abs(Delta.Z) > 57.) continue;
+            const bool Clinic = Building.North == -4540 && Floor == 0 &&
+                FMath::Abs(Delta.Y) <= 160. && Delta.X >= 211. && Delta.X <= 340.;
+            if ((Clinic || Delta.SizeSquared2D() <= FMath::Square(146.)) && HasLift(World,"EastLift",Pad))
+                return {Clinic ? EStation::Clinic : EStation::EastLift, &Building, Floor};
+        }
+    return {};
+}
+
+bool Travel(APawn* Pawn, const FStation& Expected, int32 Destination)
+{
+    auto* Character = Cast<ACharacter>(Pawn);
+    if (!Character || !(FindStation(Character) == Expected)) return false;
+    auto* PC = Cast<AFarmPlayerController>(Character->GetController());
+    if (PC && (PC->IsDriving() || PC->IsJetpackActive() || PC->IsVaulting() || PC->IsIncapacitated())) return false;
+
+    FVector Pad;
+    FName Tag;
+    if (Expected.Kind == EStation::EastLift)
+    {
+        if (!Expected.Building || Destination < 0 || Destination >= Expected.Building->Floors) return false;
+        Pad = Expected.Building->Pad(Destination);
+        Tag = "EastLift";
+    }
+    else if ((Expected.Kind == EStation::KeepUp && Destination == 1) ||
+             (Expected.Kind == EStation::KeepDown && Destination == 0))
+    {
+        Pad = Destination ? Upper : Lower;
+        Tag = Destination ? "KeepDown" : "KeepUp";
+    }
+    else return false;
+    if (!HasLift(Character->GetWorld(),Tag,Pad)) return false;
+
+    const bool bVR = PC && PC->IsFarmVR();
+    const FRotator Facing = bVR ? Character->GetActorRotation() :
+        FRotator(0, Expected.Kind == EStation::EastLift ? 0. : 180., 0);
+    const FVector Dest = Pad + FVector(0,0,Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()+9.);
+    if (!Character->TeleportTo(Dest,Facing)) return false;
+    Character->GetCharacterMovement()->StopMovementImmediately();
+    if (!bVR && Character->GetController()) Character->GetController()->SetControlRotation(Facing);
+    return true;
+}
+
 bool UseLift(APawn* Pawn)
 {
-    auto* Character=Cast<ACharacter>(Pawn);
-    if(!Character) return false;
-    const double H=Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-    const FVector Feet=Character->GetActorLocation()-FVector(0,0,H);
-    const bool Up=Feet.Z<120;
-    const FVector Delta=Feet-(Up?Lower:Upper);
-    if(Delta.Size2D()>153 || FMath::Abs(Delta.Z)>60) return false;
-    for(TActorIterator<AActor> It(Character->GetWorld());It;++It)
-    {
-        if(!It->ActorHasTag(Up?"KeepUp":"KeepDown")) continue;
-        const FVector Dest=(Up?Upper:Lower)+FVector(0,0,H+9);
-        if(Character->TeleportTo(Dest,FRotator(0,180,0)))
-        {
-            Character->GetCharacterMovement()->StopMovementImmediately();
-            Character->GetController()->SetControlRotation(FRotator(0,180,0));
-        }
-        return true;
-    }
-    return false;
+    const auto Station = FindStation(Pawn);
+    if (Station.Kind != EStation::KeepUp && Station.Kind != EStation::KeepDown) return false;
+    // A blocked landing still consumes the E press so it cannot also operate the object behind it.
+    Travel(Pawn,Station,1-Station.Floor);
+    return true;
+}
+
+EClinicReply ClinicAction(APawn* Pawn, FName Action)
+{
+    if (FindStation(Pawn).Kind != EStation::Clinic) return EClinicReply::Invalid;
+    if (Action == "Welcome") return EClinicReply::Welcome;
+    if (Action == "Talk") return EClinicReply::Talk;
+    if (Action == "Radio") return EClinicReply::Radio;
+    if (Action == "Quiet") return EClinicReply::Quiet;
+    if (Action != "Treat") return EClinicReply::Invalid;
+    auto* Kit = Pawn->FindComponentByClass<UExpeditionLoadoutComponent>();
+    if (!Kit) return EClinicReply::Busy;
+    if (Kit->GetHealth() >= 100.f) return EClinicReply::Healthy;
+    return Kit->ReceiveCare() ? EClinicReply::Treated : EClinicReply::Busy;
 }
 
 static void Utilities(UWorld* W)

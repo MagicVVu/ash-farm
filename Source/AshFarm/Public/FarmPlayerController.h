@@ -157,6 +157,7 @@ protected:
 
 private:
     friend class FFarmVRRigTest;
+    friend struct FFarmVRStationProbe;
     UPROPERTY(Transient)
     TObjectPtr<class UFarmVRRig> VRRig;
     bool bAwaitingStereo = false;

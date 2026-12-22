@@ -75,6 +75,7 @@ void UFarmVRRig::HideBody()
 
 void UFarmVRRig::Shutdown()
 {
+    RestoreStationSigns();
     if (!IsValid(Player)) return;
     if (bOpen) SetPanel(false);
     if (bTouchingWall && PC->PlayerCameraManager) PC->PlayerCameraManager->StopCameraFade();
@@ -176,6 +177,8 @@ void UFarmVRRig::UpdateHands(bool bLeft, bool bRight)
 void UFarmVRRig::BuildPanel()
 {
     Panel = CreateWidget<UFarmVRPanel>(PC, UFarmVRPanel::StaticClass());
+    // The first trigger may be on a lift, before the screen has ever drawn.
+    Panel->TakeWidget();
     Screen = NewObject<UWidgetComponent>(Player);
     Screen->SetupAttachment(this);
     Screen->SetWidgetSpace(EWidgetSpace::World);

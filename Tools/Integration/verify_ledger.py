@@ -19,6 +19,8 @@ def exercise():
     check("Main loaded", editor.get_editor_world().get_path_name(), "/Game/0_/Maps/Main.Main")
     world, pc, _, mode = yield from start()
     mode.speed(1)
+    state = unreal.GameplayStatics.get_game_state(world)
+    yield from until(lambda: state.get_editor_property("minute") >= 361, "estate ready", 180)
     ui = pc.get_editor_property("terminal")
     pawn = unreal.GameplayStatics.get_player_pawn(world, 0)
     cam = pawn.get_component_by_class(unreal.CameraComponent)
@@ -26,7 +28,16 @@ def exercise():
     warehouse, = actors(world, unreal.AshFarmWarehouse)
     inventory = warehouse.get_inventory()
     beds = sorted(actors(world, unreal.PlantBed), key=lambda item: item.get_editor_property("bed_id"))
-    bed = next(item for item in beds if not item.get_editor_property("current_plant"))
+    bed = next((item for item in beds if not item.get_editor_property("current_plant")), None)
+    if bed is None:
+        # The sanctuary starts fully planted. Harvest one plot in PIE before
+        # taking the stock baseline for the planting and irrigation checks.
+        bed = beds[0]
+        if not bed.get_editor_property("current_plant").is_mature():
+            bed.apply_water(80)
+            bed.set_editor_property("debug_growth_seconds", 10000)
+            bed.debug_advance_growth()
+        check("prepare harvested plot", bed.harvest_to_warehouse(), True)
     report["bed"] = bed.get_editor_property("bed_id")
     report["viewport"] = list(pc.get_viewport_size())
 

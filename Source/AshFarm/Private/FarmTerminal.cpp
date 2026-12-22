@@ -2,8 +2,6 @@
 #include "FarmGate.h"
 #include "Farmstead.h"
 #include "ExpeditionLoadout.h"
-#include "GameFramework/Character.h"
-#include "GameFramework/CharacterMovementComponent.h"
 #include "NightWatch.h"
 #include "FieldLedger.h"
 #include "GreylineRover.h"
@@ -337,34 +335,31 @@ FReply UFarmTerminal::NativeOnPreviewKeyDown(const FGeometry& G,const FKeyEvent&
     return Super::NativeOnPreviewKeyDown(G,E);
 }
 
-static const Farmstead::FEastBuilding* EastStop(APawn* Pawn,bool Clinic)
+static FString ClinicLine(Farmstead::EClinicReply Reply)
 {
-    if (!Pawn) return nullptr;
-    const FVector Here=Pawn->GetActorLocation();
-    for(const auto& B:Farmstead::East)
-        for(int I=0;I<B.Floors;++I)
-        {
-            const FVector Offset=Here-B.Pad(I);
-            if(FMath::Abs(Offset.Z-96)>57) continue;
-            if(Clinic)
-            {
-                if(B.North!=-4540 || I || FMath::Abs(Offset.Y)>160 || Offset.X<211 || Offset.X>340) continue;
-            }
-            else if(Offset.Size2D()>146) continue;
-            for(TActorIterator<AActor> It(Pawn->GetWorld());It;++It)
-                if(It->ActorHasTag("EastLift") && It->GetActorLocation().Equals(B.Pad(I),2)) return &B;
-        }
-    return nullptr;
+    using Farmstead::EClinicReply;
+    switch (Reply)
+    {
+    case EClinicReply::Welcome: return TEXT("欢迎回来！我是乔伊。今天哪里不舒服？");
+    case EClinicReply::Healthy: return TEXT("检查完啦，你现在很健康！");
+    case EClinicReply::Treated: return TEXT("伤口已经处理好了，生命值已恢复。");
+    case EClinicReply::Busy: return TEXT("现在不方便治疗，请稍后再试。");
+    case EClinicReply::Talk: return TEXT("我夜班时喜欢听通信楼的广播。你呢？");
+    case EClinicReply::Radio: return TEXT("下次听到好歌，记得告诉我歌名呀。");
+    case EClinicReply::Quiet: return TEXT("那去楼上休息吧，窗边的床位很安静。");
+    default: return {};
+    }
 }
 
 bool UFarmTerminal::VisitEast()
 {
     auto* PC=GetOwningPlayer<AFarmPlayerController>();
     if(!PC) return false;
-    if(EastStop(PC->GetPawn(),false)) Show("EastLift");
-    else if(EastStop(PC->GetPawn(),true))
+    const auto Station = Farmstead::FindStation(PC->GetPawn());
+    if (Station.Kind == Farmstead::EStation::EastLift) Show("EastLift");
+    else if (Station.Kind == Farmstead::EStation::Clinic)
     {
-        NurseLine=TEXT("欢迎回来！我是乔伊。今天哪里不舒服？");
+        NurseLine=ClinicLine(Farmstead::EClinicReply::Welcome);
         Show("Clinic");
     }
     else return false;
@@ -421,30 +416,21 @@ void UFarmTerminal::Command(FName A)
     }
     if ((Page=="EastLift" || Page=="Clinic") && A!="Close")
     {
-        auto* Character=Cast<ACharacter>(PC->GetPawn());
-        const auto* Building=EastStop(Character,Page=="Clinic");
-        if(!Building) { Show(NAME_None); return; }
         if(Page=="Clinic")
         {
-            auto* Kit=PC->GetExpeditionLoadout();
-            if(A=="Treat" && Kit)
-                NurseLine=Kit->GetHealth()>=100.f?TEXT("检查完啦，你现在很健康！"):
-                    Kit->ReceiveCare()?TEXT("伤口已经处理好了，生命值已恢复。"):TEXT("现在不方便治疗，请稍后再试。");
-            if(A=="Talk") NurseLine=TEXT("我夜班时喜欢听通信楼的广播。你呢？");
-            if(A=="Radio") NurseLine=TEXT("下次听到好歌，记得告诉我歌名呀。");
-            if(A=="Quiet") NurseLine=TEXT("那去楼上休息吧，窗边的床位很安静。");
+            const auto Reply = Farmstead::ClinicAction(PC->GetPawn(), A);
+            if (Reply == Farmstead::EClinicReply::Invalid) { Show(NAME_None); return; }
+            NurseLine = ClinicLine(Reply);
             Refresh();
             return;
         }
-        for(int I=0;I<Building->Floors;++I)
+        const auto Station = Farmstead::FindStation(PC->GetPawn());
+        if (Station.Kind != Farmstead::EStation::EastLift) { Show(NAME_None); return; }
+        for(int I=0;I<Station.Building->Floors;++I)
             if(A==FName(*FString::Printf(TEXT("Deck%d"),I)))
             {
-                if(Character->TeleportTo(Building->Pad(I)+FVector(0,0,105),FRotator::ZeroRotator))
-                {
-                    Character->GetCharacterMovement()->StopMovementImmediately();
-                    PC->SetControlRotation(FRotator::ZeroRotator);
+                if (Farmstead::Travel(PC->GetPawn(), Station, I))
                     Show(NAME_None);
-                }
                 return;
             }
         return;
@@ -1027,10 +1013,11 @@ void UFarmTerminal::Refresh()
     if (Page=="EastLift")
     {
         Caption=TEXT("升降台  /  选择楼层");
-        if(const auto* Building=EastStop(PC->GetPawn(),false))
-            for(int I=Building->Floors-1;I>=0;--I)
+        const auto Station = Farmstead::FindStation(PC->GetPawn());
+        if (Station.Kind == Farmstead::EStation::EastLift)
+            for(int I=Station.Building->Floors-1;I>=0;--I)
             {
-                const bool Current=FMath::Abs(PC->GetPawn()->GetActorLocation().Z-Building->Base(I))<170;
+                const bool Current = I == Station.Floor;
                 Add(Button(FString::Printf(TEXT("%02d F    %s"),I+1,Current?TEXT("当前楼层"):TEXT("前往")),
                     FName(*FString::Printf(TEXT("Deck%d"),I)),Current));
             }

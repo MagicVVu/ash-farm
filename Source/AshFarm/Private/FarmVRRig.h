@@ -13,6 +13,7 @@ class UMotionControllerComponent;
 class UStaticMeshComponent;
 class UWidgetComponent;
 class UFarmVRPanel;
+class UTextRenderComponent;
 
 // Update Slate hover from this frame's aim pose before dispatching a click.
 UCLASS()
@@ -40,6 +41,11 @@ public:
 
 private:
     friend class FFarmVRRigTest;
+    friend struct FFarmVRStationProbe;
+    void InstallStationSigns();
+    void RestoreStationSigns();
+    bool OpenStation();
+    void AdvanceTransfer(float Dt);
     void BuildHands();
     void BuildPanel();
     void UpdateHands(bool bLeft, bool bRight);
@@ -76,6 +82,11 @@ private:
     UPROPERTY() TObjectPtr<UFarmVRPanel> Panel;
     UPROPERTY() TObjectPtr<UFarmVRPointer> Pointer;
     TWeakObjectPtr<UCameraComponent> DesktopCamera;
+    TMap<TWeakObjectPtr<UTextRenderComponent>, FText> LiftSigns;
+    TWeakObjectPtr<UTextRenderComponent> ClinicSign;
+    TWeakObjectPtr<UStaticMeshComponent> ClinicPlate;
+    bool bSignsReady = false;
+    float FadeTime = 0.f;
     TArray<TWeakObjectPtr<UMeshComponent>> Hidden;
     FVector SelectionPoint = FVector::ZeroVector;
     float PreviousSpeed = 0.f;

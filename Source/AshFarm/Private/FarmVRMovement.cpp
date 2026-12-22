@@ -75,6 +75,8 @@ void UFarmVRRig::AlignBody()
 bool UFarmVRRig::Step(float Dt)
 {
     if (!IsValid(Player) || !PC) return false;
+    // Main installs the farm after BeginPlay. Scan after the world starts.
+    if (!bSignsReady && GetWorld()->HasBegunPlay()) InstallStationSigns();
     // Opening the Quest system overlay loses focus, not the stereo session.
     const bool bStereo = StereoActive(*PC);
     if (bStereo) StereoLostAt = -1.;
@@ -125,9 +127,19 @@ bool UFarmVRRig::Step(float Dt)
     if (bOpen)
     {
         bMoveArmed = bTurnArmed = false;
+        if (Panel->TravelRequested())
+        {
+            AdvanceTransfer(Dt);
+            return true;
+        }
         RefreshIn -= Dt;
         if (RefreshIn <= 0.f)
         {
+            if (!Panel->StillInRange(Player))
+            {
+                SetPanel(false);
+                return true;
+            }
             Panel->RefreshPanel(PC);
             RefreshIn = .12f;
         }

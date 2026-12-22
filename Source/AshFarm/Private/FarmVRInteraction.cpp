@@ -7,7 +7,9 @@
 #include "GreylineConsole.h"
 #include "HandPump.h"
 #include "PlantBed.h"
+#include "SeedLab.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/WidgetComponent.h"
 #include "GameFramework/Character.h"
@@ -17,6 +19,11 @@
 namespace FarmVR
 {
     constexpr double Reach = 450.; // Same inspection range as desktop first person.
+    bool TraceFromHand(ACharacter& Player, const FVector& From, const FVector& Direction, FHitResult& Hit)
+    {
+        return Player.GetWorld()->LineTraceSingleByChannel(Hit, From, From + Direction*Reach,
+            ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(FarmVRTarget), true, &Player));
+    }
 }
 
 bool UFarmVRRig::CanPoint() const
@@ -36,8 +43,7 @@ bool UFarmVRRig::Trace(FHitResult& Hit) const
     if (!CanPoint() || !Aim->IsTracked() || !Right->IsTracked() || bWeaponDrawn) return false;
     const FVector From = Aim->GetComponentLocation();
     if (!IsHandClear(From)) return false;
-    return GetWorld()->LineTraceSingleByChannel(Hit, From, From + Aim->GetForwardVector()*FarmVR::Reach,
-        ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(FarmVRTarget), true, Player.Get()));
+    return FarmVR::TraceFromHand(*Player, From, Aim->GetForwardVector(), Hit);
 }
 
 void UFarmVRRig::ReleasePointer()
@@ -57,6 +63,10 @@ void UFarmVRRig::SetPanel(bool bNewOpen)
     Screen->SetVisibility(bOpen);
     if (!bOpen)
     {
+        if (FadeTime > 0.f && !bTouchingWall && PC->PlayerCameraManager)
+            PC->PlayerCameraManager->StopCameraFade();
+        FadeTime = 0.f;
+        Panel->ClearContext();
         PC->SelectFarmActor(nullptr);
         bHasTarget = false;
         return;
@@ -68,7 +78,9 @@ void UFarmVRRig::SetPanel(bool bNewOpen)
     // apparent size at shorter range, then move the panel to the clear side.
     bool bPlaced = false;
     const FCollisionQueryParams Query(SCENE_QUERY_STAT(FarmVRScreen), false, Player.Get());
-    for (double Angle : {0., -38., 38., -72., 72.})
+    // At the counter leave the medic visible beside the panel.
+    const bool bClinic = Panel->VisitingClinic();
+    for (double Angle : {bClinic ? 32. : 0., -38., bClinic ? 0. : 38., -72., 72.})
     {
         const FRotator Yaw(0, Eyes->GetComponentRotation().Yaw + Angle, 0);
         for (double Scale : {1., .82, .65})
@@ -99,7 +111,9 @@ void UFarmVRRig::SelectTarget(const FHitResult& Hit)
 {
     AActor* Target = Hit.GetActor();
     if (!IsValid(Target) || !Target->GetClass()->ImplementsInterface(UFarmInteractable::StaticClass())) return;
-    if (Target->IsA<AHandPump>() || Target->IsA<APlantBed>() || Target->IsA<AAshFarmWarehouse>() || Target->IsA<AFarmGate>())
+    if (const auto* Lab = Cast<ASeedLab>(Target); Lab && !Lab->CanUse(PC)) return;
+    if (Target->IsA<AHandPump>() || Target->IsA<APlantBed>() || Target->IsA<AAshFarmWarehouse>()
+        || Target->IsA<AFarmGate>() || Target->IsA<ASeedLab>())
     {
         if (Panel && PC->SelectFarmActor(Target))
         {
@@ -167,8 +181,13 @@ void UFarmVRRig::UpdateRay(bool bTracked, bool bPressed, bool bReleased)
             Pointer->PressPointerKey(EKeys::LeftMouseButton);
         }
     }
-    else if (bPoint && Trace(Hit) && bPressed)
-        SelectTarget(Hit);
+    else if (bPoint && CanPoint() && IsHandClear(From))
+    {
+        // Pads and the clinic use proximity, not a blocking farm actor.
+        const bool bHit = FarmVR::TraceFromHand(*Player, From, Forward, Hit);
+        if (bPressed && !OpenStation() && bHit)
+            SelectTarget(Hit);
+    }
 
     Beam->SetVisibility(bPoint);
     Tip->SetVisibility(bPoint && Hit.bBlockingHit);
