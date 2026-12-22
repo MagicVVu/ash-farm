@@ -9,6 +9,7 @@ class ASHFARM_API UFarmTerminal : public UCommonActivatableWidget
 {
     GENERATED_BODY()
 public:
+    bool VisitEast();
     UFUNCTION(BlueprintCallable, Category="Greyline")
     void Command(FName Action);
 
@@ -54,6 +55,7 @@ private:
     int32 LotSize=1;
     bool bDisplayedRest=false;
     FName Page, Filter;
+    FString NurseLine;
     FString Message;
     TArray<FText> Listings;
     TWeakObjectPtr<AActor> Target;

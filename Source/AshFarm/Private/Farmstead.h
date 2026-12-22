@@ -5,6 +5,14 @@
 class APlantBed;
 namespace Farmstead
 {
+    struct FEastBuilding
+    {
+        int North, Floors;
+        int Base(int Floor) const { return 6+500*Floor+(North==-2460 && Floor>0?100:0); }
+        FVector Pad(int Floor) const { return FVector(North-280,3070,Base(Floor)); }
+    };
+    inline constexpr FEastBuilding East[]={{-450,5},{-2460,3},{-4540,4}};
+    bool UseLift(APawn* Pawn);
     bool Install(UWorld* World);
     void Refresh(APlantBed* Bed,UStaticMesh* Mesh);
     constexpr double HalfLength=850, HalfWidth=670;

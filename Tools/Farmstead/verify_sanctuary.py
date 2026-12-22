@@ -5,7 +5,7 @@ import unreal
 root = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
 look = (root / "Tools/M04/Warehouse/verify_look.py").read_text(encoding="utf-8-sig")
 exec(look.split("\ndef exercise():")[0])
-output = root / "Saved/OnyxPIE"
+output = root / "Saved/KeepPIE"
 
 
 def exercise():
@@ -44,42 +44,76 @@ def exercise():
 
     pump=actors(world,unreal.HandPump)[0].get_actor_location()
     check("pump off axis",abs(pump.y-2930)<10 and abs(pump.x-2500)<10,True)
+    movement.set_movement_mode(unreal.MovementMode.MOVE_WALKING)
+    pawn.set_actor_location(unreal.Vector(3210,-620,106),False,True)
+    yield from frames(12)
+    for dest, height in (("command",2520),("lobby",6)):
+        yield from input_action(pc,"FarmInteract")
+        yield from frames(15)
+        pos_lift=pawn.get_actor_location()
+        unreal.log("KEEP "+dest+str(pos_lift))
+        check("lift "+dest,abs(pos_lift.z-height-96)<26,True)
+    for n,count in ((-450,5),(-2460,3),(-4540,4)):
+        pawn.set_actor_location(unreal.Vector(n-280,3070,105),False,True)
+        yield from frames(12)
+        for deck in [*range(1,count),0]:
+            yield from input_action(pc,"FarmInteract")
+            yield from frames(6)
+            ui.command("TestClick_Deck"+str(deck))
+            yield from frames(10)
+            pos=pawn.get_actor_location()
+            unreal.log("KEEP EAST "+str(pos))
+            check("floor %d / %d"%(n,deck),abs(pos.z-(102+500*deck+(100 if deck and n==-2460 else 0)))<30,True)
+    kit=pc.get_expedition_loadout()
+    kits=kit.get_medkits()
+    pawn.set_actor_location(unreal.Vector(-4550,3070,105),False,True)
+    yield from frames(12)
+    kit.take_hit(35,None)
+    check("injured",kit.get_health()<100,True)
+    yield from input_action(pc,"FarmInteract")
+    yield from frames(10)
+    ui.command("TestClick_Talk")
+    yield from frames(6)
+    yield from photo("Chat",True)
+    ui.command("TestClick_Treat")
+    yield from frames(5)
+    check("treated",kit.get_health(),100)
+    ui.command("TestClick_Treat")
+    yield from frames(5)
+    check("full health",kit.get_health(),100)
+    yield from photo("Treated",True)
+    check("no cost",kit.get_medkits(),kits)
+    ui.command("Close")
+    yield from frames(10)
+
+    movement.set_movement_mode(unreal.MovementMode.MOVE_FLYING)
     for name,eye,aim in [
-        ("NorthDoor",(3980,0,2695),(4660,0,2650)),
-        ("Landing",(4607,-410,770),(4607,640,1490)),
+        ("Joy",(-4520,3070,151),(-4390,3070,144)),
+        ("Ward",(-4620,3020,675),(-4330,3450,620)),
+        ("Signal",(-584,3070,2170),(-180,3070,2160)),
+        ("EastSky",(-4890,-1680,1530),(-2330,3070,1250)),
+        ("Lobby",(2850,-620,165),(3250,-620,164)),
+        ("Command",(3920,333,2689),(4180,0,2695)),
         ("Facade",(41,380,162),(2870,920,998)),
-        ("Rampart",(-12740,0,164),(-9100,0,428)),
-        ("Piston",(-10420,-203,155),(-9150,-803,477)),
-        ("Front",(-8990,0,163),(4180,0,4820)),
-        ("Gables",(-6820,1380,206),(-2240,3110,622)),
-        ("Dragon",(-5620,0,5210),(4200,0,7000)),
-        ("Profile",(-5560,-8670,3350),(4100,0,5260)),
-        ("Face",(-830,-735,9340),(3090,-520,9670)),
-        ("Onyx",(-1770,-2950,7850),(3530,-280,8860)),
-        ("Crown",(-7200,1190,4950),(4100,0,6440)),
-        ("PumpPlan",(2490,2650,1710),(2450,2700,0)),
-        ("Plaza",(-1840,0,180),(3200,0,1910)),
-        ("EasternPump",(2490,2370,209),(2500,2930,102)),
+        ("Rampart",(-11600,-525,196),(-9100,0,1066)),
+        ("East",(-3020,300,907),(-2530,3070,712)),
+        ("West",(-3180,-760,623),(-1270,-3050,717)),
+        ("Crops",(-7600,0,3020),(-3770,0,0)),
+        ("Clinic",(-4850,3070,164),(-4220,3070,133)),
+        ("Bunk",(-760,3070,165),(-125,3070,132)),
+        ("Home",(-2850,3070,159),(-2070,3070,161)),
     ]:
         yield from view(eye,aim)
         yield from photo(name)
-    state.set_editor_property("minute",1320)
-    yield from view((-8920,0,646),(4180,0,4690))
-    yield from frames(55)
-    yield from photo("Vigil")
-    yield from view((-11760,0,240),(-9100,0,630))
-    yield from photo("Lock")
     state.set_editor_property("minute",405)
     report["routes"] = {}
     failed = []
     routes = {
-        "Command": ((4607,-1500), [(1,1310),(0,4809),(1,0),(0,4130)]),
         "Forecourt": ((2700,-145), [(1,1910)]),
-        "Archive": ((4607,-1500), [(1,-392),(0,3900)]),
         "Depot": ((650,-1160), [(0,1460)]),
         "Home": ((-3285,3070), [(0,-2375)]),
-        "Bunk": ((-1275,3070), [(0,-365)]),
-        "Clinic": ((-5365,3070), [(0,-4455)]),
+        "Bunk": ((-1275,3070), [(0,-462)]),
+        "Clinic": ((-5365,3070), [(0,-4550)]),
         "Workshop": ((-2060,-3030), [(0,216)]),
         "Gallery": ((2430,-620), [(0,3340)]),
         "GateLane": ((-9840,0), [(0,-8700)]),
@@ -89,14 +123,14 @@ def exercise():
         "GlassB": ((-6160,-3420), [(0,-5210)]),
         "Lab": ((-6900,2490), [(0,-7480)]),
     }
-    # Start each run outside. All doorway and stair crossings use CharacterMovement.
+    # Walk through each door in both directions using CharacterMovement.
     for name, (start_xy, path) in routes.items():
         movement.stop_movement_immediately()
         pawn.set_actor_location(unreal.Vector(*start_xy, 106), False, True)
         movement.set_movement_mode(unreal.MovementMode.MOVE_WALKING)
         yield from frames(10)
         points = report["routes"][name] = []
-        back = [(0,4809),(1,1310),(0,4607),(1,-1500)] if name == "Command" else [(i,start_xy[i]) for i,_ in reversed(path)]
+        back = [(i,start_xy[i]) for i,_ in reversed(path)]
         for axis, goal in path + back:
             def pos():
                 p = pawn.get_actor_location()
@@ -120,67 +154,23 @@ def exercise():
             if abs(pos()[axis]-goal) > 40 or pos()[2] < 50:
                 failed.append(name)
                 break
-        if name=="Command" and (len(points)<4 or points[3][2]<2600):
-            failed.append(name)
-        if name in ("Command","Archive") and (points[0][2] < (1600 if name == "Command" else 680) or points[-1][2] > 140):
-            failed.append(name)
         unreal.log("B02 " + name + str(points))
     beds = sorted(actors(world, unreal.PlantBed), key=lambda b: b.get_editor_property("bed_id"))
     stock = actors(world, unreal.AshFarmWarehouse)[0].get_inventory()
     check("original fields", len(beds), 6)
     for i, bed in enumerate(beds):
-        if not bed.get_editor_property("current_plant"):
-            row = ["Carrot", "Cabbage", "Corn", "Beet", "Cabbage", "Potato"][i]
-            stock.add_resource("Seed_"+row, 1)
-            check("plant "+row, bed.plant_seed(row), True)
+        check("initial field "+str(i),bool(bed.get_editor_property("current_plant")),True)
         bed.apply_water(80)
         bed.set_editor_property("debug_growth_seconds", 10000)
         bed.debug_advance_growth()
         check("maturity "+str(i), bed.get_editor_property("current_plant").is_mature(), True)
         rows = bed.get_component_by_class(unreal.InstancedStaticMeshComponent)
         check("rows "+str(i), rows.get_instance_count() in (255, 300), True)
-    state.set_editor_property("minute", 965)
-    yield from frames(46)
-    for name, eye, aim in [
-        ("Tactical",(4080,0,2748),(3500,0,2603)),
-        ("Console",(3500,0,2698),(3100,0,2641)),
-        ("Portal",(1670,-510,167),(2800,-620,245)),
-        ("Beds",(-2010,279,143),(-1670,697,94)),
-        ("Overlook",(3875,0,2920),(3210,0,2610)),
-        ("Relief",(3990,60,2800),(3750,0,2623)),
-        ("LabDesk",(-7440,2690,190),(-7650,2770,130)),
-        ("Tower",(-2160,0,206),(3500,0,1565)),
-        ("Gate",(-11750,0,217),(-8850,0,655)),
-        ("Habitat",(-3930,2220,186),(-2210,3070,235)),
-        ("Nursery",(-5680,-3420,176),(-3240,-3420,185)),
-        ("Approach",(-8400,-350,2520),(-1910,0,270)),
-        ("Mill",(-1170,-90,185),(3500,0,1425)),
-        ("Lift",(-1560,-2720,192),(-814,-3390,163)),
-        ("Desk",(-2201,-2720,173),(-1810,-3020,235)),
-        ("Depot",(1020,-1160,184),(1680,-1510,143)),
-        ("Archive",(4040,-392,774),(3230,-392,741)),
-        ("Radio",(3690,470,2695),(3090,470,2638)),
-        ("Clock",(2905,-620,153),(3640,-620,286)),
-        ("Home",(-2850,3070,159),(-2070,3070,161)),
-        ("Bunk",(-760,3070,165),(-125,3070,132)),
-        ("Clinic",(-4850,3070,164),(-4220,3070,133)),
-        ("Workshop",(-1680,-3000,165),(-697,-3230,170)),
-        ("Command",(4270,1100,2710),(3390,0,2660)),
-        ("Gallery",(2940,-948,182),(3740,-565,148)),
-        ("Water",(3100,2570,171),(3990,2570,160)),
-        ("Lab",(-7320,2526,173),(-7800,2840,130)),
-        ("Base",(-13200,-380,6040),(-2120,0,254)),
-    ]:
-        yield from view(eye, aim)
-        if name=="Desk":
-            yield from frames(60)
-        yield from photo(name)
-    state.set_editor_property("minute", 1320)
-    yield from view((-13200, -380, 6040), (-2120, 0, 254))
-    yield from frames(45)
-    yield from photo("Night")
-    check("harvest", beds[0].harvest_to_warehouse(), True)
-    check("cleared field", beds[0].get_component_by_class(unreal.InstancedStaticMeshComponent).get_instance_count(), 0)
+    for i,bed in enumerate(beds):
+        check("harvest "+str(i),bed.harvest_to_warehouse(),True)
+        check("cleared "+str(i),bed.get_component_by_class(unreal.InstancedStaticMeshComponent).get_instance_count(),0)
+        stock.add_resource("Seed_Carrot",1)
+        check("replant "+str(i),bed.plant_seed("Carrot"),True)
     check("walk in and return", failed, [])
     yield from stop()
 

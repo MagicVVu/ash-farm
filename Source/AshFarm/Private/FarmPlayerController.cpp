@@ -1,4 +1,5 @@
 #include "FarmPlayerController.h"
+#include "Farmstead.h"
 #include "CitySiege.h"
 #include "NightWatch.h"
 #include "CombatSubsystem.h"
@@ -518,6 +519,8 @@ void AFarmPlayerController::HandleInteract()
     if (IsDriving() || bJetpackActive || bKitMenu || bBuildMode || IsIncapacitated() || (Terminal && Terminal->Modal())) return;
     if (HasFieldControl())
     {
+        if (Terminal && Terminal->VisitEast()) return;
+        if (Farmstead::UseLift(GetPawn())) return;
         if (IsValid(Basin) && Basin->Interact(this)) { StartReach(); return; }
         UseFieldTarget(true);
     }
