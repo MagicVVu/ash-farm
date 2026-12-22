@@ -2,17 +2,19 @@
 
 [南门](Gate.png) · [四塔](Dragon.png) · [龙首](Face.png) · [门内夜景](Vigil.png) · [前场](Plaza.png)
 
-在 Main 普通农庄模式从南侧街道沿中轴进入。双侧炮座、检修平台、斜甲、液压杆与锁扣为固定模型。原有夜防、炮台部署、战斗与工人系统保持独立。南门中间没有新增自动门或碰撞。指挥层以上与住宅上层仍为建筑外观。
+在 Main 普通农庄模式从南侧街道沿中轴进入。双侧炮座、检修平台、斜甲、液压杆与锁扣为固定模型。原有夜防、炮台部署、战斗与工人系统保持独立。南门中间没有新增自动门或碰撞。指挥层以上仍为建筑外观。东侧通信楼、住宅、医院分别开放五、三、四层。步入入口圆台按 E 选层。医院一层柜台前按 E 与乔伊对话，治疗恢复至 100 HP，不消耗急救包，倒地和换弹时不可治疗。
 
 ## 资产
 
 - `SM_EmberWyrm` 保留原路径。其 crimson、scarlet、ivory 槽沿用旧名，分别对应深黑底鳞、蓝钢背鳞和冷色腹甲。弯角、鬃毛、蓝色脊刺和眼光为几何与自发光材质。没有骨骼动画。
-- `SM_Sanctuary` 和 `SM_Cloister` 组成主楼塔群、飞扶壁、圆窗拱券与场区固定设施。主塔由原来的约 79.5 米升至约 91.1 米，侧塔约 57.2 米。[主楼正面](Facade.png)已拆除外梯。楼后从档案室平台继续沿[内梯](Landing.png)上行，折返登顶后从[北门](NorthDoor.png)进入指挥室。
-- `SM_Aegis` 取代普通农庄中的旧门楼。`SM_Dormer`、`SM_Aqueduct`、`SM_Atlas`、`SM_Botany`、`SM_Foundry` 分别在住宅、温室、指挥室、研究站和车间局部坐标中放置。重复建筑共享网格。近处装饰独立设置剔除距离。
+- `SM_Sanctuary` 和 `SM_Cloister` 组成主楼塔群、飞扶壁、圆窗拱券与场区固定设施。主塔由原来的约 79.5 米升至约 91.1 米，侧塔约 57.2 米。[主楼正面](Facade.png)已拆除外梯。档案室与楼后楼梯已移除。徒步进入 04 / SEED VAULT，站在门厅发光圆台上按 E 进入指挥室，在上层圆台再按 E 返回。
+- `SM_Aegis` 取代普通农庄中的旧门楼。`SM_EastRelay、SM_EastHab、SM_EastMedic、SM_Joy`、`SM_Aqueduct`、`SM_Atlas`、`SM_Botany`、`SM_Foundry` 分别在东侧三栋楼、温室、指挥室、研究站和车间局部坐标中放置。西侧车间另有 SM_Works，城墙由 SM_Curtain、SM_Watch 和 SM_Crown 分段装配。近处装饰独立设置剔除距离。
 - 新合金材质沿用项目现有 metal_plate_02 纹理，组合底色、法线、粗糙度和金属度。团队共享纹理不做覆盖。
+
+普通农庄的 2–5 号田开局依次预种玉米、土豆、红甜菜和胡萝卜。首批不扣仓库种子，生长会消耗水分，收获后按原规则再种。医疗设备、天线和阳台属于场景陈设。
 
 ## 复查
 
-在仓库根目录通过 Blender 后台运行 `Tools/Farmstead/sanctuary.py`，导出至 `Saved/Sanctuary`。关闭游戏后用 UE 的 PythonScriptPlugin 执行 `Tools/Farmstead/import_sanctuary.py`。已提交导入资产，日常开发无需重新生成。
+在仓库根目录通过 Blender 后台运行 `Tools/Farmstead/sanctuary.py`，导出至 `Saved/Sanctuary`。关闭游戏后用 UE 的 PythonScriptPlugin 执行 `Tools/Farmstead/import_sanctuary.py`，再运行 `Tools/Farmstead/import_keep.py` 以注册实例材质。东侧三楼和乔伊独立由 Blender 运行 `Tools/Farmstead/east.py` 导出至 `Saved/East`，再用 UE 执行 `Tools/Farmstead/import_east.py`。旧的 Relay、Hab、Medic 外壳不再放置。工程中已有导入资产，日常开发无需重新生成。
 
-独立编辑器打开 Main，停止播放后运行 `Tools/Farmstead/verify_sanctuary.py`。临时 PIE 输出在 `Saved/OnyxPIE`。检查[实机记录](main-pie.json)中的 Forecourt、GateLane、Tap 和 Command 路线。脚本移动角色而非车辆。取景使用 UE 5.8.4，关闭硬件光追与虚拟阴影贴图，未修改项目默认设置。
+独立编辑器打开 Main，停止播放后运行 `Tools/Farmstead/verify_sanctuary.py`。临时 PIE 输出在 `Saved/KeepPIE`。本目录图片和 JSON 为上版留档。新版检查门厅往返、13 条通路及六块田的收获再种。脚本移动角色而非车辆。取景使用 UE 5.8.4，关闭硬件光追与虚拟阴影贴图，未修改项目默认设置。

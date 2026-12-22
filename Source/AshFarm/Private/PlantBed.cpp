@@ -309,6 +309,20 @@ bool APlantBed::CanRunCropOperation() const
 
 bool APlantBed::PlantSeed(FName RowName)
 {
+    return StartCrop(RowName,true);
+}
+
+void APlantBed::PlantEstateCrop(FName RowName)
+{
+    if (ActorHasTag("ProductionField") && !ActorHasTag("EstateSeeded") && StartCrop(RowName,false))
+    {
+        Tags.Add("EstateSeeded");
+        AdvancePlantGrowth(CurrentPlant->GetConfig().GrowthSeconds*.65f);
+    }
+}
+
+bool APlantBed::StartCrop(FName RowName,bool bFromStock)
+{
     if (!CanRunCropOperation() || bCropOperationInProgress || IsValid(CurrentPlant))
     {
         UE_LOG(LogAshFarmCropBed, Log, TEXT("Bed %d PlantSeed rejected: requires a free runtime bed"), BedID);
@@ -336,7 +350,7 @@ bool APlantBed::PlantSeed(FName RowName)
         UE_LOG(LogAshFarmCropBed, Log, TEXT("Bed %d PlantSeed rejected: unregistered seed or harvest for %s"), BedID, *RowName.ToString());
         return false;
     }
-    if (Inventory->GetQuantity(SeedId) < 1)
+    if (bFromStock && Inventory->GetQuantity(SeedId) < 1)
     {
         UE_LOG(LogAshFarmCropBed, Log, TEXT("Bed %d PlantSeed rejected: missing seed %s"), BedID, *SeedId.ToString());
         return false;
@@ -355,7 +369,7 @@ bool APlantBed::PlantSeed(FName RowName)
     }
     // Stock listeners run synchronously. They must see the new crop and cannot operate on this bed again.
     CurrentPlant = Plant;
-    if (Inventory->RemoveResource(SeedId, 1) != 1)
+    if (bFromStock && Inventory->RemoveResource(SeedId, 1) != 1)
     {
         CurrentPlant = nullptr;
         return false;

@@ -1,5 +1,9 @@
 #include "FarmTerminal.h"
 #include "FarmGate.h"
+#include "Farmstead.h"
+#include "ExpeditionLoadout.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "NightWatch.h"
 #include "FieldLedger.h"
 #include "GreylineRover.h"
@@ -333,6 +337,40 @@ FReply UFarmTerminal::NativeOnPreviewKeyDown(const FGeometry& G,const FKeyEvent&
     return Super::NativeOnPreviewKeyDown(G,E);
 }
 
+static const Farmstead::FEastBuilding* EastStop(APawn* Pawn,bool Clinic)
+{
+    if (!Pawn) return nullptr;
+    const FVector Here=Pawn->GetActorLocation();
+    for(const auto& B:Farmstead::East)
+        for(int I=0;I<B.Floors;++I)
+        {
+            const FVector Offset=Here-B.Pad(I);
+            if(FMath::Abs(Offset.Z-96)>57) continue;
+            if(Clinic)
+            {
+                if(B.North!=-4540 || I || FMath::Abs(Offset.Y)>160 || Offset.X<211 || Offset.X>340) continue;
+            }
+            else if(Offset.Size2D()>146) continue;
+            for(TActorIterator<AActor> It(Pawn->GetWorld());It;++It)
+                if(It->ActorHasTag("EastLift") && It->GetActorLocation().Equals(B.Pad(I),2)) return &B;
+        }
+    return nullptr;
+}
+
+bool UFarmTerminal::VisitEast()
+{
+    auto* PC=GetOwningPlayer<AFarmPlayerController>();
+    if(!PC) return false;
+    if(EastStop(PC->GetPawn(),false)) Show("EastLift");
+    else if(EastStop(PC->GetPawn(),true))
+    {
+        NurseLine=TEXT("欢迎回来！我是乔伊。今天哪里不舒服？");
+        Show("Clinic");
+    }
+    else return false;
+    return true;
+}
+
 void UFarmTerminal::Command(FName A)
 {
     auto* PC=GetOwningPlayer<AFarmPlayerController>();
@@ -380,6 +418,36 @@ void UFarmTerminal::Command(FName A)
             return;
         }
         if (Page=="Pause") { Rules->Speed(1); return; }
+    }
+    if ((Page=="EastLift" || Page=="Clinic") && A!="Close")
+    {
+        auto* Character=Cast<ACharacter>(PC->GetPawn());
+        const auto* Building=EastStop(Character,Page=="Clinic");
+        if(!Building) { Show(NAME_None); return; }
+        if(Page=="Clinic")
+        {
+            auto* Kit=PC->GetExpeditionLoadout();
+            if(A=="Treat" && Kit)
+                NurseLine=Kit->GetHealth()>=100.f?TEXT("检查完啦，你现在很健康！"):
+                    Kit->ReceiveCare()?TEXT("伤口已经处理好了，生命值已恢复。"):TEXT("现在不方便治疗，请稍后再试。");
+            if(A=="Talk") NurseLine=TEXT("我夜班时喜欢听通信楼的广播。你呢？");
+            if(A=="Radio") NurseLine=TEXT("下次听到好歌，记得告诉我歌名呀。");
+            if(A=="Quiet") NurseLine=TEXT("那去楼上休息吧，窗边的床位很安静。");
+            Refresh();
+            return;
+        }
+        for(int I=0;I<Building->Floors;++I)
+            if(A==FName(*FString::Printf(TEXT("Deck%d"),I)))
+            {
+                if(Character->TeleportTo(Building->Pad(I)+FVector(0,0,105),FRotator::ZeroRotator))
+                {
+                    Character->GetCharacterMovement()->StopMovementImmediately();
+                    PC->SetControlRotation(FRotator::ZeroRotator);
+                    Show(NAME_None);
+                }
+                return;
+            }
+        return;
     }
     if (Page=="SeedLab" && A!="Close")
     {
@@ -956,7 +1024,28 @@ void UFarmTerminal::Refresh()
         Add(GaugeTrack(N,Max,C));
     };
     FString Caption;
-    if (Page=="SeedLab")
+    if (Page=="EastLift")
+    {
+        Caption=TEXT("升降台  /  选择楼层");
+        if(const auto* Building=EastStop(PC->GetPawn(),false))
+            for(int I=Building->Floors-1;I>=0;--I)
+            {
+                const bool Current=FMath::Abs(PC->GetPawn()->GetActorLocation().Z-Building->Base(I))<170;
+                Add(Button(FString::Printf(TEXT("%02d F    %s"),I+1,Current?TEXT("当前楼层"):TEXT("前往")),
+                    FName(*FString::Printf(TEXT("Deck%d"),I)),Current));
+            }
+    }
+    else if (Page=="Clinic")
+    {
+        Caption=TEXT("医疗中心  /  乔伊");
+        Add(Label(NurseLine,16,Leaf));
+        if(auto* Kit=PC->GetExpeditionLoadout()) Meter(TEXT("HP"),Kit->GetHealth(),100,Leaf);
+        Add(Button(TEXT("请帮我治疗   ·   免费"),"Treat",true));
+        Add(Button(TEXT("聊聊夜班"),"Talk"));
+        Add(Button(TEXT("我也爱听广播"),"Radio"));
+        Add(Button(TEXT("我更喜欢安静"),"Quiet"));
+    }
+    else if (Page=="SeedLab")
     {
         auto* Lab=Cast<ASeedLab>(Target.Get());
         if (!Lab) return;
@@ -1419,12 +1508,12 @@ void UFarmTerminal::Refresh()
     Panel->AddSlot().AutoHeight().Padding(0,12,0,6)[Divider()];
     Panel->AddSlot().AutoHeight()[SNew(SBox).MaxDesiredHeight(Small?575:616)
         [SNew(SScrollBox)+SScrollBox::Slot()[List]]];
-    const float Width=Page=="Wildlife"?1100:Small?407:Page=="Help"?815:760;
+    const float Width=Page=="Clinic"?590:Page=="Wildlife"?1100:Small?407:Page=="Help"?815:760;
     auto Cover=SNew(SVerticalBox);
     Cover->AddSlot().AutoHeight()[SNew(SHorizontalBox)
         +SHorizontalBox::Slot().FillWidth(.18f)[Divider(Amber,4)]
         +SHorizontalBox::Slot().FillWidth(.82f)[Divider(Rule,4)]];
     Cover->AddSlot().AutoHeight()[Plate(Panel,Ink,Small?16:21)];
-    Put(Modal()?HAlign_Center:HAlign_Right,VAlign_Center,FMargin(24,Small?84:34),
+    Put(Modal() && Page!="Clinic"?HAlign_Center:HAlign_Right,VAlign_Center,FMargin(24,Small?84:34),
         SNew(SBox).WidthOverride(Width)[Plate(Cover,Rule,1)]);
 }

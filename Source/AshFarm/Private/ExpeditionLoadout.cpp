@@ -292,6 +292,14 @@ void UExpeditionLoadoutComponent::ApplyInjury(float Damage)
     }
 }
 
+bool UExpeditionLoadoutComponent::ReceiveCare()
+{
+    if (!CanAct() || IsReloading() || Health>=100.f) return false;
+    Health=100.f;
+    PlayCue(6);
+    return true;
+}
+
 bool UExpeditionLoadoutComponent::UseMedkit()
 {
     if (!CanAct() || Medkits == 0 || Health >= 100.f || IsReloading()) return false;

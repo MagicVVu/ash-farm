@@ -127,6 +127,7 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "种植床|作物", meta = (DisplayName = "按配置行种植"))
     bool PlantSeed(FName RowName);
+    void PlantEstateCrop(FName RowName);
 
     UFUNCTION(BlueprintCallable, Category = "种植床|作物", meta = (DisplayName = "收获并交付整批产物"))
     bool Harvest(UObject* Receiver);
@@ -188,5 +189,6 @@ private:
     bool bCropOperationInProgress = false;
     int32 DisplayedCropStage = INDEX_NONE;
     void UpdateCropVisual();
+    bool StartCrop(FName RowName, bool bFromStock);
     bool CanRunCropOperation() const;
 };
