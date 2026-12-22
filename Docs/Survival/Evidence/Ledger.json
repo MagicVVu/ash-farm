@@ -1,0 +1,701 @@
+{
+  "engine": "5.8.3-58210709+++UE5+Release-5.8",
+  "checks": [
+    {
+      "check": "Main loaded",
+      "actual": "/Game/0_/Maps/Main.Main",
+      "expected": "/Game/0_/Maps/Main.Main"
+    },
+    {
+      "check": "MainHUD page",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "opening all stock counted",
+      "actual": 16,
+      "expected": 16
+    },
+    {
+      "check": "opening storage balance",
+      "actual": 100,
+      "expected": 100
+    },
+    {
+      "check": "opening resource lookup",
+      "actual": {
+        "Water": 0,
+        "Wood": 12,
+        "Seed_Beet": 0,
+        "Crop_Beet": 0,
+        "Seed_Cabbage": 2,
+        "Crop_Cabbage": 0,
+        "Seed_Carrot": 2,
+        "Crop_Carrot": 0,
+        "Seed_Corn": 0,
+        "Crop_Corn": 0,
+        "Seed_Potato": 0,
+        "Crop_Potato": 0,
+        "Ammo_556": 0,
+        "Ammo_Rocket": 0,
+        "Medkit": 0,
+        "Scrap": 0,
+        "Maw_Trophy": 0,
+        "Weapon_Launcher": 0,
+        "Weapon_Laser": 0,
+        "Weapon_Rifle": 0
+      },
+      "expected": {
+        "Water": 0,
+        "Wood": 12,
+        "Seed_Beet": 0,
+        "Crop_Beet": 0,
+        "Seed_Cabbage": 2,
+        "Crop_Cabbage": 0,
+        "Seed_Carrot": 2,
+        "Crop_Carrot": 0,
+        "Seed_Corn": 0,
+        "Crop_Corn": 0,
+        "Seed_Potato": 0,
+        "Crop_Potato": 0,
+        "Ammo_556": 0,
+        "Ammo_Rocket": 0,
+        "Medkit": 0,
+        "Scrap": 0,
+        "Maw_Trophy": 0,
+        "Weapon_Launcher": 0,
+        "Weapon_Laser": 0,
+        "Weapon_Rifle": 0
+      }
+    },
+    {
+      "check": "opening station display",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmOverview page",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "well selected",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "well inspector",
+      "actual": "Inspect",
+      "expected": "Inspect"
+    },
+    {
+      "check": "pump increases well reserve",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "well does not fill storage",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "Well page",
+      "actual": "Inspect",
+      "expected": "Inspect"
+    },
+    {
+      "check": "return to farm",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "bed selected",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "bed inspector",
+      "actual": "Inspect",
+      "expected": "Inspect"
+    },
+    {
+      "check": "Bed page",
+      "actual": "Inspect",
+      "expected": "Inspect"
+    },
+    {
+      "check": "one carrot seed planted",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "bed planted",
+      "actual": "Carrot",
+      "expected": "Carrot"
+    },
+    {
+      "check": "well waters bed",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Crop page",
+      "actual": "Inspect",
+      "expected": "Inspect"
+    },
+    {
+      "check": "Build page",
+      "actual": "Build",
+      "expected": "Build"
+    },
+    {
+      "check": "greenhouse paid once",
+      "actual": 9,
+      "expected": 9
+    },
+    {
+      "check": "return to farm",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Greenhouse page",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "ShelterPreview page",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "preview leaves timber untouched",
+      "actual": 9,
+      "expected": 9
+    },
+    {
+      "check": "cancel leaves site clear",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "FarmReverse page",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Trade page",
+      "actual": "Trade",
+      "expected": "Trade"
+    },
+    {
+      "check": "before_trade all stock counted",
+      "actual": 12,
+      "expected": 12
+    },
+    {
+      "check": "before_trade storage balance",
+      "actual": 100,
+      "expected": 100
+    },
+    {
+      "check": "before_trade resource lookup",
+      "actual": {
+        "Water": 0,
+        "Wood": 9,
+        "Seed_Beet": 0,
+        "Crop_Beet": 0,
+        "Seed_Cabbage": 2,
+        "Crop_Cabbage": 0,
+        "Seed_Carrot": 1,
+        "Crop_Carrot": 0,
+        "Seed_Corn": 0,
+        "Crop_Corn": 0,
+        "Seed_Potato": 0,
+        "Crop_Potato": 0,
+        "Ammo_556": 0,
+        "Ammo_Rocket": 0,
+        "Medkit": 0,
+        "Scrap": 0,
+        "Maw_Trophy": 0,
+        "Weapon_Launcher": 0,
+        "Weapon_Laser": 0,
+        "Weapon_Rifle": 0
+      },
+      "expected": {
+        "Water": 0,
+        "Wood": 9,
+        "Seed_Beet": 0,
+        "Crop_Beet": 0,
+        "Seed_Cabbage": 2,
+        "Crop_Cabbage": 0,
+        "Seed_Carrot": 1,
+        "Crop_Carrot": 0,
+        "Seed_Corn": 0,
+        "Crop_Corn": 0,
+        "Seed_Potato": 0,
+        "Crop_Potato": 0,
+        "Ammo_556": 0,
+        "Ammo_Rocket": 0,
+        "Medkit": 0,
+        "Scrap": 0,
+        "Maw_Trophy": 0,
+        "Weapon_Launcher": 0,
+        "Weapon_Laser": 0,
+        "Weapon_Rifle": 0
+      }
+    },
+    {
+      "check": "before_trade station display",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "after_trade all stock counted",
+      "actual": 15,
+      "expected": 15
+    },
+    {
+      "check": "after_trade storage balance",
+      "actual": 100,
+      "expected": 100
+    },
+    {
+      "check": "after_trade resource lookup",
+      "actual": {
+        "Water": 3,
+        "Wood": 9,
+        "Seed_Beet": 0,
+        "Crop_Beet": 0,
+        "Seed_Cabbage": 2,
+        "Crop_Cabbage": 0,
+        "Seed_Carrot": 1,
+        "Crop_Carrot": 0,
+        "Seed_Corn": 0,
+        "Crop_Corn": 0,
+        "Seed_Potato": 0,
+        "Crop_Potato": 0,
+        "Ammo_556": 0,
+        "Ammo_Rocket": 0,
+        "Medkit": 0,
+        "Scrap": 0,
+        "Maw_Trophy": 0,
+        "Weapon_Launcher": 0,
+        "Weapon_Laser": 0,
+        "Weapon_Rifle": 0
+      },
+      "expected": {
+        "Water": 3,
+        "Wood": 9,
+        "Seed_Beet": 0,
+        "Crop_Beet": 0,
+        "Seed_Cabbage": 2,
+        "Crop_Cabbage": 0,
+        "Seed_Carrot": 1,
+        "Crop_Carrot": 0,
+        "Seed_Corn": 0,
+        "Crop_Corn": 0,
+        "Seed_Potato": 0,
+        "Crop_Potato": 0,
+        "Ammo_556": 0,
+        "Ammo_Rocket": 0,
+        "Medkit": 0,
+        "Scrap": 0,
+        "Maw_Trophy": 0,
+        "Weapon_Launcher": 0,
+        "Weapon_Laser": 0,
+        "Weapon_Rifle": 0
+      }
+    },
+    {
+      "check": "after_trade station display",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "three sealed water cans",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "water paid from player balance",
+      "actual": 488,
+      "expected": 488
+    },
+    {
+      "check": "trade increases used capacity",
+      "actual": 15,
+      "expected": 15
+    },
+    {
+      "check": "purchase leaves well unchanged",
+      "actual": 5.0,
+      "expected": 5.0
+    },
+    {
+      "check": "Purchase page",
+      "actual": "Trade",
+      "expected": "Trade"
+    },
+    {
+      "check": "return to farm",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Warehouse page",
+      "actual": "Stock",
+      "expected": "Stock"
+    },
+    {
+      "check": "Seeds page",
+      "actual": "Stock",
+      "expected": "Stock"
+    },
+    {
+      "check": "Water page",
+      "actual": "Stock",
+      "expected": "Stock"
+    },
+    {
+      "check": "return to farm",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Crew page",
+      "actual": "Crew",
+      "expected": "Crew"
+    },
+    {
+      "check": "return to farm",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Hazards page",
+      "actual": "Defense",
+      "expected": "Defense"
+    },
+    {
+      "check": "return to farm",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Fauna page",
+      "actual": "Wildlife",
+      "expected": "Wildlife"
+    },
+    {
+      "check": "Mutants page",
+      "actual": "Wildlife",
+      "expected": "Wildlife"
+    },
+    {
+      "check": "return to farm",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "Help page",
+      "actual": "Help",
+      "expected": "Help"
+    },
+    {
+      "check": "return to farm",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "closing all stock counted",
+      "actual": 15,
+      "expected": 15
+    },
+    {
+      "check": "closing storage balance",
+      "actual": 100,
+      "expected": 100
+    },
+    {
+      "check": "closing resource lookup",
+      "actual": {
+        "Water": 3,
+        "Wood": 9,
+        "Seed_Beet": 0,
+        "Crop_Beet": 0,
+        "Seed_Cabbage": 2,
+        "Crop_Cabbage": 0,
+        "Seed_Carrot": 1,
+        "Crop_Carrot": 0,
+        "Seed_Corn": 0,
+        "Crop_Corn": 0,
+        "Seed_Potato": 0,
+        "Crop_Potato": 0,
+        "Ammo_556": 0,
+        "Ammo_Rocket": 0,
+        "Medkit": 0,
+        "Scrap": 0,
+        "Maw_Trophy": 0,
+        "Weapon_Launcher": 0,
+        "Weapon_Laser": 0,
+        "Weapon_Rifle": 0
+      },
+      "expected": {
+        "Water": 3,
+        "Wood": 9,
+        "Seed_Beet": 0,
+        "Crop_Beet": 0,
+        "Seed_Cabbage": 2,
+        "Crop_Cabbage": 0,
+        "Seed_Carrot": 1,
+        "Crop_Carrot": 0,
+        "Seed_Corn": 0,
+        "Crop_Corn": 0,
+        "Seed_Potato": 0,
+        "Crop_Potato": 0,
+        "Ammo_556": 0,
+        "Ammo_Rocket": 0,
+        "Medkit": 0,
+        "Scrap": 0,
+        "Maw_Trophy": 0,
+        "Weapon_Launcher": 0,
+        "Weapon_Laser": 0,
+        "Weapon_Rifle": 0
+      }
+    },
+    {
+      "check": "closing station display",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "menus leave stock untouched",
+      "actual": {
+        "Water": 3,
+        "Wood": 9,
+        "Seed_Beet": 0,
+        "Crop_Beet": 0,
+        "Seed_Cabbage": 2,
+        "Crop_Cabbage": 0,
+        "Seed_Carrot": 1,
+        "Crop_Carrot": 0,
+        "Seed_Corn": 0,
+        "Crop_Corn": 0,
+        "Seed_Potato": 0,
+        "Crop_Potato": 0,
+        "Ammo_556": 0,
+        "Ammo_Rocket": 0,
+        "Medkit": 0,
+        "Scrap": 0,
+        "Maw_Trophy": 0,
+        "Weapon_Launcher": 0,
+        "Weapon_Laser": 0,
+        "Weapon_Rifle": 0
+      },
+      "expected": {
+        "Water": 3,
+        "Wood": 9,
+        "Seed_Beet": 0,
+        "Crop_Beet": 0,
+        "Seed_Cabbage": 2,
+        "Crop_Cabbage": 0,
+        "Seed_Carrot": 1,
+        "Crop_Carrot": 0,
+        "Seed_Corn": 0,
+        "Crop_Corn": 0,
+        "Seed_Potato": 0,
+        "Crop_Potato": 0,
+        "Ammo_556": 0,
+        "Ammo_Rocket": 0,
+        "Medkit": 0,
+        "Scrap": 0,
+        "Maw_Trophy": 0,
+        "Weapon_Launcher": 0,
+        "Weapon_Laser": 0,
+        "Weapon_Rifle": 0
+      }
+    }
+  ],
+  "screenshots": [
+    "MainHUD.png",
+    "FarmOverview.png",
+    "Well.png",
+    "Bed.png",
+    "Crop.png",
+    "Build.png",
+    "Greenhouse.png",
+    "ShelterPreview.png",
+    "FarmReverse.png",
+    "Trade.png",
+    "Purchase.png",
+    "Warehouse.png",
+    "Seeds.png",
+    "Water.png",
+    "Crew.png",
+    "Hazards.png",
+    "Fauna.png",
+    "Mutants.png",
+    "Help.png"
+  ],
+  "rejections": {},
+  "ledger": {
+    "opening": {
+      "items": {
+        "Water": 0,
+        "Wood": 12,
+        "Seed_Beet": 0,
+        "Crop_Beet": 0,
+        "Seed_Cabbage": 2,
+        "Crop_Cabbage": 0,
+        "Seed_Carrot": 2,
+        "Crop_Carrot": 0,
+        "Seed_Corn": 0,
+        "Crop_Corn": 0,
+        "Seed_Potato": 0,
+        "Crop_Potato": 0,
+        "Ammo_556": 0,
+        "Ammo_Rocket": 0,
+        "Medkit": 0,
+        "Scrap": 0,
+        "Maw_Trophy": 0,
+        "Weapon_Launcher": 0,
+        "Weapon_Laser": 0,
+        "Weapon_Rifle": 0
+      },
+      "used": 16,
+      "capacity": 100,
+      "funds": 500,
+      "reserve": 0.0,
+      "moisture": 50.0,
+      "station": "Storage  16 / 100\nWater   0\nTimber   12\nBeet Seeds   0\nBeet   0\nCabbage Seeds   2\nCabbage   0\nCarrot Seeds   2\nCarrot   0\nCorn Seeds   0\nCorn   0\nPotato Seeds   0\nPotato   0"
+    },
+    "before_trade": {
+      "items": {
+        "Water": 0,
+        "Wood": 9,
+        "Seed_Beet": 0,
+        "Crop_Beet": 0,
+        "Seed_Cabbage": 2,
+        "Crop_Cabbage": 0,
+        "Seed_Carrot": 1,
+        "Crop_Carrot": 0,
+        "Seed_Corn": 0,
+        "Crop_Corn": 0,
+        "Seed_Potato": 0,
+        "Crop_Potato": 0,
+        "Ammo_556": 0,
+        "Ammo_Rocket": 0,
+        "Medkit": 0,
+        "Scrap": 0,
+        "Maw_Trophy": 0,
+        "Weapon_Launcher": 0,
+        "Weapon_Laser": 0,
+        "Weapon_Rifle": 0
+      },
+      "used": 12,
+      "capacity": 100,
+      "funds": 500,
+      "reserve": 5.0,
+      "moisture": 74.41545867919922,
+      "station": "Storage  12 / 100\nWater   0\nTimber   9\nBeet Seeds   0\nBeet   0\nCabbage Seeds   2\nCabbage   0\nCarrot Seeds   1\nCarrot   0\nCorn Seeds   0\nCorn   0\nPotato Seeds   0\nPotato   0\n5.56 mm rounds   0\nRockets   0\nMedkit   0\nScrap   0\nRiftjaw trophy   0\nRocket launcher   0\nLaser cannon   0\nCarbine   0"
+    },
+    "after_trade": {
+      "items": {
+        "Water": 3,
+        "Wood": 9,
+        "Seed_Beet": 0,
+        "Crop_Beet": 0,
+        "Seed_Cabbage": 2,
+        "Crop_Cabbage": 0,
+        "Seed_Carrot": 1,
+        "Crop_Carrot": 0,
+        "Seed_Corn": 0,
+        "Crop_Corn": 0,
+        "Seed_Potato": 0,
+        "Crop_Potato": 0,
+        "Ammo_556": 0,
+        "Ammo_Rocket": 0,
+        "Medkit": 0,
+        "Scrap": 0,
+        "Maw_Trophy": 0,
+        "Weapon_Launcher": 0,
+        "Weapon_Laser": 0,
+        "Weapon_Rifle": 0
+      },
+      "used": 15,
+      "capacity": 100,
+      "funds": 488,
+      "reserve": 5.0,
+      "moisture": 74.41545867919922,
+      "station": "Storage  15 / 100\nWater   3\nTimber   9\nBeet Seeds   0\nBeet   0\nCabbage Seeds   2\nCabbage   0\nCarrot Seeds   1\nCarrot   0\nCorn Seeds   0\nCorn   0\nPotato Seeds   0\nPotato   0\n5.56 mm rounds   0\nRockets   0\nMedkit   0\nScrap   0\nRiftjaw trophy   0\nRocket launcher   0\nLaser cannon   0\nCarbine   0"
+    },
+    "closing": {
+      "items": {
+        "Water": 3,
+        "Wood": 9,
+        "Seed_Beet": 0,
+        "Crop_Beet": 0,
+        "Seed_Cabbage": 2,
+        "Crop_Cabbage": 0,
+        "Seed_Carrot": 1,
+        "Crop_Carrot": 0,
+        "Seed_Corn": 0,
+        "Crop_Corn": 0,
+        "Seed_Potato": 0,
+        "Crop_Potato": 0,
+        "Ammo_556": 0,
+        "Ammo_Rocket": 0,
+        "Medkit": 0,
+        "Scrap": 0,
+        "Maw_Trophy": 0,
+        "Weapon_Launcher": 0,
+        "Weapon_Laser": 0,
+        "Weapon_Rifle": 0
+      },
+      "used": 15,
+      "capacity": 100,
+      "funds": 488,
+      "reserve": 5.0,
+      "moisture": 73.98200988769531,
+      "station": "Storage  15 / 100\nWater   3\nTimber   9\nBeet Seeds   0\nBeet   0\nCabbage Seeds   2\nCabbage   0\nCarrot Seeds   1\nCarrot   0\nCorn Seeds   0\nCorn   0\nPotato Seeds   0\nPotato   0\n5.56 mm rounds   0\nRockets   0\nMedkit   0\nScrap   0\nRiftjaw trophy   0\nRocket launcher   0\nLaser cannon   0\nCarbine   0"
+    }
+  },
+  "actions": [
+    "FarmSelect well",
+    "TestClick_Press",
+    "TestClick_Close",
+    "FarmSelect bed",
+    "TestClick_Carrot",
+    "TestClick_Irrigate",
+    "TestClick_Build",
+    "TestClick_Upgrade",
+    "TestClick_Close",
+    "TestClick_Build",
+    "TestClick_Place",
+    "TestClick_Trade",
+    "TestClick_Lot3",
+    "TestClick_Buy_Water",
+    "TestClick_Close",
+    "TestInventoryClick",
+    "TestClick_Seed",
+    "TestClick_Water",
+    "TestClick_All",
+    "TestClick_Close",
+    "TestClick_Crew",
+    "TestClick_Close",
+    "TestClick_Defense",
+    "TestClick_Close",
+    "TestClick_Wildlife",
+    "TestClick_FieldBeasts",
+    "TestClick_Close",
+    "TestClick_Help",
+    "TestClick_Close"
+  ],
+  "bed": 2,
+  "viewport": [
+    1014,
+    550
+  ],
+  "result": "PASS"
+}

@@ -1,5 +1,6 @@
 #include "GreylineJetpack.h"
 
+#include "CharacterAppearanceComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -7,6 +8,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
+#include "Kismet/GameplayStatics.h"
 
 AGreylineJetpack::AGreylineJetpack()
 {
@@ -89,10 +91,15 @@ AGreylineJetpack* AGreylineJetpack::Install(ACharacter* Character)
     return Pack;
 }
 
-void AGreylineJetpack::SetFlying(bool bEnabled)
+void AGreylineJetpack::SetFlying(bool bEnabled, bool bLanded)
 {
     if (bFlying == bEnabled) return;
     bFlying = bEnabled;
+    if (AActor* Pilot = GetOwner())
+    {
+        if (auto* Look = Pilot->FindComponentByClass<UCharacterAppearanceComponent>())
+            Look->SetFlight(bEnabled, bLanded);
+    }
     if (!bFlying)
     {
         Demand = .67f;
@@ -110,7 +117,9 @@ void AGreylineJetpack::SetFirstPerson(bool bEnabled)
 
 void AGreylineJetpack::SetThrust(float Vertical, bool bFast)
 {
-    Demand = .67f + .35f * FMath::Clamp(Vertical, -1.f, 1.f) + (bFast ? .26f : 0.f);
+    const float Speed = GetOwner() ? GetOwner()->GetVelocity().Size2D() * UGameplayStatics::GetGlobalTimeDilation(this) : 0.f;
+    Demand = .62f + .38f * FMath::Clamp(Vertical, -1.f, 1.f)
+        + .57f * FMath::Clamp(Speed / 9000.f, 0.f, 1.f) + (bFast ? .24f : 0.f);
 }
 
 void AGreylineJetpack::RefreshVisibility()
@@ -130,18 +139,20 @@ void AGreylineJetpack::RefreshVisibility()
 void AGreylineJetpack::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    AnimateExhaust(DeltaSeconds);
+    AnimateExhaust(DeltaSeconds / FMath::Max(.01f, UGameplayStatics::GetGlobalTimeDilation(this)));
 }
 
 void AGreylineJetpack::AnimateExhaust(float DeltaSeconds)
 {
     Thrust = FMath::FInterpTo(Thrust, Demand, DeltaSeconds, 10.f);
     Phase = FMath::Fmod(Phase + DeltaSeconds * 6.4f, 2.f * PI);
+    const auto* Look = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterAppearanceComponent>() : nullptr;
+    const float Differential = Look ? Look->FlightBank() * .12f : 0.f;
     for (int32 Index = 0; Index < Plumes.Num(); ++Index)
     {
         const float T = Phase + Index * 2.3f;
         const float Pulse = .07f * FMath::Sin(7.f * T) + .04f * FMath::Sin(11.f * T);
-        const float Length = Thrust * (1.f + Pulse);
+        const float Length = Thrust * (1.f + Pulse + (Index ? -Differential : Differential));
         const float Width = .88f + .10f * Thrust - .24f * Pulse;
         Plumes[Index]->SetRelativeScale3D(FVector(Width, Width, Length));
         Lights[Index]->SetIntensity(1.1f * Length);

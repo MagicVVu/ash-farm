@@ -6,6 +6,7 @@
 #include "NightWatch.generated.h"
 
 class ACityInfected;
+class AFarmGate;
 class AFarmPlayerController;
 class UStaticMeshComponent;
 class UInstancedStaticMeshComponent;
@@ -57,10 +58,34 @@ public:
     UFUNCTION(BlueprintPure,Category="Watch") int32 GetWavePeak() const { return Peak; }
     UFUNCTION(BlueprintPure,Category="Watch") int32 GetPendingCount() const { return Pending; }
     UFUNCTION(BlueprintPure,Category="Watch") int32 GetWave() const { return Wave; }
-    UFUNCTION(BlueprintPure,Category="Watch") float GetGateHealth() const { return Integrity; }
+    UFUNCTION(BlueprintPure,Category="Watch") float GetGateHealth() const;
+    UFUNCTION(BlueprintPure,Category="Watch") AFarmGate* GetFarmGate(bool bNorth) const;
     UFUNCTION(BlueprintPure,Category="Watch") FVector GetGate() const { return Gate; }
     UFUNCTION(BlueprintCallable,Category="Watch") bool Restore();
 private:
+    friend class ACityInfected;
+    friend class ACityInfectedDirector;
+    friend class FFarmBreachTest;
+    UPROPERTY() TObjectPtr<AFarmGate> South;
+    UPROPERTY() TObjectPtr<AFarmGate> North;
+    struct FWall { FVector Foot, Inward, Landing; float Lip; };
+    TArray<FWall> Walls;
+    void SurveyWalls();
+    void Approach(ACityInfected& Enemy,int32 Panel);
+    void FollowIntoFarm(ACityInfected& Enemy);
+    bool Traverse(ACityInfected& Enemy,float Dt);
+    void StepBreach(ACityInfected& Enemy,float Dt,AFarmPlayerController* PC);
+    void Advance(ACityInfected& Enemy,FVector Aim,float Dt,bool bRoute);
+    FVector Separation(const ACityInfected& Enemy) const;
+    AActor* PickFacility(ACityInfected& Enemy);
+    FVector Course(ACityInfected& Enemy,FVector Destination,float Dt);
+    TArray<TWeakObjectPtr<AActor>> Facilities;
+    struct FCourse { FVector Corner; double Expires; };
+    TMap<FIntVector,FCourse> Paths;
+    TMap<TWeakObjectPtr<AActor>,TArray<TWeakObjectPtr<ACityInfected>>> Positions;
+    int32 PathBudget=0, AssaultPanels=0, SpawnMisses=0;
+    double NextReport=0;
+    FString Alert;
     void StepRaid(ACityInfected& Enemy,float Dt,AFarmPlayerController* PC);
     bool SpawnRaider();
     bool PrepareMeshes(int32 Kind);

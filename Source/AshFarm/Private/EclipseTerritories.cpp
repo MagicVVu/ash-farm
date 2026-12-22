@@ -268,12 +268,12 @@ void AEclipseBasin::TerritoryHint(AFarmPlayerController* PC, const FVector& P)
     {
         const TCHAR* Action=I%2?(Enabled[I]?TEXT("Resume patrols"):TEXT("Recall patrols")):
             (Enabled[I]?TEXT("View bonus"):TEXT("Activate support"));
-        Display+=FString::Printf(TEXT("\n%s    RMB / E    %s"),Names[I],Action);
+        Display+=FString::Printf(TEXT("\n%s    E    %s"),Names[I],Action);
         if (!(I%2) && Remaining<=0) Display+=TEXT("\n")+FString(Benefit[I/2]);
         if (StaggerEnd>TravelClock) Display+=FString::Printf(TEXT("\nJammed    %.1f s"),StaggerEnd-TravelClock);
     }
     else if (Incoming!=INDEX_NONE)
-        Display+=FString::Printf(TEXT("\n%s targeting    %.1f s    RMB / E to counter or leave the ring"),Creatures[Incoming/2],
+        Display+=FString::Printf(TEXT("\n%s targeting    %.1f s    E to counter or leave the ring"),Creatures[Incoming/2],
             FMath::Max(0.,Warning+LastAlert-TravelClock));
     else
     {

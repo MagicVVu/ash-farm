@@ -7,6 +7,8 @@
 #include "ExpeditionLoadout.h"
 #include "SeedLab.h"
 #include "FarmTerminal.h"
+#include "FarmGate.h"
+#include "HandPump.h"
 #include "EclipseBasin.h"
 #include "AshFarmInventorySubsystem.h"
 #include "AshFarmWarehouse.h"
@@ -168,14 +170,17 @@ void AFarmPlayerController::SetupInputComponent()
     Input->BindAction(SelectAction, ETriggerEvent::Started, this, &AFarmPlayerController::HandleSelect);
     Input->BindAction(AddAction(TEXT("FarmSentry"),EKeys::T),ETriggerEvent::Started,this,&AFarmPlayerController::CycleSentry);
     Input->BindAction(ContextAction, ETriggerEvent::Started, this, &AFarmPlayerController::HandleContext);
+    auto* Sprint = AddAction(TEXT("FarmSprint"), EKeys::LeftShift);
+    auto* Kit = AddAction(TEXT("FarmKit"), EKeys::MiddleMouseButton);
     for (auto Event : {ETriggerEvent::Completed, ETriggerEvent::Canceled})
     {
         Input->BindAction(SelectAction, Event, this, &AFarmPlayerController::StopFire);
-        Input->BindAction(ContextAction, Event, this, &AFarmPlayerController::StopAim);
+        Input->BindAction(Sprint, Event, this, &AFarmPlayerController::ReleaseSprint);
     }
     Input->BindAction(AddAction(TEXT("FarmReload"), EKeys::R), ETriggerEvent::Started, this, &AFarmPlayerController::ReloadWeapon);
     Input->BindAction(AddAction(TEXT("FarmHeal"), EKeys::H), ETriggerEvent::Started, this, &AFarmPlayerController::HealPlayer);
-    Input->BindAction(AddAction(TEXT("FarmKit"), EKeys::MiddleMouseButton), ETriggerEvent::Started, this, &AFarmPlayerController::ToggleKit);
+    Input->BindAction(Kit, ETriggerEvent::Started, this, &AFarmPlayerController::PressKit);
+    Input->BindAction(Kit, ETriggerEvent::Completed, this, &AFarmPlayerController::ReleaseKit);
     Input->BindAction(InteractAction, ETriggerEvent::Started, this, &AFarmPlayerController::HandleInteract);
     Input->BindAction(PanForwardAction, ETriggerEvent::Triggered, this, &AFarmPlayerController::PanForward);
     Input->BindAction(PanBackwardAction, ETriggerEvent::Triggered, this, &AFarmPlayerController::PanBackward);
@@ -196,7 +201,7 @@ void AFarmPlayerController::SetupInputComponent()
     Input->BindAction(Space, ETriggerEvent::Triggered, this, &AFarmPlayerController::HandleSpace);
     Input->BindAction(Space, ETriggerEvent::Completed, this, &AFarmPlayerController::StopJump);
     Input->BindAction(Space, ETriggerEvent::Canceled, this, &AFarmPlayerController::StopJump);
-    Input->BindAction(AddAction(TEXT("FarmSprint"), EKeys::LeftShift), ETriggerEvent::Triggered, this, &AFarmPlayerController::HandleSprint);
+    Input->BindAction(Sprint, ETriggerEvent::Triggered, this, &AFarmPlayerController::HandleSprint);
     Input->BindAction(AddAction(TEXT("FarmJetpack"), EKeys::J), ETriggerEvent::Started, this, &AFarmPlayerController::ToggleJetpack);
     Input->BindAction(AddAction(TEXT("FarmDescend"), EKeys::LeftControl), ETriggerEvent::Triggered, this, &AFarmPlayerController::HandleDescend);
     int32 Number = 1;
@@ -214,23 +219,14 @@ bool AFarmPlayerController::TraceFarmActor(FHitResult& Hit) const
     FVector Origin;
     FVector Direction;
     if (!GetWorld() || IsDriving() || bJetpackActive) return false;
-    if (bFirstPerson)
+    if (Exploring())
     {
         if (GetViewTarget() != GetPawn()) return false;
         FRotator Look;
         GetPlayerViewPoint(Origin, Look);
         Direction = Look.Vector();
     }
-    else if (!DeprojectMousePositionToWorld(Origin, Direction))
-    {
-        return false;
-    }
-    if (!bFirstPerson && Exploring())
-    {
-        FRotator Look;
-        GetPlayerViewPoint(Origin,Look);
-        Direction=Look.Vector();
-    }
+    else if (!DeprojectMousePositionToWorld(Origin, Direction)) return false;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(FarmInteraction), true);
     Query.AddIgnoredActor(GetPawn());
     // Keep the eye-level interaction limit. Shoulder traces start behind the pawn.
@@ -292,25 +288,29 @@ bool AFarmPlayerController::InteractWithSelected()
 void AFarmPlayerController::HandleSelect()
 {
     if (IsVaulting()) return;
-    if (IsDriving() || bJetpackActive) return;
-    if (IsIncapacitated() || (Terminal && Terminal->Modal())) return;
+    if (IsIncapacitated() || bJetpackActive || (Terminal && Terminal->Modal())) return;
+    if (IsDriving())
+    {
+        // Only a new press while seated arms the cannon, never an inherited held key.
+        bVehicleShot = bVehicleTriggerHeld = true;
+        return;
+    }
     if (bKitMenu)
     {
         const int32 Slot=HoveredKitSlot();
-        CloseKit();
         ChooseSlot(Slot);
         return;
     }
     if (HasFieldControl())
     {
-        if (UseFieldTarget(false)) return;
         auto* Kit=GetExpeditionLoadout();
+        if ((!Kit || Kit->GetWeapon()==EFieldWeapon::Knife) && UseFieldTarget(false)) return;
         if (!Kit || HealTime>0.f || ReachTime>0.f) return;
         bTriggerHeld=Kit->GetWeapon()==EFieldWeapon::Rifle || Kit->GetWeapon()==EFieldWeapon::Laser;
         Kit->Fire();
         return;
     }
-    if (bFirstPerson && Terminal && Terminal->GetPage()=="Inspect")
+    if (Exploring() && Terminal && Terminal->GetPage()=="Inspect")
     {
         ClearSelection();
         return;
@@ -342,7 +342,9 @@ void AFarmPlayerController::HandleSelect()
         CancelBuildMode();
         return;
     }
-    SelectFarmActor(TraceFarmActor(Hit) ? Hit.GetActor() : nullptr);
+    AActor* Target = TraceFarmActor(Hit) ? Hit.GetActor() : nullptr;
+    if (Cast<AFarmGate>(Target)) IFarmInteractable::Execute_OnFarmInteracted(Target,this);
+    else SelectFarmActor(Target);
 }
 
 UExpeditionLoadoutComponent* AFarmPlayerController::GetExpeditionLoadout() const
@@ -445,7 +447,7 @@ bool AFarmPlayerController::UseFieldTarget(bool bSecondary)
     {
         StartReach();
         // Loot has no inspection page. Selecting a crate would open the stock ledger.
-        if (Target->IsA<AExpeditionCache>() || Target->IsA<ACityRelay>() || Target->IsA<AWatchGun>())
+        if (Target->IsA<AExpeditionCache>() || Target->IsA<ACityRelay>() || Target->IsA<AWatchGun>() || Target->IsA<AFarmGate>())
             IFarmInteractable::Execute_OnFarmInteracted(Target,this);
         else if (SelectFarmActor(Target) && (bSecondary || Target->IsA<AAshFarmWarehouse>()))
             InteractWithSelected();
@@ -456,12 +458,6 @@ bool AFarmPlayerController::UseFieldTarget(bool bSecondary)
         StartReach();
         return true;
     }
-    if (bSecondary && bFirstPerson && CanEnterRover())
-    {
-        ToggleRover();
-        return true;
-    }
-    if (bSecondary && bFirstPerson && TryVault()) return true;
     return false;
 }
 
@@ -470,41 +466,43 @@ void AFarmPlayerController::HandleContext()
     if (IsVaulting()) return;
     if (bKitMenu) { CloseKit(); return; }
     if (IsIncapacitated() || bJetpackActive || (Terminal && Terminal->Modal())) return;
-    if (IsDriving()) { ToggleRover(); return; }
+    if (IsDriving()) return;
     if (bBuildMode) { CancelBuildMode(); return; }
-    if (HasFieldControl())
+    if (Exploring())
     {
-        if (UseFieldTarget(true)) return;
-        if (bFirstPerson)
+        if (Terminal && Terminal->GetPage()=="Inspect") { ClearSelection(); return; }
+        if (bAiming) { StopAim(); return; }
+        const auto* Kit=GetExpeditionLoadout();
+        if (!HasFieldControl() || !Kit || Kit->GetWeapon()==EFieldWeapon::Knife ||
+            Kit->IsReloading() || HealTime>0.f || ReachTime>0.f) return;
+        // A held Shift must be released before it can cancel the new sight.
+        bSprintBlocked = bSprinting || bSprintRequested || IsInputKeyDown(EKeys::LeftShift);
+        bSprintRequested = bSprinting = false;
+        ApplyTravelView();
+        if (!bFirstPerson && AimAlpha==0.f && ExploreArm.IsValid() && ExploreCamera.IsValid())
         {
-            bAimHeld=true;
-            return;
+            ShoulderDistance=ExploreArm->TargetArmLength;
+            ShoulderBaseFov=ExploreCamera->FieldOfView;
         }
-        FVector Origin,Direction;
-        if (DeprojectMousePositionToWorld(Origin,Direction))
-        {
-            FCollisionQueryParams Query(SCENE_QUERY_STAT(ExpeditionMove),true,GetPawn());
-            FHitResult Floor;
-            if (GetWorld()->LineTraceSingleByChannel(Floor,Origin,Origin+Direction*50000.f,ECC_Visibility,Query))
-                SetFarmDestination(Floor.ImpactPoint);
-        }
+        bAiming=true;
+        SyncFirstPersonInput();
         return;
     }
-    if (bFirstPerson) { HandleInteract(); return; }
     FHitResult Hit;
     if (!TraceFarmActor(Hit)) return;
     if (AActor* Actor = Hit.GetActor(); IsValid(Actor)
         && Actor->GetClass()->ImplementsInterface(UFarmInteractable::StaticClass()))
     {
-        SelectFarmActor(Actor);
-        InteractWithSelected();
+        if (Actor->IsA<AFarmGate>()) IFarmInteractable::Execute_OnFarmInteracted(Actor,this);
+        else if (SelectFarmActor(Actor)) InteractWithSelected();
     }
     else SetFarmDestination(Hit.Location);
 }
 
 bool AFarmPlayerController::SetFarmDestination(FVector Destination)
 {
-    if (IsDriving() || bJetpackActive || IsVaulting() || IsIncapacitated() || !IsValid(GetPawn()) || Destination.ContainsNaN())
+    if (IsDriving() || bJetpackActive || IsVaulting() || IsIncapacitated() || bKitMenu ||
+        (Terminal && Terminal->Modal()) || !IsValid(GetPawn()) || Destination.ContainsNaN())
     {
         bMovingToDestination = false;
         return false;
@@ -573,7 +571,9 @@ void AFarmPlayerController::HandleBuild()
         CancelBuildMode();
         return;
     }
-    if (bFirstPerson && Terminal && Terminal->GetPage()=="Inspect") ClearSelection();
+    if (Exploring() && Terminal && Terminal->GetPage()=="Inspect") ClearSelection();
+    StopFire();
+    StopAim();
     bBuildMode = true;
     BuildRecipeId = TEXT("Shelter");
 }
@@ -654,13 +654,13 @@ void AFarmPlayerController::HandleUpgrade()
 void AFarmPlayerController::Pan(const FVector& Direction)
 {
     if (IsVaulting()) return;
-    if (IsIncapacitated() || bKitMenu) return;
+    if (IsIncapacitated() || bKitMenu || (Terminal && (Terminal->Modal() ||
+        (Exploring() && !Terminal->GetPage().IsNone())))) return;
     if (IsDriving())
     {
         DriveInput += FVector2D(Direction.X, Direction.Y);
         return;
     }
-    if (bFirstPerson && Terminal && !Terminal->GetPage().IsNone()) return;
     bMovingToDestination = false;
     if (APawn* ControlledPawn = GetPawn())
     {
@@ -681,7 +681,7 @@ void AFarmPlayerController::PanRight() { Pan(FVector::RightVector); }
 void AFarmPlayerController::Zoom(float Delta)
 {
     if (IsVaulting()) return;
-    if (IsIncapacitated() || bKitMenu) return;
+    if (IsIncapacitated() || bKitMenu || (Terminal && Terminal->Modal())) return;
     if (bJetpackActive)
     {
         SelectGear(Gear + (Delta < 0.f ? 1 : -1));
@@ -692,7 +692,7 @@ void AFarmPlayerController::Zoom(float Delta)
         Rover->ChangeDistance(Delta);
         return;
     }
-    if (bFirstPerson)
+    if (Exploring())
     {
         if (auto* Kit=GetExpeditionLoadout(); Kit && HasFieldControl() && HealTime<=0.f)
         {
@@ -706,9 +706,7 @@ void AFarmPlayerController::Zoom(float Delta)
     {
         if (USpringArmComponent* Boom = ControlledPawn->FindComponentByClass<USpringArmComponent>())
         {
-            Boom->TargetArmLength = Boom == ExploreArm.Get()
-                ? FMath::Clamp(Boom->TargetArmLength + Delta, 130.0f, 600.0f)
-                : FMath::Clamp(Boom->TargetArmLength + Delta, 400.0f, 5500.0f);
+            Boom->TargetArmLength = FMath::Clamp(Boom->TargetArmLength + Delta, 400.0f, 5500.0f);
         }
     }
 }
@@ -783,10 +781,14 @@ void AFarmPlayerController::ToggleRover()
         ClearSelection();
         SetViewTarget(Rover.Get());
         if (Terminal) Terminal->Notify(Rover->Armed() ? TEXT("Mouse to aim   /   LMB to fire   /   F for gun sight")
-            : TEXT("MMB drag to look   /   Wheel to zoom   /   RMB to exit"));
+            : TEXT("MMB drag to look   /   Wheel to zoom   /   G to exit"));
     }
     DriveInput = FVector2D::ZeroVector;
     bBrakeRequested = false;
+    StopFire();
+    bVehicleShot = false;
+    StopAim();
+    ResetShoulderAim();
     bNearRover = CanEnterRover();
     SyncFirstPersonInput();
     if (Terminal) Terminal->Refresh();
@@ -808,7 +810,8 @@ void AFarmPlayerController::UpdateRover(float DeltaSeconds)
         Rover->LookAround(Yaw*105.f*Dt + DX*.6f, Pitch*65.f*Dt + DY*.6f);
     }
     const float Vertical=float(int32(bBrakeRequested || IsInputKeyDown(EKeys::SpaceBar))-int32(IsInputKeyDown(EKeys::LeftControl)));
-    Rover->SetFlightAndFire(bMenu?0.f:Vertical,!bMenu && (IsInputKeyDown(EKeys::LeftMouseButton) || WasInputKeyJustPressed(EKeys::LeftMouseButton)));
+    Rover->SetFlightAndFire(bMenu?0.f:Vertical,!bMenu && (bVehicleTriggerHeld || bVehicleShot));
+    bVehicleShot = false;
     Rover->Drive(Dt,bMenu?0.f:float(DriveInput.X),bMenu?0.f:float(DriveInput.Y),
         bMenu || (Rover->Aircraft()?IsInputKeyDown(EKeys::LeftShift):bBrakeRequested));
     DriveInput = FVector2D::ZeroVector;
@@ -817,10 +820,14 @@ void AFarmPlayerController::UpdateRover(float DeltaSeconds)
 
 void AFarmPlayerController::RestoreFarmView()
 {
+    StopAim();
+    ResetShoulderAim();
     LeaveFirstPerson();
     EndTravel();
     if (UCameraComponent* Camera = ExploreCamera.Get())
     {
+        if (bLandingOffset) Camera->ClearAdditiveOffset();
+        bLandingOffset = false;
         Camera->SetFieldOfView(SavedFov);
     }
     ExploreCamera.Reset();
@@ -845,6 +852,7 @@ void AFarmPlayerController::FarmExplore()
     CloseKit();
     StopFire();
     StopAim();
+    ResetShoulderAim();
     if (IsDriving())
     {
         Rover->SetCabin(false);
@@ -860,6 +868,11 @@ void AFarmPlayerController::FarmExplore()
     }
     if (ExploreArm.IsValid())
     {
+        if (bJetpackActive)
+        {
+            if (Terminal) Terminal->Notify(TEXT("Hold Ctrl to land before switching to the farm view"));
+            return;
+        }
         RestoreFarmView();
         return;
     }
@@ -877,6 +890,7 @@ void AFarmPlayerController::FarmExplore()
     bSavedUsePawnRotation = Boom->bUsePawnControlRotation;
     Boom->bUsePawnControlRotation = false;
     Boom->SetUsingAbsoluteRotation(true);
+    bMovingToDestination=false;
     SetShoulderView(325.f);
     // Face the break in the viaduct. The map's north is world +X.
     Boom->SetWorldRotation(FRotator(-7., 0., 0.));
@@ -950,6 +964,7 @@ void AFarmPlayerController::FarmFirstPerson()
     CloseKit();
     StopFire();
     StopAim();
+    ResetShoulderAim();
     if (IsDriving())
     {
         Rover->SetCabin(!Rover->InCabin());
@@ -1021,7 +1036,20 @@ void AFarmPlayerController::LeaveFirstPerson()
 void AFarmPlayerController::SyncFirstPersonInput()
 {
     // Inspect is non-modal but its plant and pump controls still need a pointer.
-    const bool bCapture = !bKitMenu && (bFirstPerson || IsDriving()) && (!Terminal || Terminal->GetPage().IsNone());
+    const bool bPage = Terminal && !Terminal->GetPage().IsNone();
+    if (bKitMenu || bPage)
+    {
+        bMovingToDestination = false;
+        StopFire();
+        bVehicleShot = false;
+        bAiming = false;
+        if (bSprinting || bSprintRequested)
+        {
+            bSprintRequested = bSprinting = false;
+            ApplyTravelView();
+        }
+    }
+    const bool bCapture = !bKitMenu && !bPage && (bFirstPerson || bAiming || IsDriving());
     if (bLookingWithMouse == bCapture) return;
     bLookingWithMouse = bCapture;
     SetShowMouseCursor(!bCapture);
@@ -1046,7 +1074,8 @@ void AFarmPlayerController::UpdateExploreView(float DeltaSeconds)
     const int32 Pitch = IsInputKeyDown(EKeys::Up) - IsInputKeyDown(EKeys::Down);
     FRotator Look = Boom->GetComponentRotation();
     // Mouse deltas already include the project's 0.07 axis sensitivity.
-    const double MouseScale = bFirstPerson ? .8 - .38*AimAlpha : .23;
+    if (FMath::Abs(DX)+FMath::Abs(DY)>.04f) bKitClick=false;
+    const double MouseScale = (bFirstPerson ? .8 : .23) * (1. - .48*AimAlpha);
     Look.Yaw += 105. * Yaw * DeltaSeconds + DX * MouseScale;
     Look.Pitch = FMath::Clamp(Look.Pitch + 65. * Pitch * DeltaSeconds + DY * MouseScale,
         bFirstPerson ? -85. : -72., bFirstPerson ? 85. : 57.);
@@ -1083,7 +1112,7 @@ void AFarmPlayerController::Tick(float DeltaSeconds)
             Terminal->Refresh();
         }
     }
-    if (bFirstPerson)
+    if (Exploring())
     {
         if (!ExploreArm.IsValid() || ExploreArm->GetOwner() != GetPawn()) RestoreFarmView();
         SyncFirstPersonInput();
@@ -1093,7 +1122,7 @@ void AFarmPlayerController::Tick(float DeltaSeconds)
     UpdateExploreView(DeltaSeconds);
     // Only redraw the prompt when the target changes. Interaction itself
     // always uses a fresh trace at the instant E is pressed.
-    if (bFirstPerson && !bJetpackActive && Terminal && GetWorld()->GetRealTimeSeconds()>=NextAimCheck)
+    if (Exploring() && !bJetpackActive && Terminal && GetWorld()->GetRealTimeSeconds()>=NextAimCheck)
     {
         NextAimCheck=GetWorld()->GetRealTimeSeconds()+.10;
         FHitResult Hit;
@@ -1101,8 +1130,19 @@ void AFarmPlayerController::Tick(float DeltaSeconds)
         FName Hint;
         if (const auto* Crate=Cast<AExpeditionCache>(Focus))
             Hint=Crate->bCollected?"Empty":Crate->RestockRemaining()>0.f?"Restock":Crate->CacheId=="FarmArmory"?"Armory":"Supply";
-        else if (Cast<ACityRelay>(Focus)) Hint="CityRelay";
+        else if (const auto* Relay=Cast<ACityRelay>(Focus))
+        {
+            Hint="CityRelay";
+            AimDetail=Relay->GetPrompt();
+        }
         else if (Cast<AWatchGun>(Focus)) Hint="Sentry";
+        else if (const auto* Gate=Cast<AFarmGate>(Focus))
+        {
+            Hint="Gate";
+            AimDetail=Gate->GetPrompt();
+        }
+        else if (Cast<AHandPump>(Focus)) Hint="Well";
+        else if (Cast<APlantBed>(Focus)) Hint="Field";
         else if (Cast<AAshFarmWarehouse>(Focus)) Hint="Store";
         else if (const auto* Lab=Cast<ASeedLab>(Focus))
         {
@@ -1114,7 +1154,7 @@ void AFarmPlayerController::Tick(float DeltaSeconds)
         }
         else if (Focus && Focus->GetClass()->ImplementsInterface(UFarmInteractable::StaticClass()))
             Hint="Use";
-        else if (IsValid(Basin) && Basin->CanUsePointer(this,false)) Hint="Basin";
+        else if (IsValid(Basin) && Basin->CanUsePointer(this,true)) Hint="Basin";
         else if (!bBuildMode && CanVault()) Hint="Vault";
         if (Hint!=AimHint)
         {

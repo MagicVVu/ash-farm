@@ -51,6 +51,8 @@ UExpeditionLoadoutComponent::UExpeditionLoadoutComponent()
 void UExpeditionLoadoutComponent::BeginPlay()
 {
     Super::BeginPlay();
+    if (auto* Player = Cast<ACharacter>(GetOwner()))
+        Player->LandedDelegate.AddUniqueDynamic(this, &UExpeditionLoadoutComponent::HandleLanding);
     RecoveryPoint = GetOwner()->GetActorTransform();
     // Main replaces and translates the moving floor after BeginPlay. Wait for
     // CharacterMovement to resolve its base before recording the courtyard.
@@ -86,6 +88,7 @@ void UExpeditionLoadoutComponent::TickComponent(float Seconds, ELevelTick Type, 
     Seconds /= FMath::Max(.01f, UGameplayStatics::GetGlobalTimeDilation(this));
     auto Decay = [Seconds](float& Time) { Time = FMath::Max(0.f, Time - Seconds); };
     Decay(Invulnerability);
+    Decay(LandingTime);
     Decay(FireDelay);
     Decay(CoolingDelay);
     HitFlash = FMath::Max(0.f, HitFlash - Seconds * 6.f);
@@ -237,6 +240,40 @@ void UExpeditionLoadoutComponent::AttachWeapon()
 bool UExpeditionLoadoutComponent::TakeHit(float Damage, AActor* InstigatorActor)
 {
     if (!CanAct() || Invulnerability > 0.f || !FMath::IsFinite(Damage) || Damage <= 0.f) return false;
+    ApplyInjury(Damage);
+    return true;
+}
+
+float UExpeditionLoadoutComponent::FallDamage(float DownSpeed, float GravityZ)
+{
+    if (!FMath::IsFinite(DownSpeed) || !FMath::IsFinite(GravityZ) ||
+        DownSpeed <= 0.f || GravityZ >= -UE_SMALL_NUMBER) return 0.f;
+    const float Height = FMath::Square(DownSpeed) / (-2.f * GravityZ);
+    return FMath::GetMappedRangeValueClamped(FVector2f(300.f,1500.f), FVector2f(0.f,100.f), Height);
+}
+
+void UExpeditionLoadoutComponent::HandleLanding(const FHitResult& Hit)
+{
+    // Landed fires before CharacterMovement clears the vertical velocity.
+    // Taking a combat hit mid-fall must not make a lethal landing harmless.
+    const auto* Player = CastChecked<ACharacter>(GetOwner());
+    const auto* Move = Player->GetCharacterMovement();
+    if (!CanAct() || !Move || !Move->IsFalling() || !Hit.IsValidBlockingHit()) return;
+    const float Damage = FallDamage(-Move->Velocity.Z, Move->GetGravityZ());
+    if (Damage <= UE_KINDA_SMALL_NUMBER) return;
+    LandingTime = LandingDuration = FMath::Min(.6f, .14f + Damage * .006f);
+    ApplyInjury(Damage);
+}
+
+float UExpeditionLoadoutComponent::LandingKick() const
+{
+    if (LandingTime <= 0.f) return 0.f;
+    const float Phase = 1.f - LandingTime / LandingDuration;
+    return LandingDuration * 4.f * FMath::Sin(2.f * PI * Phase) * (1.f - Phase);
+}
+
+void UExpeditionLoadoutComponent::ApplyInjury(float Damage)
+{
     Health = FMath::Max(0.f, Health - Damage);
     Invulnerability = .8f;
     DamageFlash = 1.f;
@@ -253,7 +290,6 @@ bool UExpeditionLoadoutComponent::TakeHit(float Damage, AActor* InstigatorActor)
             if (auto* Controller = Player->GetController()) Controller->StopMovement();
         }
     }
-    return true;
 }
 
 bool UExpeditionLoadoutComponent::UseMedkit()

@@ -1,0 +1,2131 @@
+{
+  "engine": "5.8.3-58210709+++UE5+Release-5.8",
+  "checks": [
+    {
+      "check": "map",
+      "actual": "/Game/0_/Maps/Main.Main",
+      "expected": "/Game/0_/Maps/Main.Main"
+    },
+    {
+      "check": "cold",
+      "actual": 100,
+      "expected": 100
+    },
+    {
+      "check": "no idle guardian",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "preview F",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "preview portal",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "all Caldera parts present",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "distinct architecture and effects",
+      "actual": 45,
+      "expected": 45
+    },
+    {
+      "check": "ring landmark SM_AstralRegent",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ring landmark SM_CalderaRing",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "detail collision MasonryNave",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "detail collision MasonryRelays",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "detail collision MasonryCourts",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "detail collision RimFootings",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "detail collision RimHyphae",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "detail collision TerritoryTrails",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "detail collision LensDust",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "detail collision SiltWind",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "detail collision ForgeEmbers",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "relic surface EclipseHall",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "relic surface SluiceDoor",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "relic surface Valve",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "relic surface CourtLens",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "relic surface CourtForge",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "relic surface RimWest",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "relic surface RimHyphae",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "relic surface AstralRegent",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "relic surface CalderaRing",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "relic surface TerritorySanctum",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "relic surface TerritoryLens",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "relic surface TerritoryForge",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "migration batches",
+      "actual": 4,
+      "expected": 4
+    },
+    {
+      "check": "instanced skin supported",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "migration limit",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "flight assets",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ground stop 1",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ground stop 2",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ground stop 3",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ground stop 12",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ground 0",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "initial station 0",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "patrol cap 0",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "guard motion 0",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "patrol lock",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "repelled 0",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "powered station 0",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "repeat station 0",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ground 1",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "initial station 1",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "powered station 1",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "repeat station 1",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "recall 1",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ground 2",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "initial station 2",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "patrol cap 2",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "guard motion 2",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ranged repel 2",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "repelled 2",
+      "actual": 2,
+      "expected": 2
+    },
+    {
+      "check": "powered station 2",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "repeat station 2",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ground 3",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "initial station 3",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "powered station 3",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "repeat station 3",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "recall 3",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ground 4",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "initial station 4",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "patrol cap 4",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "guard motion 4",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ranged repel 4",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "repelled 4",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "powered station 4",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "repeat station 4",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ground 5",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "initial station 5",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "powered station 5",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "repeat station 5",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "recall 5",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "safe territories",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "power still gated",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "active North",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "isolate North",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "dormant North",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "no second isolation North",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "active East",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "isolate East",
+      "actual": 2,
+      "expected": 2
+    },
+    {
+      "check": "dormant East",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "no second isolation East",
+      "actual": 2,
+      "expected": 2
+    },
+    {
+      "check": "active South",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "isolate South",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "dormant South",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "no second isolation South",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "branch reduction",
+      "actual": 64,
+      "expected": 64
+    },
+    {
+      "check": "archive 1",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "archive 2",
+      "actual": 2,
+      "expected": 2
+    },
+    {
+      "check": "altar gated",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "solid 0",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "RMB leaves gate shut 0",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "gate interaction does not shoot 0",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "open 0",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "safety 0",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "power 0",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "closed again 0",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "solid 1",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "RMB leaves gate shut 1",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "gate interaction does not shoot 1",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "open 1",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "safety 1",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "power 1",
+      "actual": 2,
+      "expected": 2
+    },
+    {
+      "check": "closed again 1",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "cooling",
+      "actual": 50,
+      "expected": 50
+    },
+    {
+      "check": "weapon query core",
+      "actual": "Core",
+      "expected": "Core"
+    },
+    {
+      "check": "walk under guardian",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "pulse reaches player HP",
+      "actual": 84.0,
+      "expected": 84.0
+    },
+    {
+      "check": "lost challenge keeps power",
+      "actual": 2,
+      "expected": 2
+    },
+    {
+      "check": "no boss after defeat",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "exit resets",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "evade 3",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "no remote counter 3",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "counter 3",
+      "actual": 2,
+      "expected": 2
+    },
+    {
+      "check": "evade 2",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "no remote counter 2",
+      "actual": 2,
+      "expected": 2
+    },
+    {
+      "check": "counter 2",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "evade 1",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "no remote counter 1",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "counter 1",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "clean",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "inert SM_RimVeins",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "inert SM_CitadelBlight",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "inert SM_BlightCore",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "guardian leaves",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "all or none",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "one reward",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "herd budget",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "spawn Oracle",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "mesh attachments Oracle",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "not exposed Oracle",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "withdraw Oracle",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "dodge Oracle3",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "deflect Oracle3",
+      "actual": 2,
+      "expected": 2
+    },
+    {
+      "check": "dodge Oracle2",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "deflect Oracle2",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "dodge Oracle1",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "deflect Oracle1",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "no partial Oracle",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "single reward Oracle",
+      "actual": 5,
+      "expected": 5
+    },
+    {
+      "check": "main unaffected Oracle",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "spawn Foundry",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "mesh attachments Foundry",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "not exposed Foundry",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "withdraw Foundry",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "jump 3",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "dodge Foundry3",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "deflect Foundry3",
+      "actual": 2,
+      "expected": 2
+    },
+    {
+      "check": "jump 2",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "dodge Foundry2",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "deflect Foundry2",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "jump 1",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "dodge Foundry1",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "deflect Foundry1",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "no partial Foundry",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "single reward Foundry",
+      "actual": 15,
+      "expected": 15
+    },
+    {
+      "check": "main unaffected Foundry",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "all migrants retired",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule BasinNorth",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule BasinSouth",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule BasinWest",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule WestRoad",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule RefractionGate",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule Crater",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule Ark",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule Starport",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule Highway",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule Windfarm",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule Cooling",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule EastPass",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule NY_Approach",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule NY_Entrance",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule WestPass",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule Reactor",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule Pylon",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule WaterTower",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule GrainLift",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule GrainBin01",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule GrainBin02",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule GrainBin03",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule GrainLiftRoom",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule Starport None 1 quarantine",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule Starport None 2 quarantine",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule WestArcade",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule BasinEast",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule RegentWestEast",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule RegentSouthNorth",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule Dome",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule Spire",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule LensCircuit",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule ForgeCircuit",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule CheckpointNest",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule DomeNest",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule SpireNest",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule EastArcade",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule TideToAltar",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule FluxToAltar",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule CounterCircuit",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule Station0",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule Station1",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule Station2",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule Station3",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule Station4",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule Station5",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule DeltaBanks_0",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule DeltaBanks_1",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule DeltaBanks_2",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule DeltaBanks_3",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule DeltaBanks_4",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule DeltaBanks_5",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule PrismRidge_0",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule PrismRidge_1",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule PrismRidge_2",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule PrismRidge_3",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule SlagFields_0",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule SlagFields_1",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule SlagFields_2",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule SlagFields_3",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule SlagFields_4",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "capsule SlagFields_5",
+      "actual": 0,
+      "expected": 0
+    }
+  ],
+  "screenshots": [
+    "Approach.png",
+    "Migration.png",
+    "Corona.png",
+    "North.png",
+    "West.png",
+    "East.png",
+    "South.png",
+    "Dome.png",
+    "Crescent.png",
+    "Waterway.png",
+    "WestRoots.png",
+    "FurnaceRamp.png",
+    "ThreeCourts.png",
+    "Panorama.png",
+    "Spire.png",
+    "Source.png",
+    "Bridge.png",
+    "Brooklyn.png",
+    "Fingers.png",
+    "Invasion.png",
+    "Stop1.png",
+    "Stop2.png",
+    "Stop3.png",
+    "Stop12.png",
+    "Day.png",
+    "Regent.png",
+    "RegentDay.png",
+    "RegentFace.png",
+    "Avenues.png",
+    "Medallion.png",
+    "RingPass.png",
+    "RegentCourt.png",
+    "RegentCrown.png",
+    "RegentArch.png",
+    "RegentRoad.png",
+    "RingPlan.png",
+    "CourtsMap.png",
+    "EastWalk.png",
+    "LensApproach.png",
+    "ForgeApproach.png",
+    "Procession.png",
+    "DeltaBanks.png",
+    "PrismRidge.png",
+    "SlagFields.png",
+    "Outpost0.png",
+    "Outpost1.png",
+    "Outpost2.png",
+    "Outpost3.png",
+    "Outpost4.png",
+    "Outpost5.png",
+    "SanctumApproach.png",
+    "SanctumCrown.png",
+    "SanctumGate.png",
+    "Roofline.png",
+    "Pilgrim.png",
+    "Drainage.png",
+    "Guard0.png",
+    "Desk0.png",
+    "Desk1.png",
+    "Guard1.png",
+    "Desk2.png",
+    "Desk3.png",
+    "Guard2.png",
+    "Desk4.png",
+    "Desk5.png",
+    "Nest.png",
+    "Husk.png",
+    "Log1.png",
+    "Log2.png",
+    "Nave.png",
+    "Closed0.png",
+    "Room0.png",
+    "Closed1.png",
+    "Room1.png",
+    "Warden.png",
+    "WardenPortrait.png",
+    "Warning.png",
+    "Ward.png",
+    "Full.png",
+    "Restored.png",
+    "Oracle.png",
+    "OraclePortrait.png",
+    "Refraction.png",
+    "Foundry.png",
+    "FoundryPortrait.png",
+    "Hammer.png",
+    "Shockwave.png",
+    "Dusk.png",
+    "Horizon.png",
+    "Stack.png",
+    "Tide.png",
+    "Retreat.png"
+  ],
+  "routes": {
+    "BasinNorth": {
+      "samples": 55,
+      "sweeps": 54,
+      "step_rechecks": 2,
+      "max_rise_cm": 4.0,
+      "max_slope_deg": 2.94,
+      "length_cm": 1308.29,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0",
+        "Greyline_SouthSalt"
+      ],
+      "passed": true
+    },
+    "BasinSouth": {
+      "samples": 51,
+      "sweeps": 50,
+      "step_rechecks": 0,
+      "max_rise_cm": 1.6,
+      "max_slope_deg": 0.0,
+      "length_cm": 1243.61,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0",
+        "Greyline_SouthSalt"
+      ],
+      "passed": true
+    },
+    "BasinWest": {
+      "samples": 104,
+      "sweeps": 103,
+      "step_rechecks": 0,
+      "max_rise_cm": 1.6,
+      "max_slope_deg": 0.0,
+      "length_cm": 2570.24,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0",
+        "Greyline_SouthSalt"
+      ],
+      "passed": true
+    },
+    "WestRoad": {
+      "samples": 82,
+      "sweeps": 81,
+      "step_rechecks": 2,
+      "max_rise_cm": 7.91,
+      "max_slope_deg": 8.93,
+      "length_cm": 2014.8,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Basin_01",
+        "Greyline_Road",
+        "Greyline_SouthSalt"
+      ],
+      "passed": true
+    },
+    "RefractionGate": {
+      "samples": 842,
+      "sweeps": 841,
+      "step_rechecks": 0,
+      "max_rise_cm": 8.55,
+      "max_slope_deg": 19.86,
+      "length_cm": 21074.55,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0",
+        "Greyline_Basin_12",
+        "Greyline_Gate",
+        "Greyline_SouthSalt"
+      ],
+      "passed": true
+    },
+    "Crater": {
+      "samples": 1053,
+      "sweeps": 1052,
+      "step_rechecks": 0,
+      "max_rise_cm": 11.5,
+      "max_slope_deg": 27.34,
+      "length_cm": 26445.95,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0",
+        "Greyline_Basin_10",
+        "Greyline_Basin_20",
+        "Greyline_Crater",
+        "Greyline_SouthSalt"
+      ],
+      "passed": true
+    },
+    "Ark": {
+      "samples": 481,
+      "sweeps": 480,
+      "step_rechecks": 0,
+      "max_rise_cm": 3.75,
+      "max_slope_deg": 9.95,
+      "length_cm": 12014.45,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Ark",
+        "Greyline_Basin_00"
+      ],
+      "passed": true
+    },
+    "Starport": {
+      "samples": 926,
+      "sweeps": 925,
+      "step_rechecks": 7,
+      "max_rise_cm": 13.98,
+      "max_slope_deg": 26.64,
+      "length_cm": 23232.66,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Basin_01",
+        "Greyline_Basin_02",
+        "Greyline_Road"
+      ],
+      "passed": true
+    },
+    "Highway": {
+      "samples": 394,
+      "sweeps": 393,
+      "step_rechecks": 6,
+      "max_rise_cm": 13.7,
+      "max_slope_deg": 4.25,
+      "length_cm": 8673.79,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Basin_00",
+        "Greyline_Basin_01",
+        "Greyline_Road"
+      ],
+      "passed": true
+    },
+    "Windfarm": {
+      "samples": 426,
+      "sweeps": 425,
+      "step_rechecks": 0,
+      "max_rise_cm": 13.47,
+      "max_slope_deg": 28.89,
+      "length_cm": 10840.44,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Basin_20",
+        "Greyline_Basin_21"
+      ],
+      "passed": true
+    },
+    "Cooling": {
+      "samples": 356,
+      "sweeps": 355,
+      "step_rechecks": 0,
+      "max_rise_cm": 8.72,
+      "max_slope_deg": 20.76,
+      "length_cm": 8873.28,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Basin_10"
+      ],
+      "passed": true
+    },
+    "EastPass": {
+      "samples": 996,
+      "sweeps": 995,
+      "step_rechecks": 1,
+      "max_rise_cm": 16.41,
+      "max_slope_deg": 34.72,
+      "length_cm": 25668.57,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Basin_20",
+        "Greyline_Basin_21",
+        "Greyline_Basin_22"
+      ],
+      "passed": true
+    },
+    "NY_Approach": {
+      "samples": 1677,
+      "sweeps": 1676,
+      "step_rechecks": 31,
+      "max_rise_cm": 11.91,
+      "max_slope_deg": 20.42,
+      "length_cm": 43588.61,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Basin_02",
+        "Greyline_NY_Streets",
+        "Greyline_Starport"
+      ],
+      "passed": true
+    },
+    "NY_Entrance": {
+      "samples": 1345,
+      "sweeps": 1344,
+      "step_rechecks": 210,
+      "max_rise_cm": 8.4,
+      "max_slope_deg": 0.0,
+      "length_cm": 33616.09,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_NY_Streets"
+      ],
+      "passed": true
+    },
+    "WestPass": {
+      "samples": 122,
+      "sweeps": 121,
+      "step_rechecks": 0,
+      "max_rise_cm": 5.96,
+      "max_slope_deg": 19.02,
+      "length_cm": 3008.87,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Basin_02",
+        "Greyline_Causeway"
+      ],
+      "passed": true
+    },
+    "Reactor": {
+      "samples": 134,
+      "sweeps": 133,
+      "step_rechecks": 1,
+      "max_rise_cm": 9.75,
+      "max_slope_deg": 26.7,
+      "length_cm": 3356.47,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Basin_10"
+      ],
+      "passed": true
+    },
+    "Pylon": {
+      "samples": 137,
+      "sweeps": 136,
+      "step_rechecks": 0,
+      "max_rise_cm": 3.74,
+      "max_slope_deg": 12.88,
+      "length_cm": 3398.07,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Basin_10",
+        "Greyline_Basin_20"
+      ],
+      "passed": true
+    },
+    "WaterTower": {
+      "samples": 32,
+      "sweeps": 31,
+      "step_rechecks": 0,
+      "max_rise_cm": 4.21,
+      "max_slope_deg": 11.71,
+      "length_cm": 755.43,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Basin_01",
+        "Greyline_Basin_02"
+      ],
+      "passed": true
+    },
+    "GrainLift": {
+      "samples": 28,
+      "sweeps": 27,
+      "step_rechecks": 0,
+      "max_rise_cm": 4.77,
+      "max_slope_deg": 10.86,
+      "length_cm": 678.28,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Basin_01",
+        "Greyline_Basin_02"
+      ],
+      "passed": true
+    },
+    "GrainBin01": {
+      "samples": 75,
+      "sweeps": 74,
+      "step_rechecks": 0,
+      "max_rise_cm": 6.34,
+      "max_slope_deg": 14.61,
+      "length_cm": 1783.64,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Relics"
+      ],
+      "passed": true
+    },
+    "GrainBin02": {
+      "samples": 75,
+      "sweeps": 74,
+      "step_rechecks": 0,
+      "max_rise_cm": 8.05,
+      "max_slope_deg": 18.3,
+      "length_cm": 1795.21,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Relics"
+      ],
+      "passed": true
+    },
+    "GrainBin03": {
+      "samples": 75,
+      "sweeps": 74,
+      "step_rechecks": 0,
+      "max_rise_cm": 1.5,
+      "max_slope_deg": 3.12,
+      "length_cm": 1764.98,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Relics"
+      ],
+      "passed": true
+    },
+    "GrainLiftRoom": {
+      "samples": 57,
+      "sweeps": 56,
+      "step_rechecks": 0,
+      "max_rise_cm": 3.07,
+      "max_slope_deg": 7.13,
+      "length_cm": 1329.85,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Relics"
+      ],
+      "passed": true
+    },
+    "Starport None 1 quarantine": {
+      "samples": 59,
+      "sweeps": 58,
+      "step_rechecks": 0,
+      "max_rise_cm": 0.0,
+      "max_slope_deg": 0.0,
+      "length_cm": 1420.0,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Starport"
+      ],
+      "passed": true
+    },
+    "Starport None 2 quarantine": {
+      "samples": 59,
+      "sweeps": 58,
+      "step_rechecks": 0,
+      "max_rise_cm": 0.0,
+      "max_slope_deg": 0.0,
+      "length_cm": 1420.0,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Starport"
+      ],
+      "passed": true
+    },
+    "WestArcade": {
+      "samples": 85,
+      "sweeps": 84,
+      "step_rechecks": 1,
+      "max_rise_cm": 12.25,
+      "max_slope_deg": 34.72,
+      "length_cm": 2186.8,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Basin_01"
+      ],
+      "passed": true
+    },
+    "BasinEast": {
+      "samples": 129,
+      "sweeps": 128,
+      "step_rechecks": 0,
+      "max_rise_cm": 3.05,
+      "max_slope_deg": 11.43,
+      "length_cm": 3193.01,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0",
+        "Greyline_SouthSalt"
+      ],
+      "passed": true
+    },
+    "RegentWestEast": {
+      "samples": 177,
+      "sweeps": 176,
+      "step_rechecks": 0,
+      "max_rise_cm": 1.52,
+      "max_slope_deg": 3.76,
+      "length_cm": 4400.16,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_SouthSalt"
+      ],
+      "passed": true
+    },
+    "RegentSouthNorth": {
+      "samples": 177,
+      "sweeps": 176,
+      "step_rechecks": 6,
+      "max_rise_cm": 7.49,
+      "max_slope_deg": 16.88,
+      "length_cm": 4425.09,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_SouthSalt"
+      ],
+      "passed": true
+    },
+    "Dome": {
+      "samples": 261,
+      "sweeps": 260,
+      "step_rechecks": 0,
+      "max_rise_cm": 14.59,
+      "max_slope_deg": 30.28,
+      "length_cm": 6880.02,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0",
+        "Greyline_Basin_22"
+      ],
+      "passed": true
+    },
+    "Spire": {
+      "samples": 293,
+      "sweeps": 292,
+      "step_rechecks": 1,
+      "max_rise_cm": 16.53,
+      "max_slope_deg": 34.72,
+      "length_cm": 8053.44,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0",
+        "Greyline_Basin_00"
+      ],
+      "passed": true
+    },
+    "LensCircuit": {
+      "samples": 199,
+      "sweeps": 198,
+      "step_rechecks": 0,
+      "max_rise_cm": 2.7,
+      "max_slope_deg": 0.0,
+      "length_cm": 4892.57,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0"
+      ],
+      "passed": true
+    },
+    "ForgeCircuit": {
+      "samples": 189,
+      "sweeps": 188,
+      "step_rechecks": 0,
+      "max_rise_cm": 1.6,
+      "max_slope_deg": 0.0,
+      "length_cm": 4661.02,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0"
+      ],
+      "passed": true
+    },
+    "CheckpointNest": {
+      "samples": 51,
+      "sweeps": 50,
+      "step_rechecks": 0,
+      "max_rise_cm": 0.0,
+      "max_slope_deg": 0.0,
+      "length_cm": 1234.34,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Basin_02"
+      ],
+      "passed": true
+    },
+    "DomeNest": {
+      "samples": 15,
+      "sweeps": 14,
+      "step_rechecks": 0,
+      "max_rise_cm": 1.6,
+      "max_slope_deg": 7.85,
+      "length_cm": 340.34,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Basin_22"
+      ],
+      "passed": true
+    },
+    "SpireNest": {
+      "samples": 15,
+      "sweeps": 14,
+      "step_rechecks": 0,
+      "max_rise_cm": 0.0,
+      "max_slope_deg": 0.0,
+      "length_cm": 340.0,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Basin_00"
+      ],
+      "passed": true
+    },
+    "EastArcade": {
+      "samples": 100,
+      "sweeps": 99,
+      "step_rechecks": 1,
+      "max_rise_cm": 17.29,
+      "max_slope_deg": 34.72,
+      "length_cm": 2707.13,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "Greyline_Basin_20"
+      ],
+      "passed": true
+    },
+    "TideToAltar": {
+      "samples": 71,
+      "sweeps": 70,
+      "step_rechecks": 0,
+      "max_rise_cm": 3.3,
+      "max_slope_deg": 0.0,
+      "length_cm": 1725.86,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0",
+        "Greyline_Basin_02"
+      ],
+      "passed": true
+    },
+    "FluxToAltar": {
+      "samples": 90,
+      "sweeps": 89,
+      "step_rechecks": 0,
+      "max_rise_cm": 3.3,
+      "max_slope_deg": 0.0,
+      "length_cm": 2205.86,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0",
+        "Greyline_Basin_02"
+      ],
+      "passed": true
+    },
+    "CounterCircuit": {
+      "samples": 137,
+      "sweeps": 136,
+      "step_rechecks": 0,
+      "max_rise_cm": 2.1,
+      "max_slope_deg": 0.0,
+      "length_cm": 3363.1,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0"
+      ],
+      "passed": true
+    },
+    "Station0": {
+      "samples": 34,
+      "sweeps": 33,
+      "step_rechecks": 0,
+      "max_rise_cm": 2.73,
+      "max_slope_deg": 6.31,
+      "length_cm": 813.3,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0"
+      ],
+      "passed": true
+    },
+    "Station1": {
+      "samples": 34,
+      "sweeps": 33,
+      "step_rechecks": 0,
+      "max_rise_cm": 2.73,
+      "max_slope_deg": 6.31,
+      "length_cm": 813.3,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0",
+        "Greyline_Basin_02"
+      ],
+      "passed": true
+    },
+    "Station2": {
+      "samples": 34,
+      "sweeps": 33,
+      "step_rechecks": 0,
+      "max_rise_cm": 12.59,
+      "max_slope_deg": 27.03,
+      "length_cm": 876.55,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0",
+        "Greyline_Basin_22"
+      ],
+      "passed": true
+    },
+    "Station3": {
+      "samples": 34,
+      "sweeps": 33,
+      "step_rechecks": 0,
+      "max_rise_cm": 2.73,
+      "max_slope_deg": 6.31,
+      "length_cm": 813.3,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0",
+        "Greyline_Basin_22"
+      ],
+      "passed": true
+    },
+    "Station4": {
+      "samples": 34,
+      "sweeps": 33,
+      "step_rechecks": 0,
+      "max_rise_cm": 6.21,
+      "max_slope_deg": 31.59,
+      "length_cm": 825.64,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0",
+        "Greyline_Basin_00"
+      ],
+      "passed": true
+    },
+    "Station5": {
+      "samples": 50,
+      "sweeps": 49,
+      "step_rechecks": 7,
+      "max_rise_cm": 15.69,
+      "max_slope_deg": 31.2,
+      "length_cm": 1369.21,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0",
+        "Greyline_Basin_00"
+      ],
+      "passed": true
+    },
+    "DeltaBanks_0": {
+      "samples": 238,
+      "sweeps": 237,
+      "step_rechecks": 1,
+      "max_rise_cm": 8.37,
+      "max_slope_deg": 36.59,
+      "length_cm": 4321.13,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0"
+      ],
+      "passed": true
+    },
+    "DeltaBanks_1": {
+      "samples": 145,
+      "sweeps": 144,
+      "step_rechecks": 8,
+      "max_rise_cm": 11.01,
+      "max_slope_deg": 36.59,
+      "length_cm": 3034.36,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0"
+      ],
+      "passed": true
+    },
+    "DeltaBanks_2": {
+      "samples": 118,
+      "sweeps": 117,
+      "step_rechecks": 1,
+      "max_rise_cm": 11.71,
+      "max_slope_deg": 36.59,
+      "length_cm": 2526.14,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0"
+      ],
+      "passed": true
+    },
+    "DeltaBanks_3": {
+      "samples": 211,
+      "sweeps": 210,
+      "step_rechecks": 5,
+      "max_rise_cm": 7.67,
+      "max_slope_deg": 36.59,
+      "length_cm": 3816.88,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0"
+      ],
+      "passed": true
+    },
+    "DeltaBanks_4": {
+      "samples": 129,
+      "sweeps": 128,
+      "step_rechecks": 2,
+      "max_rise_cm": 10.37,
+      "max_slope_deg": 36.59,
+      "length_cm": 2696.79,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0"
+      ],
+      "passed": true
+    },
+    "DeltaBanks_5": {
+      "samples": 85,
+      "sweeps": 84,
+      "step_rechecks": 2,
+      "max_rise_cm": 12.6,
+      "max_slope_deg": 36.59,
+      "length_cm": 1548.23,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0"
+      ],
+      "passed": true
+    },
+    "PrismRidge_0": {
+      "samples": 132,
+      "sweeps": 131,
+      "step_rechecks": 2,
+      "max_rise_cm": 12.67,
+      "max_slope_deg": 36.59,
+      "length_cm": 3127.06,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0"
+      ],
+      "passed": true
+    },
+    "PrismRidge_1": {
+      "samples": 157,
+      "sweeps": 156,
+      "step_rechecks": 1,
+      "max_rise_cm": 13.39,
+      "max_slope_deg": 36.59,
+      "length_cm": 2871.32,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0"
+      ],
+      "passed": true
+    },
+    "PrismRidge_2": {
+      "samples": 313,
+      "sweeps": 312,
+      "step_rechecks": 1,
+      "max_rise_cm": 11.94,
+      "max_slope_deg": 36.59,
+      "length_cm": 6207.5,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0"
+      ],
+      "passed": true
+    },
+    "PrismRidge_3": {
+      "samples": 286,
+      "sweeps": 285,
+      "step_rechecks": 8,
+      "max_rise_cm": 11.71,
+      "max_slope_deg": 36.59,
+      "length_cm": 5089.37,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0"
+      ],
+      "passed": true
+    },
+    "SlagFields_0": {
+      "samples": 271,
+      "sweeps": 270,
+      "step_rechecks": 3,
+      "max_rise_cm": 14.17,
+      "max_slope_deg": 36.59,
+      "length_cm": 5444.24,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0"
+      ],
+      "passed": true
+    },
+    "SlagFields_1": {
+      "samples": 97,
+      "sweeps": 96,
+      "step_rechecks": 0,
+      "max_rise_cm": 13.04,
+      "max_slope_deg": 36.59,
+      "length_cm": 2162.4,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0"
+      ],
+      "passed": true
+    },
+    "SlagFields_2": {
+      "samples": 63,
+      "sweeps": 62,
+      "step_rechecks": 1,
+      "max_rise_cm": 10.52,
+      "max_slope_deg": 36.59,
+      "length_cm": 1436.79,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0"
+      ],
+      "passed": true
+    },
+    "SlagFields_3": {
+      "samples": 101,
+      "sweeps": 100,
+      "step_rechecks": 0,
+      "max_rise_cm": 11.32,
+      "max_slope_deg": 34.61,
+      "length_cm": 2179.0,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0"
+      ],
+      "passed": true
+    },
+    "SlagFields_4": {
+      "samples": 205,
+      "sweeps": 204,
+      "step_rechecks": 4,
+      "max_rise_cm": 14.32,
+      "max_slope_deg": 36.46,
+      "length_cm": 4661.23,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0"
+      ],
+      "passed": true
+    },
+    "SlagFields_5": {
+      "samples": 189,
+      "sweeps": 188,
+      "step_rechecks": 0,
+      "max_rise_cm": 9.83,
+      "max_slope_deg": 36.59,
+      "length_cm": 3180.08,
+      "issue_count": 0,
+      "issues": [],
+      "floor_actors": [
+        "EclipseBasin0"
+      ],
+      "passed": true
+    }
+  },
+  "result": "PASS"
+}

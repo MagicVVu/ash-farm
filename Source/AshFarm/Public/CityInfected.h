@@ -34,12 +34,26 @@ public:
     UFUNCTION(BlueprintPure, Category="Infected") bool IsDead() const { return Health<=0.f; }
     UFUNCTION(BlueprintPure, Category="Infected") int32 GetAttackCount() const { return AttackCount; }
     UFUNCTION(BlueprintPure, Category="Infected") FVector GetSpawnPoint() const { return Home; }
+    UFUNCTION(BlueprintPure, Category="Infected") FName GetBreachPhase() const;
+    UFUNCTION(BlueprintPure, Category="Infected") bool IsRaider() const { return bRaider; }
     bool ApplyCombatHit(float Damage, APawn* Shooter);
     bool ApplySupportHit(float Damage, FVector Origin);
 
 private:
     friend class ACityInfectedDirector;
+    friend class FFarmBreachTest;
     friend class ANightWatch;
+    enum class ERoute : uint8 { Street, Gate, Approach, Brace, Climb, Crest, Drop, Vault, Inside };
+    enum class EStrike : uint8 { Player, Gate, Facility };
+    ERoute Route=ERoute::Street;
+    EStrike Victim=EStrike::Player;
+    FVector Foot=FVector::ZeroVector, Inward=FVector::ZeroVector, Landing=FVector::ZeroVector;
+    FVector Waypoint=FVector::ZeroVector;
+    TWeakObjectPtr<AActor> Facility;
+    float Progress=0, Lip=0, AirSpeed=0, Seek=0, Repath=0, Stall=0, Lost=0;
+    bool bNorth=false, bHasTrail=false, bStreetVault=false;
+    void FallFromWall(float Dt);
+    bool TryVault(FVector Heading);
     bool bRaider=false;
     float RaidAge=0.f;
     float GateOffset=0.f;

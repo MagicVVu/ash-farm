@@ -207,6 +207,12 @@ root = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir(
 exec((root / "Tools/M04/Warehouse/verify_look.py").read_text(encoding="utf-8"))
 ```
 
-按实际改动补查 `V` 徒步、`F` 第一人称、左键与右键交互、`E` 备用交互和终端悬停、选中、告警状态。用 [Arsenal 实机检查](Tools/Arsenal/verify_main.py) 检查开箱、开镜、换弹、治疗和返场。切换载具、飞行和装备面板时核对手部隐藏与输入恢复。交接时写明验证过的场景，区分实机结果与尚未验证的部分。
+按实际改动补查 `V` 徒步、`F` 第一人称、持枪左键射击、右键单击切镜、`E` 交互、`G` 上下车和终端悬停、选中、告警状态。用 [Arsenal 实机检查](Tools/Arsenal/verify_main.py) 检查开箱、开镜、换弹、治疗和返场。切换载具、飞行和装备面板时核对武器收起、双手平衡动作与输入恢复。交接时写明验证过的场景，区分实机结果与尚未验证的部分。
 
 南门矮墙和生活区用 [Traversal](Tools/Traversal/verify_main.py) 检查跳跃、翻越、手部动作和日夜交替。日月同时发光时，强度较高的一方优先影响玻璃、水面和体积雾，日月在天空中的索引仍为 0、1。用 [Infected](Tools/Infected/verify_main.py) 检查城区敌人、掩体和受击预警。
+
+## 巡航与夜防
+
+[五挡侧拍](Docs/Survival/Main/Gear5.png)中，头部望向前方，脚踝随髋部后掠，喷口跟随背后的安装点。换动作后检查手脚 IK 和角色驱动骨架的轨迹，再看 [Flight](Tools/Survivor/verify_flight.py) 的实际侧拍。高速转弯时胶囊保持直立。
+
+南北门使用现有门楼的门洞，门缝开启时要能看见道路。[南门](Docs/Survival/Main/SouthGate.png)与[日间追兵](Docs/Survival/Main/Intruder.png)分别用于复核关闭与通行。南墙装甲上沿比内侧碰撞墙高，改造门楼后同时检查墙脚、顶盖和落点。

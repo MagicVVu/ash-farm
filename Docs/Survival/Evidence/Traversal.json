@@ -1,0 +1,291 @@
+{
+  "engine": "5.8.3-58210709+++UE5+Release-5.8",
+  "checks": [
+    {
+      "check": "first person",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "grounded near -5300",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "flat path",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "regular jump",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "no vault on open ground",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "no double jump",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "jump height",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "jump landed",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "grounded near -7200",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "low wall",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "RMB never vaults",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "E never vaults",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "forward jump starts vault",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "no fire",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "no mid-climb jetpack",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "cleared wall",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "brace with both hands",
+      "actual": [
+        "SM_FP_OpenL",
+        "SM_FP_OpenR"
+      ],
+      "expected": [
+        "SM_FP_OpenL",
+        "SM_FP_OpenR"
+      ]
+    },
+    {
+      "check": "opposite side",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "grounded near -6960",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "W + Space",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "south side",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "grounded near -7200",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "space alone still jumps",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "shoulder camera",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "shoulder climb",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "shoulder reaches far side",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "vault does not damage player",
+      "actual": 100.0,
+      "expected": 100.0
+    },
+    {
+      "check": "six beds",
+      "actual": 6,
+      "expected": 6
+    },
+    {
+      "check": "intact armory",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "Courtyard sky lights",
+      "actual": [
+        0,
+        1
+      ],
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "check": "Courtyard forward shading",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Perimeter sky lights",
+      "actual": [
+        0,
+        1
+      ],
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "check": "Perimeter forward shading",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Silos sky lights",
+      "actual": [
+        0,
+        1
+      ],
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "check": "Silos forward shading",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Residence sky lights",
+      "actual": [
+        0,
+        1
+      ],
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "check": "Residence forward shading",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Aerial sky lights",
+      "actual": [
+        0,
+        1
+      ],
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "check": "Aerial forward shading",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Afterglow sky lights",
+      "actual": [
+        0,
+        1
+      ],
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "check": "Afterglow forward shading",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Lamps sky lights",
+      "actual": [
+        0,
+        1
+      ],
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "check": "Lamps forward shading",
+      "actual": true,
+      "expected": true
+    }
+  ],
+  "screenshots": [
+    "Approach.png",
+    "Vault.png",
+    "Courtyard.png",
+    "Perimeter.png",
+    "Silos.png",
+    "Residence.png",
+    "Aerial.png",
+    "Afterglow.png",
+    "Lamps.png"
+  ],
+  "takeoff": {
+    "dt": 0.0256,
+    "z": 107.43,
+    "speed_z": 382.32
+  },
+  "jump_rise_cm": 59.9,
+  "first_landing": [
+    -6953.0,
+    1280.0,
+    97.2
+  ],
+  "result": "PASS"
+}

@@ -1,0 +1,261 @@
+{
+  "engine": "5.8.3-58210709+++UE5+Release-5.8",
+  "checks": [
+    {
+      "check": "80 first-wave actors",
+      "actual": 80,
+      "expected": 80
+    },
+    {
+      "check": "wing share",
+      "actual": 24,
+      "expected": 24
+    },
+    {
+      "check": "runner",
+      "actual": "Runner",
+      "expected": "Runner"
+    },
+    {
+      "check": "crossed wall",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "on the ground",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "survivors after collapse",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "no fine",
+      "actual": 500,
+      "expected": 500
+    },
+    {
+      "check": "timber intact",
+      "actual": 12,
+      "expected": 12
+    },
+    {
+      "check": "crops preserved",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "repair",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "40 restored",
+      "actual": 100.0,
+      "expected": 100
+    },
+    {
+      "check": "one timber",
+      "actual": 11,
+      "expected": 11
+    },
+    {
+      "check": "farm crew still present",
+      "actual": 2,
+      "expected": 2
+    },
+    {
+      "check": "request a worker repair",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "worker restores field",
+      "actual": 100.0,
+      "expected": 100
+    },
+    {
+      "check": "one worker bill",
+      "actual": 10,
+      "expected": 10
+    }
+  ],
+  "screenshots": [
+    "Runner.png",
+    "Invasion.png",
+    "Facility.png"
+  ],
+  "arrivals": [
+    [
+      0.02,
+      0,
+      0,
+      0
+    ],
+    [
+      0.05,
+      1,
+      8,
+      72
+    ],
+    [
+      0.09,
+      1,
+      16,
+      64
+    ],
+    [
+      0.22,
+      1,
+      24,
+      56
+    ],
+    [
+      0.3,
+      1,
+      32,
+      48
+    ],
+    [
+      0.38,
+      1,
+      40,
+      40
+    ],
+    [
+      0.44,
+      1,
+      48,
+      32
+    ],
+    [
+      0.5,
+      1,
+      56,
+      24
+    ],
+    [
+      0.58,
+      1,
+      64,
+      16
+    ],
+    [
+      0.67,
+      1,
+      72,
+      8
+    ]
+  ],
+  "flank_count": 24,
+  "posts": [
+    [
+      -10959,
+      -2293
+    ],
+    [
+      -10894,
+      -2427
+    ],
+    [
+      -10187,
+      -2492
+    ],
+    [
+      -10659,
+      -2637
+    ],
+    [
+      -10522,
+      -2695
+    ],
+    [
+      -10282,
+      -2877
+    ],
+    [
+      -10588,
+      2904
+    ],
+    [
+      -10622,
+      2828
+    ],
+    [
+      -10735,
+      2531
+    ],
+    [
+      -10365,
+      2757
+    ],
+    [
+      -10557,
+      2575
+    ],
+    [
+      -10471,
+      2409
+    ],
+    [
+      -6892,
+      -5461
+    ],
+    [
+      -6834,
+      -6140
+    ],
+    [
+      -6733,
+      -5350
+    ],
+    [
+      -6623,
+      -6125
+    ],
+    [
+      -6456,
+      -5559
+    ],
+    [
+      -7291,
+      -5163
+    ],
+    [
+      -7209,
+      5574
+    ],
+    [
+      -6480,
+      5317
+    ],
+    [
+      -6569,
+      6145
+    ],
+    [
+      -6658,
+      5756
+    ],
+    [
+      -6421,
+      6145
+    ],
+    [
+      -6549,
+      4916
+    ]
+  ],
+  "first_damage": [
+    100.0,
+    98.0,
+    98.0,
+    92.0,
+    86.0,
+    84.0,
+    100.0
+  ],
+  "result": "PASS"
+}

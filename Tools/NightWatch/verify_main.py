@@ -64,8 +64,8 @@ def exercise():
     check("machine gun charge",timber(),start_stock-3)
     view(gate+vector(-670,-585,149),pad+vector(0,0,105))
     yield from frames(7)
-    yield from input_action(pc,"FarmSelect")
-    check("first person recover click",watch.get_gun_count(),0)
+    yield from input_action(pc,"FarmInteract")
+    check("first person recover E",watch.get_gun_count(),0)
     check("material credit",timber(),start_stock)
     view(gate+vector(-900,1080,356),gate+vector(-445,0,60))
     for side in (-1,1):
@@ -90,7 +90,10 @@ def exercise():
     def observe(number,total,required):
         started=time.monotonic()
         yield from until(lambda:watch.get_wave()==number,"wave "+str(number),8)
-        yield from until(lambda:watch.get_pending_count()==0,"wave fully spawned",18)
+        try:
+            yield from until(lambda:watch.get_pending_count()==0,"wave fully spawned",18)
+        except TimeoutError:
+            raise AssertionError(f"wave {number} pending {watch.get_pending_count()}, arrived {watch.get_night_total()}")
         peak=watch.get_wave_peak()
         check("total spawned",watch.get_night_total(),total)
         check("living peak",peak>=required,True)
@@ -115,7 +118,10 @@ def exercise():
     yield from shot(ui,"Raid")
     guns=actors(world,unreal.WatchGun)
     yield from until(lambda:all(g.get_shots()>0 for g in guns),"both guns fire",18)
-    yield from until(lambda:watch.get_kills()>=80 or watch.get_gate_health()<=0,"wave cleared",78)
+    yield from until(lambda:watch.get_raiders()==0,"first wave resolved",98)
+    check("guns stopped the main column",watch.get_kills()>=50,True)
+    wave1_kills=watch.get_kills()
+    report["wave1_kills"]=wave1_kills
     check("ammunition independent",timber(),start_stock-8)
     report["shots"]=[g.get_shots() for g in guns]
     check("gate held",watch.get_gate_health()>0,True)
@@ -126,9 +132,9 @@ def exercise():
     yield from observe(2,192,80)
     check("remote rendering suspended",
           sum(g.get_instance_count() for g in watch.get_components_by_class(unreal.InstancedStaticMeshComponent)),0)
-    yield from until(lambda:watch.get_kills()>80,"remote fire",20)
-    yield from until(lambda:watch.get_raiders()==0,"remote wave resolved",82)
-    report["remote_kills"]=watch.get_kills()-80
+    yield from until(lambda:watch.get_kills()>wave1_kills,"remote fire",20)
+    yield from until(lambda:watch.get_raiders()==0,"remote wave resolved",88)
+    report["remote_kills"]=watch.get_kills()-wave1_kills
     report["wave2_gate"]=watch.get_gate_health()
     yield from frames(28)
     view(gate+vector(-210,20,960),gate+vector(-2180,0,65))
@@ -151,17 +157,61 @@ def exercise():
     for gun in guns:
         check("recover",watch.pack(gun),True)
     check("packing restores cost",timber(),start_stock)
+    # During the remote wave sentries may shoot every climber. Observe the
+    # whole ladder on the undefended third wave while testing the gate.
+    # Require the same walker in Climb, Crest, Drop, and Inside.
+    climbed=set()
+    over=set()
+    dropping=set()
+    report["braced"]=0
+    def crossed():
+        alive=[e for e in actors(world,unreal.CityInfected) if e.is_raider()
+               and not e.is_dead() and str(e.get_variant())=="Walker"]
+        for e in alive:
+            phase=str(e.get_breach_phase())
+            name=e.get_name()
+            if phase=="Crest" and name in climbed: over.add(name)
+            if phase=="Drop" and name in over: dropping.add(name)
+            if phase=="Inside" and name in dropping:
+                report["crossed"]=name
+                return True
+            if phase!="Climb" or e.get_name() in climbed:
+                continue
+            p=e.get_actor_location()
+            count=sum(1 for other in alive if str(other.get_breach_phase())=="Brace"
+                      and (other.get_actor_location().x-p.x)**2+(other.get_actor_location().y-p.y)**2<270**2)
+            if count>=3:
+                climbed.add(e.get_name())
+                report["braced"]=max(count,report["braced"])
+        return False
+    def observed(sequence):
+        for tick_value in sequence:
+            if "crossed" not in report:
+                crossed()
+            yield tick_value
     before=watch.get_gate_health()
-    yield from until(lambda:watch.get_gate_health()<before,"gate takes damage",38)
-    yield from shot(ui,"Breach")
+    yield from observed(until(lambda:watch.get_gate_health()<before,"gate takes damage",38))
+    yield from observed(shot(ui,"Breach"))
     check("repair",watch.restore(),True)
     check("single repair debit",timber(),start_stock-2)
     check("no duplicate repair",watch.restore(),False)
-    yield from until(lambda:watch.get_gate_health()<=0,"emergency seal",40)
-    yield from frames(6)
-    check("emergency seal",watch.get_raiders(),0)
+    funds=pc.player_state.get_balance()
+    yield from observed(until(lambda:watch.get_gate_health()<=0,"gate breached",40))
+    yield from observed(frames(8))
+    check("no emergency despawn",watch.get_raiders()>0,True)
+    check("no emergency debit",pc.player_state.get_balance(),funds)
+    if "crossed" not in report:
+        yield from until(crossed,"supported walker enters alive",24)
+    check("at least three supporters",report["braced"]>=3,True)
+    check("complete walker crossing",bool(report.get("crossed")),True)
+    yield from until(lambda:any(e.is_raider() and str(e.get_breach_phase())=="Inside" and
+                                abs(e.get_spawn_point().y)<510 and e.get_actor_location().x>-8700
+                                for e in actors(world,unreal.CityInfected)),"column inside",15)
+    view(gate+vector(645,-355,294),gate+vector(-155,0,85))
+    yield from shot(ui,"Breakthrough")
     state.set_editor_property("minute",360)
     yield from frames(10)
+    check("no free repair",watch.get_gate_health(),0.)
     check("dawn cleanup",watch.get_raiders(),0)
     check("dawn rendering released",sum(g.get_instance_count() for g in group),0)
     yield from stop()

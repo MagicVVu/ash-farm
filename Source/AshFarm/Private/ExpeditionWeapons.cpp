@@ -99,15 +99,31 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
     const FVector Origin = Pawn->GetPawnViewLocation();
     const double Range = bMelee ? 225. : bBeam ? 16000. : bRocket ? 11700. : 12000.;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(ExpeditionAim), false, Pawn);
-    // Acquire the reticle target from the camera, then trace from the player.
-    // The shoulder camera cannot shoot around cover or extend the knife's reach.
+    // Camera picks the reticle target. Check the barrel separately so the
+    // shoulder view cannot shoot around a corner or through a low parapet.
     FHitResult Sight;
     const FVector Forward = Aim.Vector();
     const FVector AimEnd = Eye + Forward * (Range + FVector::Dist(Origin, Eye));
     const bool bAimed = GetWorld()->LineTraceSingleByChannel(Sight, Eye, AimEnd, ECC_Visibility, Query);
     const FVector AimPoint = bAimed ? Sight.ImpactPoint : AimEnd;
-    const FVector Direction = FVector::DotProduct(AimPoint - Origin, Forward) > 0.
-        ? (AimPoint - Origin).GetSafeNormal() : Forward;
+    const double Ahead = FVector::DotProduct(AimPoint - Origin, Forward);
+    FVector Muzzle = Origin;
+    FHitResult Hit;
+    bool bContact = false;
+    if (!bMelee)
+    {
+        const auto* PC = Cast<AFarmPlayerController>(Pawn->GetController());
+        const float Zoom = PC ? PC->AimFraction() : 0.f;
+        const FVector Mount = FMath::Lerp(FVector(66,13,-12),FVector(66,0,-6),Zoom);
+        // Keep the muzzle behind point-blank targets. A weapon poking
+        // through a thin wall still hits that wall on the way out.
+        Muzzle += Aim.RotateVector(Mount) * FMath::Clamp(Ahead/100.,0.,1.);
+        bContact = bRocket
+            ? GetWorld()->SweepSingleByChannel(Hit,Origin,Muzzle,FQuat::Identity,ECC_Visibility,
+                FCollisionShape::MakeSphere(7.f),Query)
+            : GetWorld()->LineTraceSingleByChannel(Hit,Origin,Muzzle,ECC_Visibility,Query);
+    }
+    const FVector Direction = Ahead > 0. ? (AimPoint - Muzzle).GetSafeNormal() : Forward;
 
     ++ShotSerial;
     PlayCue(static_cast<int32>(Equipped));
@@ -116,14 +132,14 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
         --Rockets;
         FireDelay = .55f;
         FlightTime = ExpeditionFX::MaxFlight;
-        RocketLocation = Origin;
+        RocketLocation = Muzzle;
         RocketVelocity = Direction * 6500.;
+        if (bContact) Detonate(Hit.Location,Hit.GetActor());
         return true;
     }
 
-    FHitResult Hit;
-    const FVector End = Origin + Direction * Range;
-    bool bContact = GetWorld()->LineTraceSingleByChannel(Hit, Origin, End, ECC_Visibility, Query);
+    const FVector End = Muzzle + Direction * (Range - FVector::Dist(Origin,Muzzle));
+    if (!bContact) bContact = GetWorld()->LineTraceSingleByChannel(Hit, Muzzle, End, ECC_Visibility, Query);
     if (bMelee)
     {
         FireDelay = .44f;
@@ -149,7 +165,6 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
         const FVector Target = bContact ? Hit.ImpactPoint : End;
         if (Tracer && FVector::DistSquared(Origin, Target) > 90. * 90.)
         {
-            const FVector Muzzle = Origin + Direction * 66. + Aim.RotateVector(FVector(0, 13, -12));
             Tracer->SetMaterial(0, bBeam ? Cyan : Amber);
             ExpeditionFX::Trail(Tracer, Muzzle, Target, bBeam ? 2.2 : .8);
             RayTime = bBeam ? .105f : .036f;

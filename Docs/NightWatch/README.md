@@ -7,11 +7,11 @@
 1. Walk through the south gate, just beyond Truck 06. Face back toward the farm. Leave the central traffic lane open.
 2. Press **T** and look at the ground by one gatepost. Left-click to place the twin-barrel gun. Press **T** twice to pick a laser and place it by the other post. The two guns cost eight of the twelve starting timber. **Build** opens the same options on the management screen.
 3. Check the warning at 19:00. The first horde arrives at 20:00. You can stay and fight, or leave the guns to defend the gate. If you have time, drive into town to recover materials for the next attack.
-4. Look for an amber warning pointing to a damaged relay. Defeat the titan and approach the street-side control panel. Stand outside the foundation and use **LMB** or **E** to restore the missing storeys.
+4. Look for an amber warning pointing to a damaged relay. Defeat the titan and approach the street-side control panel. Stand outside the foundation and use **E** (or **LMB** with a knife) to restore the missing storeys.
 
 ## Placement and repairs
 
-The turret preview follows the pointer in management mode and the center of the view on foot. Use **T** to alternate models or **RMB** or **Esc** to cancel. A blue ring marks a valid mount. Invalid sites give a reason. Keep mounts two metres apart. The first-person placement radius is 13 m. At most eight mounts may guard the farm. Approach an existing unit on foot, point at its base and use **LMB** or **E** to return its full timber cost to the depot. A full depot leaves the unit installed.
+The turret preview follows the pointer in management mode and the center of the view on foot. Use **T** to alternate models or **RMB** or **Esc** to cancel. A blue ring marks a valid mount. Invalid sites give a reason. Keep mounts two metres apart. The first-person placement radius is 13 m. At most eight mounts may guard the farm. Approach an existing unit on foot, point at its base and use **E** (or **LMB** with a knife) to return its full timber cost to the depot. A full depot leaves the unit installed.
 
 | Mount | Timber | Reach | Damage per hit | Interval |
 | --- | ---: | ---: | ---: | ---: |
@@ -27,11 +27,11 @@ Both mounts carry unlimited ammunition. The head turns toward a visible infected
 | 00:00 | 144 | The densest group, including more brutes, closes out the same night. |
 | 06:00 | 0 | Dawn clears the approach. |
 
-A full night sends 336 raiders, separate from the regular street population. The gate indicator includes both living enemies and those still arriving in the current wave. A gate hit costs 3 integrity, or 8 for a brute. A breach costs up to 65 available funds and seals the gate for the rest of that wave. An unrepaired emergency shutter starts the next attack at 35% integrity. **Build → Repair** uses two timber to restore full integrity. An intact gate costs nothing. A new evening starts with at least 60% integrity. The classic farm uses its north gate.
+Each night brings 336 raiders alongside any street pursuers. Starting at 20:00, both gates close. Use **E** at a panel for a 12-second opening. The leaves pause if the lane is occupied. Broken gates stay open until repaired for two timber each. The horde can enter after a breach. Runners climb alone and walkers need three supporters. Sentries inside the walls can cover the fields. See the [survival guide](../Survival/README.md) for defence, fall damage and updated tests.
 
 Each raider has its own hit capsule, health, attack timing and ten animated joints. Neighbour searches use a 1.12 m grid. Up to 30 shared mesh components draw the crowd. Beyond 86 m the march updates less often, and beyond 220 m the crowd stops drawing. Individual attacks, weapon hits and gate damage continue while you explore. The Main test records peak living enemies separately from total arrivals, checks remote defence and samples editor frame times with screenshot capture excluded.
 
-### Observed in Main
+### Earlier Main measurements before the gate upgrade
 
 | Wave | Total arrivals that night | Peak alive in wave | Joint batches | Median interval | 95th percentile |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -43,7 +43,7 @@ The test moved the viewpoint 250 m from the farm for wave two. All 30 batches st
 
 ## City operations
 
-- A crate appears after every second regular street infected defeat. Approach on foot within three minutes of game time and use **LMB** or **E** to send up to two timber to the warehouse. Unclaimed timber remains until the crate expires. Base waves do not create city crates.
+- A crate appears after every second regular street infected defeat. Approach on foot within three minutes of game time and use **E** (or **LMB** with a knife) to send up to two timber to the warehouse. Unclaimed timber remains until the crate expires. Base waves do not create city crates.
 - The [Spire Viper](Fieldbook.html#spire-viper) coils around the Empire State Building at X 880 m, Y −408 m. Approach the west plaza on foot. Watch the hood, leave the lime ring and wait for the venom to disperse before crossing. The [encounter guide](../../Tools/CitySiege/SpireViper.md) covers damage and timing.
 - [Relay towers](../../Tools/CitySiege/README.md) are new three-storey structures on surveyed sites. The existing city blocks, occupied interiors and landmarks retain their original combined meshes. A titan kill yields four timber. The relay holds any overflow. Each lost floor requires two timber. A destroyed tower costs six.
 - [The motor pool](../Rover/README.md) keeps the truck inside the south gate. Outside, look west for the Mastiff tank and east for the Osprey aircraft. If a bay is obstructed the game tries nearby alternatives. Bikes spawn along streets. Use **G** to board or leave a stopped vehicle, **F** to switch views and the mouse to aim and shoot from armed vehicles. **Space** raises the aircraft, **Ctrl** lowers it and **Shift** brakes. Land before dismounting.

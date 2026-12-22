@@ -1,0 +1,51 @@
+# Ash Farm • Survival field guide
+
+Open **Main** in Unreal Engine 5.8 and press **Play**. The first light at the south gate faces the city. Turn back towards Truck 06 to find the farm.
+
+## Leaving the farm
+
+| Control | On foot |
+| --- | --- |
+| V / F | Third person / first person. Use F in flight to swap views. Land before returning to management. |
+| WASD / Shift | Move / sprint. Sprinting lowers your sights. Aiming ends a sprint. |
+| Space / W + Space | Jump / vault a low obstacle with a clear landing. |
+| Left mouse | Fire. Hold for carbine or laser fire. With a knife, use a nearby object first or attack if clear. |
+| Right mouse | Tap to aim. Tap again to lower the weapon. In a panel or build preview it cancels instead. |
+| E | Inspect, collect supplies, operate a door or device, salvage a sentry or counter in the Old Basin. |
+| G | Board a nearby vehicle or leave it at rest. Release the fire button and press again to fire from a vehicle. |
+| 1–4 / wheel | Select a weapon / cycle available weapons. |
+| R / H | Reload / use a medkit. Both lower the weapon. |
+| Middle mouse | Open the field kit. Use its buttons or the number keys, R and H. |
+| T | Preview a sentry, then switch between machine gun and laser. Left click places it. |
+
+In management view, left click selects an object. Right click uses the object or sets a walking destination. Check the well at the northeast edge of the farm. The **Build** panel lists the two gate repairs separately.
+
+![Over the city in fifth gear](Main/Gear5.png)
+
+## Flying and falling
+
+Press **J** to ignite the pack. Ascend with **Space** and hold **Left Ctrl** to land under power. **Shift** boosts. Use **1–5** or the wheel to select 8, 16, 30, 55 or 90 m/s. Boosting in fifth reaches 112.5 m/s. Keep low gears for streets and courtyards.
+
+**J in midair cuts the engines.** Press J again before impact to arrest a fall. The impact depends on the vertical speed at contact. Falling through 3 m from rest is safe. Equivalent falls of 5, 8 and 12 m cost about 17, 42 and 75 HP. At 15 m a fall can cost a full health bar. A hard landing briefly slows movement. Respawn takes four seconds and restores health and ammunition.
+
+See the [animation source and reproduction steps](../../ArtSource/Survivor/Flight/README.md).
+
+## Defending the perimeter
+
+The 19:00 warning gives you an hour to park clear of the gates. **Both gates close at 20:00**. Point at a side console and press E to open a gate at night. The twelve seconds start when it is fully open. Clear the lane if the safety sensor pauses the motor. Intact gates open at 06:00.
+
+| Time | Incoming | Where to watch |
+| --- | ---: | --- |
+| 20:00 | 80 | The south road and runners on both wings. |
+| 22:00 | 112 | Brutes at the doors and teams of walkers at the walls. |
+| 00:00 | 144 | More brutes and attacks from multiple directions. |
+
+A runner can climb alone. A walker needs three others at the same wall. Shoot the climber or take away its support before it reaches the top. Spitters need a clear shot and can use an open gate. Street infected can follow you home during the day. Keep a second line of sentries inside to cover the fields. Both types have unlimited ammunition and require a clear line of fire.
+
+A breach lets the attackers through. You keep your funds. A broken gate stays open until repaired for **two timber**. Raiders inside look for a visible survivor, active crops, the well and finally idle beds. No more than three can claim a facility at once. Each hit costs 2 durability for a runner, 3 for a walker or 8 for a brute. A ruined field stops growing but retains its crop. A disabled well stops working. Repair either for **one timber per 40 durability**, up to 100.
+
+![The south gate during a breach](Main/Invasion.png)
+
+## Verification
+
+[Rendered Main checks and performance measurements](Checks.md)

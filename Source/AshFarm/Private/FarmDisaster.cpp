@@ -143,6 +143,15 @@ UDurabilityComponent* UFarmDisasterSubsystem::Facility(AActor* Target) const
     return Target->FindComponentByClass<UDurabilityComponent>();
 }
 
+bool UFarmDisasterSubsystem::ApplyRaidDamage(AActor* Target,float Amount)
+{
+    if (!IsValid(Target) || !(Target->IsA<APlantBed>() || Target->IsA<AHandPump>()) ||
+        !FMath::IsFinite(Amount) || Amount<=0.f) return false;
+    auto* Health=Facility(Target);
+    return Health && Health->GetDurability()>0.f &&
+        Health->SetHealth(FMath::Max(0.f,Health->GetDurability()-Amount),TEXT("Breach"));
+}
+
 float UFarmDisasterSubsystem::GetDurability(AActor* Target) const
 {
     const auto* Component = Facility(Target);

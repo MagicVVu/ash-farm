@@ -1,0 +1,167 @@
+{
+  "engine": "5.8.3-58210709+++UE5+Release-5.8",
+  "checks": [
+    {
+      "check": "ordinary jump",
+      "actual": 100.0,
+      "expected": 100.0
+    },
+    {
+      "check": "engine engaged 22",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "release height 22",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "free fall 22",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "ignition arrests drop",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "controlled landing",
+      "actual": 100.0,
+      "expected": 100.0
+    },
+    {
+      "check": "engine engaged 0.6",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "release height 0.6",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "free fall 0.6",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "0.6 m",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "no second damage 0.6",
+      "actual": 100.0,
+      "expected": 100.0
+    },
+    {
+      "check": "engine engaged 5",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "release height 5",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "free fall 5",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "5 m",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "no second damage 5",
+      "actual": 81.15612030029297,
+      "expected": 81.15612030029297
+    },
+    {
+      "check": "engine engaged 8",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "release height 8",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "free fall 8",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "8 m",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "no second damage 8",
+      "actual": 37.070228576660156,
+      "expected": 37.070228576660156
+    },
+    {
+      "check": "engine engaged 18",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "release height 18",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "free fall 18",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "18 m",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "fatal",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "recovered health",
+      "actual": 100.0,
+      "expected": 100.0
+    }
+  ],
+  "screenshots": [
+    "Landing.png",
+    "Fall.png"
+  ],
+  "falls": [
+    {
+      "height_m": 0.6,
+      "before": 100.0,
+      "after": 100.0
+    },
+    {
+      "height_m": 5,
+      "before": 100.0,
+      "after": 81.15612030029297
+    },
+    {
+      "height_m": 8,
+      "before": 81.15612030029297,
+      "after": 37.070228576660156
+    },
+    {
+      "height_m": 18,
+      "before": 37.070228576660156,
+      "after": 0.0
+    }
+  ],
+  "result": "PASS"
+}

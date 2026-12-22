@@ -60,6 +60,8 @@ def exercise():
         check("maturity "+str(i), bed.get_editor_property("current_plant").is_mature(), True)
         rows = bed.get_component_by_class(unreal.InstancedStaticMeshComponent)
         check("rows "+str(i), rows.get_instance_count() in (255, 300), True)
+    well, = actors(world,unreal.HandPump)
+    at = well.get_actor_location()
     for name, eye, aim in [
         ("Plan", (-3000, 0, 18100), (-2900, 0, 0)),
         ("Mill", (-650, -90, 460), (3500, 0, 950)),
@@ -67,7 +69,7 @@ def exercise():
         ("Gate", (-9510, 0, 154), (-3500, 0, 270)),
         ("Nursery", (-6080, -2600, 142), (-3600, -2600, 147)),
         ("View", (-13200, -380, 6040), (-2120, 0, 254)),
-        ("Pump", (1890, 368, 170), (882, -85, 43)),
+        ("Pump", (at.x-10, at.y-560, at.z+209), (at.x, at.y, at.z+102)),
         ("Yard", (2470, 76, 1190), (526, -260, 0)),
         ("Porch", (-1880, 2100, 143), (-943, 2950, 89)),
         ("Dock", (-166, -2490, 155), (880, -2190, 75)),

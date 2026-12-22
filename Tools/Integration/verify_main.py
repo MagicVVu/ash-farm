@@ -11,6 +11,11 @@ destination.mkdir(parents=True, exist_ok=True)
 suites = {
     "Ledger": "Integration/verify_ledger.py",
     "Survivor": "Survivor/verify_main.py",
+    "Pursuit": "NightWatch/verify_pursuit.py",
+    "Impact": "Traversal/verify_impact.py",
+    "Flight": "Survivor/verify_flight.py",
+    "Breach": "NightWatch/verify_breach.py",
+    "Gate": "NightWatch/verify_gates.py",
     "NightWatch": "NightWatch/verify_main.py",
     "CitySiege": "CitySiege/verify_main.py",
     "Serpent": "CitySiege/verify_serpent.py",

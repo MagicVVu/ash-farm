@@ -1,6 +1,8 @@
 #include "FarmPlayerController.h"
 
 #include "Camera/CameraComponent.h"
+#include "CharacterAppearanceComponent.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "ExpeditionLoadout.h"
@@ -66,13 +68,45 @@ int32 AFarmPlayerController::HoveredKitSlot() const
     return INDEX_NONE;
 }
 
-void AFarmPlayerController::StopFire() { bTriggerHeld=false; }
-void AFarmPlayerController::StopAim() { bAimHeld=false; }
+void AFarmPlayerController::StopFire()
+{
+    bTriggerHeld=bVehicleTriggerHeld=false;
+}
+
+void AFarmPlayerController::StopAim()
+{
+    if (!bAiming) return;
+    bAiming=false;
+    SyncFirstPersonInput();
+}
+
+void AFarmPlayerController::ResetShoulderAim()
+{
+    if (!bFirstPerson && AimAlpha>0.f)
+    {
+        if (ExploreArm.IsValid()) ExploreArm->TargetArmLength=ShoulderDistance;
+        if (ExploreCamera.IsValid()) ExploreCamera->SetFieldOfView(ShoulderBaseFov);
+        AimAlpha=0.f;
+    }
+}
+
+void AFarmPlayerController::PressKit()
+{
+    // A middle-button drag still orbits in shoulder view. A tap opens the kit.
+    bKitClick=!bKitMenu && !bFirstPerson && HasFieldControl();
+    if (!bKitClick) ToggleKit();
+}
+
+void AFarmPlayerController::ReleaseKit()
+{
+    if (bKitClick) ToggleKit();
+    bKitClick=false;
+}
 
 void AFarmPlayerController::ToggleKit()
 {
     if (bKitMenu) { CloseKit(); return; }
-    if (!bFirstPerson || !HasFieldControl()) return;
+    if (!HasFieldControl()) return;
     StopFire();
     StopAim();
     bKitMenu=true;
@@ -98,6 +132,7 @@ void AFarmPlayerController::StartReach()
 
 void AFarmPlayerController::ChooseSlot(int32 Slot)
 {
+    CloseKit();
     if (!HasFieldControl() || HealTime>0.f || Slot<0) return;
     if (Slot==4) { ReloadWeapon(); return; }
     if (Slot==5) { HealPlayer(); return; }
@@ -107,12 +142,13 @@ void AFarmPlayerController::ChooseSlot(int32 Slot)
     if (auto* Kit=GetExpeditionLoadout())
     {
         if (!Kit->Equip(static_cast<EFieldWeapon>(Slot)) && !Kit->Owns(static_cast<EFieldWeapon>(Slot)) && Terminal)
-            Terminal->Notify(TEXT("Find the armory crate by the farm pump"));
+            Terminal->Notify(TEXT("Find the armory crate in the farm courtyard"));
     }
 }
 
 void AFarmPlayerController::ReloadWeapon()
 {
+    CloseKit();
     auto* Kit=GetExpeditionLoadout();
     if (!Kit || !HasFieldControl() || HealTime>0.f || !Kit->Reload()) return;
     StopFire();
@@ -121,6 +157,7 @@ void AFarmPlayerController::ReloadWeapon()
 
 void AFarmPlayerController::HealPlayer()
 {
+    CloseKit();
     auto* Kit=GetExpeditionLoadout();
     if (!Kit || !HasFieldControl() || HealTime>0.f) return;
     if (!Kit->UseMedkit())
@@ -198,6 +235,37 @@ void AFarmPlayerController::ExitFieldView()
     }
 }
 
+void AFarmPlayerController::TickFlightHands(float Dt)
+{
+    using namespace FieldView;
+    if (DrawnWeapon!=INDEX_NONE) StowHands();
+    const auto* Pilot=GetPawn()->FindComponentByClass<UCharacterAppearanceComponent>();
+    const float Bank=Pilot ? Pilot->FlightBank() : 0.f;
+    const FVector Velocity=GetPawn()->GetVelocity()*UGameplayStatics::GetGlobalTimeDilation(this);
+    const float Vertical=FMath::Clamp(float(Velocity.Z/1350.),-1.f,1.f);
+    const float Speed=FMath::Clamp(float(Velocity.Size2D()/11250.),0.f,1.f);
+    const float Brace=Vertical<0.f ? 1.f-FMath::SmoothStep(30.f,330.f,HeightAboveGround) : 0.f;
+    FlightSpeedAlpha=FMath::FInterpTo(FlightSpeedAlpha,Speed,Dt,7.f);
+    FlightBrace=FMath::FInterpTo(FlightBrace,Brace,Dt,12.f);
+    ExploreCamera->SetFieldOfView(PriorWorldFov+7.f*FlightSpeedAlpha);
+    ExploreCamera->SetFirstPersonFieldOfView(85.f);
+    StepAngle=FMath::Fmod(StepAngle+(3.f+FlightSpeedAlpha*8.f)*Dt,2.f*PI);
+    const float Thrust=Bell(TakeoffTime/.36f);
+    for (const int32 Hand : {Left,Right})
+    {
+        const float Side=Hand==Left ? -1.f : 1.f;
+        const float Lean=Side*Bank;
+        const float Float=FMath::Sin(StepAngle+Side)*.8f;
+        const FVector Position(38.+7.*FlightBrace-2.*Lean+Thrust*3.,
+            Side*(22.+FlightSpeedAlpha*3.-FlightBrace*5.+Thrust*2.),
+            -15.-Vertical*2.-Lean*4.+FlightBrace*4.-3.*FlightSpeedAlpha+Float+Thrust*4.);
+        const FRotator Rotation(-6.-12.*FlightSpeedAlpha+13.*FlightBrace,
+            -Side*(14.+9.*FlightBrace)-Bank*8.,Side*(28.+FlightSpeedAlpha*20.)-Bank*18.);
+        ViewParts[Hand]->SetVisibility(true);
+        ViewParts[Hand]->SetRelativeLocationAndRotation(Position,Rotation);
+    }
+}
+
 void AFarmPlayerController::TickFieldView(float Dt)
 {
     using namespace FieldView;
@@ -205,26 +273,62 @@ void AFarmPlayerController::TickFieldView(float Dt)
     if (!Kit || !IsLocalPlayerController()) return;
     const bool bDown=Kit->IsDowned();
     const bool bMenu=Terminal && !Terminal->GetPage().IsNone();
-    if (bDown || bMenu || !bFirstPerson || bJetpackActive || IsDriving()) CloseKit();
+    if (bDown || bMenu || !Exploring() || bJetpackActive || IsDriving()) CloseKit();
     if (bDown)
     {
         bMovingToDestination=false;
+        if (bSprinting || bStaggered)
+        {
+            bSprinting=bStaggered=false;
+            ApplyTravelView();
+        }
+        bSprintRequested=bSprintBlocked=false;
+        HealTime=ReachTime=0.f;
         if (bBuildMode) CancelBuildMode();
     }
-    if (!HasFieldControl()) { StopFire(); StopAim(); }
+    if (!HasFieldControl())
+    {
+        if (!IsDriving() || bMenu || bDown) StopFire();
+        StopAim();
+    }
     else if (bTriggerHeld && ReachTime<=0.f && HealTime<=0.f) Kit->Fire();
+    // An empty magazine can start reloading inside Fire. Keep the trigger
+    // held for automatic weapons but require a new sight command afterwards.
+    if (Kit->IsReloading() || Kit->GetWeapon()==EFieldWeapon::Knife) StopAim();
     Kit->SetWeaponHidden(bFirstPerson || IsDriving() || bJetpackActive || IsVaulting());
     Dt/=FMath::Max(.01f,UGameplayStatics::GetGlobalTimeDilation(this));
     HealTime=FMath::Max(0.f,HealTime-Dt);
     ReachTime=FMath::Max(0.f,ReachTime-Dt);
     auto* Camera=ExploreCamera.Get();
-    if (!bFirstPerson || !Camera || ViewParts.Num()!=Count) return;
-    if (bDown || bJetpackActive || IsDriving() || bBuildMode || bKitMenu || (bMenu && ReachTime<=0.f)
+    if (!Camera) return;
+    if (bLandingOffset) Camera->ClearAdditiveOffset();
+    bLandingOffset=Kit->IsStaggered() && !IsDriving() && !bJetpackActive;
+    if (bLandingOffset)
+        Camera->AddAdditiveOffset(FTransform(FRotator(-Kit->LandingKick(),0,0)),0.f);
+    if (!bFirstPerson)
+    {
+        if (ExploreArm.IsValid() && (bAiming || AimAlpha>0.f))
+        {
+            AimAlpha=FMath::FInterpTo(AimAlpha,bAiming?1.f:0.f,Dt,16.f);
+            ExploreArm->TargetArmLength=FMath::Lerp(ShoulderDistance,145.f,AimAlpha);
+            Camera->SetFieldOfView(FMath::Lerp(ShoulderBaseFov,Kit->GetWeapon()==EFieldWeapon::Launcher?56.f:65.f,AimAlpha));
+            if (bAiming)
+                GetPawn()->SetActorRotation(FRotator(0,ExploreArm->GetComponentRotation().Yaw,0));
+        }
+        return;
+    }
+    if (ViewParts.Num()!=Count) return;
+    if (bDown || IsDriving() || bBuildMode || bKitMenu || (bMenu && ReachTime<=0.f)
         || (GetHUD() && !GetHUD()->bShowHUD) || (Terminal && Terminal->GetVisibility()==ESlateVisibility::Collapsed))
     {
-        if (DrawnWeapon!=INDEX_NONE) StowHands();
+        StowHands();
         Camera->SetFieldOfView(PriorWorldFov);
         Camera->SetFirstPersonFieldOfView(85.f);
+        return;
+    }
+    if (bJetpackActive)
+    {
+        TickFlightHands(Dt);
         return;
     }
     if (IsVaulting())
@@ -248,6 +352,8 @@ void AFarmPlayerController::TickFieldView(float Dt)
     if (DrawnWeapon!=Slot)
     {
         DrawnWeapon=Slot;
+        FlightSpeedAlpha=FlightBrace=0.f;
+        PriorLook=Camera->GetComponentRotation();
         DrawTime=.32f;
         ShotTime=0.f;
     }
@@ -256,7 +362,7 @@ void AFarmPlayerController::TickFieldView(float Dt)
     if (ShotNumber!=Kit->GetShotSerial()) { ShotTime=.44f; ShotNumber=Kit->GetShotSerial(); }
     const float Age=.44f-ShotTime;
     const bool Blade=Slot==Knife;
-    const bool Aim=bAimHeld && !Blade && !Kit->IsReloading() && HealTime<=0.f && ReachTime<=0.f && DrawTime<=.08f;
+    const bool Aim=bAiming && !Blade && !Kit->IsReloading() && HealTime<=0.f && ReachTime<=0.f && DrawTime<=.08f;
     AimAlpha=FMath::FInterpTo(AimAlpha,Aim?1.f:0.f,Dt,16.f);
     Camera->SetFieldOfView(FMath::Lerp(PriorWorldFov,Slot==Rocket?56.f:64.f,AimAlpha));
     Camera->SetFirstPersonFieldOfView(FMath::Lerp(85.f,72.f,AimAlpha));

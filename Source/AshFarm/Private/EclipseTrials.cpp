@@ -88,7 +88,7 @@ bool AEclipseBasin::CanUsePointer(const AFarmPlayerController* Player, bool Seco
     using namespace EclipseCourts;
     if (!Player || !Player->GetPawn()) return false;
     const FVector P=Player->GetPawn()->GetActorLocation()-Origin;
-    // Keep the trigger free for ranged hits during trials. RMB can still use a live counter.
+    // Keep the trigger free for ranged hits during trials. E can still use a live counter.
     if (Fighting()) return Secondary && Phase==EEclipsePhase::Exposed &&
         CalderaLayout::AtCounter(P,GetCounterPoint()-Origin);
     if (Courts[0].Active() || Courts[1].Active())
@@ -272,7 +272,7 @@ bool AEclipseBasin::DescribeTrial(AFarmPlayerController* PC, const FVector& P)
                     FString::Printf(TEXT("Reach the %s pad    %.1f m"),Compass[3-Trial.Health],D*.01);
             }
             else if (Trial.Stage==EEclipsePhase::Exposed)
-                Display+=FString::Printf(TEXT("%.1f s    RMB / E    Strike the core"),Trial.Timer);
+                Display+=FString::Printf(TEXT("%.1f s    E    Strike the core"),Trial.Timer);
             else if (Trial.Wave==0)
                 Display+=FString::Printf(TEXT("Slam in %.1f s    /    Back away"),Trial.Timer);
             else
@@ -283,8 +283,8 @@ bool AEclipseBasin::DescribeTrial(AFarmPlayerController* PC, const FVector& P)
         else if (!NearConsole(I,P))
             Display+=FString::Printf(TEXT("\nTake the ramp to the altar %s    %.0f m"),I?TEXT("N"):TEXT("S"),FVector::Dist2D(P,Console[I])*.01);
         else if (Trial.Stage==EEclipsePhase::Cleansed)
-            Display+=FString::Printf(TEXT("\nRMB / E    Claim %s"),Spoils[I]);
-        else Display+=Trial.Stage==EEclipsePhase::Claimed?TEXT("    Defeated\nRMB / E    Inspect ruins"):TEXT("\nRMB / E    Wake boss   /   Leave the arena to retry");
+            Display+=FString::Printf(TEXT("\nE    Claim %s"),Spoils[I]);
+        else Display+=Trial.Stage==EEclipsePhase::Claimed?TEXT("    Defeated\nE    Inspect ruins"):TEXT("\nE    Wake boss   /   Leave the arena to retry");
         return true;
     }
     return false;

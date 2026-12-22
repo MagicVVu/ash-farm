@@ -31,6 +31,7 @@ public:
     }
     virtual void NativeConstruct() override;
     virtual void NativeDestruct() override;
+    virtual FReply NativeOnPreviewMouseButtonDown(const FGeometry&, const FPointerEvent&) override;
     virtual FReply NativeOnPreviewKeyDown(const FGeometry&, const FKeyEvent&) override;
 private:
     UPROPERTY(meta=(BindWidget))

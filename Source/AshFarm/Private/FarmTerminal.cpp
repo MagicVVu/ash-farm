@@ -1,4 +1,5 @@
 #include "FarmTerminal.h"
+#include "FarmGate.h"
 #include "NightWatch.h"
 #include "FieldLedger.h"
 #include "GreylineRover.h"
@@ -311,6 +312,17 @@ void UFarmTerminal::Show(FName Next)
     PC->SyncFirstPersonInput();
     Refresh();
 }
+FReply UFarmTerminal::NativeOnPreviewMouseButtonDown(const FGeometry& G,const FPointerEvent& E)
+{
+    // Modal panels use UI-only input, so the controller cannot see RMB here.
+    if (Modal() && E.GetEffectingButton()==EKeys::RightMouseButton)
+    {
+        Command("Close");
+        return FReply::Handled();
+    }
+    return Super::NativeOnPreviewMouseButtonDown(G,E);
+}
+
 FReply UFarmTerminal::NativeOnPreviewKeyDown(const FGeometry& G,const FKeyEvent& E)
 {
     if (E.GetKey()==EKeys::Escape || (Page=="Stock" && E.GetKey()==EKeys::I))
@@ -540,10 +552,16 @@ void UFarmTerminal::Command(FName A)
         Show(NAME_None);
         PC->BeginSentry(A=="WatchBeam");
     }
-    else if (A=="RepairGate")
+    else if (A=="RepairGate" || A=="RepairNorthGate")
     {
         auto* Guard=ANightWatch::Find(GetWorld());
-        Notify(Guard && Guard->Restore() ? TEXT("Gate restored") : TEXT("Check integrity and timber"));
+        const bool North=A=="RepairNorthGate";
+        auto* Gate=Guard?Guard->GetFarmGate(North):nullptr;
+        const bool Full=Gate?Gate->GetIntegrity()>=100.f:Guard && Guard->GetGateHealth()>=100.f;
+        const bool Repaired=Gate?Gate->Restore():(!North && Guard && Guard->Restore());
+        const TCHAR* Name=Gate?(North?TEXT("North gate"):TEXT("South gate")):TEXT("Gate");
+        Notify(FString::Printf(TEXT("%s  /  %s"),Name,Repaired ? TEXT("Restored") :
+            Full ? TEXT("Already at full integrity") : TEXT("Repair requires 2 timber")));
         Refresh();
     }
     else if (A=="Place")
@@ -1164,16 +1182,18 @@ void UFarmTerminal::Refresh()
         CommandRow(TEXT("Right click  /  E"),TEXT("Use the selected object"));
         CommandRow(TEXT("I     B     U"),TEXT("Open stock, place a shelter or fit a greenhouse"));
         CommandRow(TEXT("T     Right click"),TEXT("Switch sentry type or cancel placement"));
-        CommandRow(TEXT("Esc"),TEXT("Close the panel or cancel"));
-        Add(Label(TEXT("Draw water at the well, then select a bed to irrigate it."),14,Mist));
+        CommandRow(TEXT("Esc  /  Right click"),TEXT("Close the panel or cancel"));
+        Add(Label(TEXT("Draw water at the northeast well, then select a bed to irrigate it."),14,Mist));
         Add(Label(TEXT("Trade restocks at midnight. Check Hazards for damage and repairs."),14,Mist));
         Chapter(TEXT("On foot"));
         CommandRow(TEXT("V     F"),TEXT("Enter exploration or switch camera"));
         CommandRow(TEXT("K"),TEXT("Put on or remove the half mask"));
         CommandRow(TEXT("WASD     Shift"),TEXT("Walk or sprint"));
         CommandRow(TEXT("Space     W + Space"),TEXT("Jump or vault a low wall"));
-        CommandRow(TEXT("Left  /  Right click"),TEXT("Attack or aim. Use nearby objects in reach."));
-        CommandRow(TEXT("Middle click"),TEXT("Open kit. Left click to equip, right click to close."));
+        CommandRow(TEXT("Left click"),TEXT("Fire. With a knife, use a nearby object or strike."));
+        CommandRow(TEXT("Right click"),TEXT("Toggle sights. Sprint to lower your weapon."));
+        CommandRow(TEXT("E"),TEXT("Inspect, collect, use a gate or counter a Basin attack"));
+        CommandRow(TEXT("Middle click"),TEXT("Open kit. Click or use 1-4, R or H. Right click closes."));
         CommandRow(TEXT("1–4  /  Wheel"),TEXT("Change weapon"));
         CommandRow(TEXT("R     H"),TEXT("Reload or use a medkit"));
         Chapter(TEXT("Road and air"));
@@ -1182,7 +1202,8 @@ void UFarmTerminal::Refresh()
         CommandRow(TEXT("Left click"),TEXT("Fire the tank or aircraft weapon"));
         CommandRow(TEXT("Space    Ctrl    Shift"),TEXT("Aircraft climb, descend and brake"));
         CommandRow(TEXT("J     1–5  /  Wheel"),TEXT("Toggle jetpack. Select gear from 8 to 90 m/s."));
-        CommandRow(TEXT("Space    Ctrl    Shift"),TEXT("Jetpack climb, descend and boost"));
+        CommandRow(TEXT("Space    Ctrl    Shift"),TEXT("Jetpack climb, land and boost"));
+        Add(Label(TEXT("Falls over 3 m hurt. Use J to brake in midair and hold Ctrl to land."),14,Mist));
         Add(Label(TEXT("South gate road. Tank to the west, VTOL east. Look for bikes in town."),14,Mist));
         Chapter(TEXT("Station notes"));
         Add(Label(TEXT("Find sample caches by the water tank, north gate and overpass."),14));
@@ -1214,7 +1235,13 @@ void UFarmTerminal::Refresh()
             Add(Pair(Stamp(TEXT("Night watch"),Amber),Label(TEXT("20:00     22:00     00:00"),14)));
             Project(TEXT("Machine gun"),TEXT("Place"),"WatchMG",3);
             Project(TEXT("Laser sentry"),TEXT("Place"),"WatchBeam",5);
-            Project(FString::Printf(TEXT("Gate     %d%%"),FMath::CeilToInt(Guard->GetGateHealth())),TEXT("Repair"),"RepairGate",2);
+            if (const auto* North=Guard->GetFarmGate(true))
+            {
+                Project(FString::Printf(TEXT("South gate     %d%%"),FMath::CeilToInt(Guard->GetGateHealth())),TEXT("Repair"),"RepairGate",2);
+                Project(FString::Printf(TEXT("North gate     %d%%"),FMath::CeilToInt(North->GetIntegrity())),TEXT("Repair"),"RepairNorthGate",2);
+                Add(Label(TEXT("Gates close at 20:00. Use E at a panel for 12 seconds of access."),14,Mist));
+            }
+            else Project(FString::Printf(TEXT("Gate     %d%%"),FMath::CeilToInt(Guard->GetGateHealth())),TEXT("Repair"),"RepairGate",2);
             Add(Label(TEXT("Sentries have unlimited ammo. Press T to switch types."),14,Mist));
         }
         Add(Label(TEXT("Right click to cancel placement."),14,Mist));

@@ -1,0 +1,511 @@
+{
+  "engine": "5.8.3-58210709+++UE5+Release-5.8",
+  "checks": [
+    {
+      "check": "map",
+      "actual": "/Game/0_/Maps/Main.Main",
+      "expected": "/Game/0_/Maps/Main.Main"
+    },
+    {
+      "check": "one truck",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "one tank",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "one aircraft",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "roadside bikes",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "parking bay",
+      "actual": [
+        -8180,
+        135
+      ],
+      "expected": [
+        -8180,
+        135
+      ]
+    },
+    {
+      "check": "faces gate",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "no remote boarding",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "G enters",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "F view inherited",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "F chase",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "farm actions locked",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "pack locked in vehicle",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "W passes gate",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "stay seated at speed",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "space stops",
+      "actual": 0.0,
+      "expected": 0.0
+    },
+    {
+      "check": "reach public street",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "S reverses",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "D steers in reverse",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "G exits",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "restores previous camera",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "exit has floor",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "no inventory mutation",
+      "actual": 16,
+      "expected": 16
+    },
+    {
+      "check": "population cap",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "returns to farm",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "on foot on farm path",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "space jumps on foot",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "shift accelerates on foot",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "release sprint",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "J ignites",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "one attached pack",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "default gear",
+      "actual": 2,
+      "expected": 2
+    },
+    {
+      "check": "climb",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "holds altitude",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "wheel up",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "wheel down",
+      "actual": 2,
+      "expected": 2
+    },
+    {
+      "check": "F airborne",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Ctrl descends",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "cut thrust and fall",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "reignite in midair",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "walk after landing",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "rescued before impact",
+      "actual": 100.0,
+      "expected": 100.0
+    },
+    {
+      "check": "powered landing",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "restore walking camera",
+      "actual": 0.0,
+      "expected": 0.0
+    },
+    {
+      "check": "J from overhead",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "V cannot drop the pilot",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "clear rooftops",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "flight population farm",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "gear 1",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "cruise 1",
+      "actual": 8.0,
+      "expected": 8.0
+    },
+    {
+      "check": "actual horizontal speed 1",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "flight population gear 1",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "gear 2",
+      "actual": 2,
+      "expected": 2
+    },
+    {
+      "check": "cruise 2",
+      "actual": 16.0,
+      "expected": 16.0
+    },
+    {
+      "check": "actual horizontal speed 2",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "flight population gear 2",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "gear 3",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "cruise 3",
+      "actual": 30.0,
+      "expected": 30.0
+    },
+    {
+      "check": "actual horizontal speed 3",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "flight population gear 3",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "gear 4",
+      "actual": 4,
+      "expected": 4
+    },
+    {
+      "check": "cruise 4",
+      "actual": 55.0,
+      "expected": 55.0
+    },
+    {
+      "check": "actual horizontal speed 4",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "flight population gear 4",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "gear 5",
+      "actual": 5,
+      "expected": 5
+    },
+    {
+      "check": "cruise 5",
+      "actual": 90.0,
+      "expected": 90.0
+    },
+    {
+      "check": "actual horizontal speed 5",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "flight population gear 5",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "cruise shot saved",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "shoulder view keeps up at full boost",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "boost faster than gear 5",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "flight population boost",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "stops to hover",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "maximum gear clamp",
+      "actual": 5,
+      "expected": 5
+    },
+    {
+      "check": "minimum gear clamp",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "flight population city",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "city families replace farm groups in flight",
+      "actual": true,
+      "expected": true
+    }
+  ],
+  "screenshots": [
+    "Parked.png",
+    "Cab.png",
+    "Chase.png",
+    "Street.png",
+    "Flight.png",
+    "Cruise.png",
+    "City.png",
+    "FlightEye.png"
+  ],
+  "parking_cm": [
+    -8180.0,
+    135.0,
+    -1.0
+  ],
+  "layout": "Farmstead",
+  "speed_kmh": 37.68,
+  "forward_cm": 1643,
+  "jump_cm": 57.8,
+  "walk_run_mps": [
+    6.0,
+    9.0
+  ],
+  "gears_mps": [
+    7.96,
+    15.92,
+    29.85,
+    54.7,
+    89.55
+  ],
+  "flyover": [
+    {
+      "stage": "farm",
+      "animals": 19,
+      "families": [
+        1,
+        5,
+        6,
+        3550,
+        3820
+      ]
+    },
+    {
+      "stage": "gear 1",
+      "animals": 19,
+      "families": [
+        1,
+        5,
+        6,
+        3550,
+        3820
+      ]
+    },
+    {
+      "stage": "gear 2",
+      "animals": 18,
+      "families": [
+        1,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "stage": "gear 3",
+      "animals": 18,
+      "families": [
+        3,
+        5,
+        7,
+        3840
+      ]
+    },
+    {
+      "stage": "gear 4",
+      "animals": 18,
+      "families": [
+        3,
+        5,
+        7,
+        3840
+      ]
+    },
+    {
+      "stage": "gear 5",
+      "animals": 11,
+      "families": [
+        2970,
+        3830,
+        3840
+      ]
+    },
+    {
+      "stage": "boost",
+      "animals": 13,
+      "families": [
+        2200,
+        2970,
+        3830
+      ]
+    },
+    {
+      "stage": "city",
+      "animals": 16,
+      "families": [
+        2200,
+        2970,
+        3850,
+        3860
+      ]
+    }
+  ],
+  "boost_mps": 111.94,
+  "boost_camera_distance_cm": 401.24,
+  "result": "PASS"
+}

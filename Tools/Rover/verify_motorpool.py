@@ -80,7 +80,19 @@ def exercise():
             if pc.can_enter_rover() and pc.get_rover()==vehicle:
                 break
         check(model+" reached",pc.can_enter_rover() and pc.get_rover()==vehicle,True)
-        yield from input_action(pc,"FarmRover")
+        if model=="Tank":
+            # Keep LMB down across the G edge. The next seated trigger pull
+            # must be the first event that can fire the mounted gun.
+            sub,=[s for s in unreal.ObjectIterator(unreal.EnhancedInputLocalPlayerSubsystem)
+                  if isinstance(s.get_outer(),unreal.LocalPlayer)]
+            for frame in range(10):
+                for key in (("FarmSelect","FarmRover") if frame==3 else ("FarmSelect",)):
+                    sub.inject_input_vector_for_action(unreal.find_object(pc,key),unreal.Vector(1,0,0),[],[])
+                yield
+            yield from frames(3)
+            check("held trigger cannot fire on boarding",vehicle.get_shots_fired(),0)
+        else:
+            yield from input_action(pc,"FarmRover")
         check(model+" board",pc.is_driving() and pc.get_rover()==vehicle,True)
         if model=="Truck":
             # Inspect the real driver eyeline with HUD, then the normal
@@ -105,6 +117,10 @@ def exercise():
             controls(210,-1.,False,0.,True)
             check("land before exit",vehicle.get_height_meters()<.05,True)
         elif model=="Tank":
+            yield from input_action(pc,"FarmContext")
+            check("RMB cannot dismount",pc.is_driving(),True)
+            yield from input_action(pc,"FarmSelect")
+            check("fresh tank trigger",vehicle.get_shots_fired(),1)
             controls(110,0.,True)
             check("tank cooldown",vehicle.get_shots_fired(),2)
             links=max(tread_groups,key=lambda c:c.get_instance_count())

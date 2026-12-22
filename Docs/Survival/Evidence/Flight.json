@@ -1,0 +1,435 @@
+{
+  "engine": "5.8.3-58210709+++UE5+Release-5.8",
+  "checks": [
+    {
+      "check": "map",
+      "actual": "/Game/0_/Maps/Main.Main",
+      "expected": "/Game/0_/Maps/Main.Main"
+    },
+    {
+      "check": "surveyor",
+      "actual": "SK_Survivor",
+      "expected": "SK_Survivor"
+    },
+    {
+      "check": "driver and outfit share 89 bones",
+      "actual": [
+        89,
+        89
+      ],
+      "expected": [
+        89,
+        89
+      ]
+    },
+    {
+      "check": "ascending on J and Space",
+      "actual": "rise",
+      "expected": "rise"
+    },
+    {
+      "check": "powered hover",
+      "actual": "hover",
+      "expected": "hover"
+    },
+    {
+      "check": "F keeps the hover pose",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "clear of farm buildings",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "mounted cruise 1",
+      "actual": "cruise1",
+      "expected": "cruise1"
+    },
+    {
+      "check": "visible spine tilt at stage 1",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "outfit follows driver at stage 1",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ankles follow IK targets at stage 1",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "mounted cruise 2",
+      "actual": "cruise2",
+      "expected": "cruise2"
+    },
+    {
+      "check": "visible spine tilt at stage 2",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "outfit follows driver at stage 2",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ankles follow IK targets at stage 2",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "mounted cruise 3",
+      "actual": "cruise3",
+      "expected": "cruise3"
+    },
+    {
+      "check": "visible spine tilt at stage 3",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "outfit follows driver at stage 3",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ankles follow IK targets at stage 3",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "mounted cruise 4",
+      "actual": "cruise4",
+      "expected": "cruise4"
+    },
+    {
+      "check": "visible spine tilt at stage 4",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "outfit follows driver at stage 4",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ankles follow IK targets at stage 4",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "mounted cruise 5",
+      "actual": "cruise5",
+      "expected": "cruise5"
+    },
+    {
+      "check": "visible spine tilt at stage 5",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "outfit follows driver at stage 5",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ankles follow IK targets at stage 5",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "both boots trail the pilot at stage 5",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "mounted cruise 6",
+      "actual": "cruise6",
+      "expected": "cruise6"
+    },
+    {
+      "check": "visible spine tilt at stage 6",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "outfit follows driver at stage 6",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ankles follow IK targets at stage 6",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "both boots trail the pilot at stage 6",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "coast to hover",
+      "actual": "hover",
+      "expected": "hover"
+    },
+    {
+      "check": "descending",
+      "actual": "descend",
+      "expected": "descend"
+    },
+    {
+      "check": "powered landing",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "driver resumes walking",
+      "actual": "none",
+      "expected": "none"
+    },
+    {
+      "check": "launch reached",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "brake reached",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "cruise3left reached",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "cruise3right reached",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "land reached",
+      "actual": true,
+      "expected": true
+    }
+  ],
+  "screenshots": [
+    "LiftOff.png",
+    "Hover.png",
+    "BalancingHands.png",
+    "Gear1.png",
+    "Gear3.png",
+    "Gear5.png",
+    "Boost.png",
+    "Brake.png",
+    "Turning.png",
+    "Approach.png",
+    "Touchdown.png"
+  ],
+  "poses": [
+    "none",
+    "launch",
+    "rise",
+    "hover",
+    "rise",
+    "hover",
+    "cruise1",
+    "hover",
+    "cruise2",
+    "brake",
+    "cruise3",
+    "brake",
+    "cruise4",
+    "brake",
+    "cruise5",
+    "cruise6",
+    "brake",
+    "hover",
+    "cruise1",
+    "cruise3right",
+    "cruise3",
+    "cruise3left",
+    "brake",
+    "hover",
+    "descend",
+    "hover",
+    "land",
+    "none"
+  ],
+  "angles": [
+    9.33,
+    21.21,
+    37.23,
+    56.85,
+    74.58,
+    79.63
+  ],
+  "bank": [
+    0.0,
+    0.0,
+    0.048,
+    0.123,
+    0.213,
+    0.307,
+    0.401,
+    0.49,
+    0.572,
+    0.647,
+    0.713,
+    0.771,
+    0.821,
+    0.86,
+    0.89,
+    0.914,
+    0.932,
+    0.947,
+    0.959,
+    0.968,
+    0.975,
+    0.98,
+    0.984,
+    0.988,
+    0.99,
+    0.993,
+    0.994,
+    0.995,
+    0.996,
+    0.997,
+    0.998,
+    0.998,
+    0.999,
+    0.999,
+    0.999,
+    0.999,
+    0.999,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    0.657,
+    0.298,
+    0.017,
+    -0.203,
+    -0.376,
+    -0.511,
+    -0.617,
+    -0.7,
+    -0.765,
+    -0.816,
+    -0.856,
+    -0.887,
+    -0.912,
+    -0.931,
+    -0.946,
+    -0.957,
+    -0.967,
+    -0.974,
+    -0.98,
+    -0.984,
+    -0.987,
+    -0.99,
+    -0.992,
+    -0.994,
+    -0.995,
+    -0.996,
+    -0.997,
+    -0.998,
+    -0.998,
+    -0.999,
+    -0.999,
+    -0.999,
+    -0.999,
+    -0.999,
+    -1.0,
+    -1.0,
+    -1.0,
+    -1.0,
+    -1.0,
+    -1.0,
+    -1.0,
+    -1.0,
+    -1.0,
+    -1.0,
+    -1.0,
+    -1.0,
+    -1.0,
+    -1.0,
+    -1.0,
+    -1.0,
+    -1.0,
+    -1.0
+  ],
+  "ankle_offsets": [
+    [
+      {
+        "sweep": 5.73,
+        "drift": 0.0
+      },
+      {
+        "sweep": 13.97,
+        "drift": 0.0
+      }
+    ],
+    [
+      {
+        "sweep": 21.34,
+        "drift": 0.0
+      },
+      {
+        "sweep": 28.41,
+        "drift": 0.0
+      }
+    ],
+    [
+      {
+        "sweep": 45.5,
+        "drift": 0.0
+      },
+      {
+        "sweep": 50.34,
+        "drift": 0.0
+      }
+    ],
+    [
+      {
+        "sweep": 66.97,
+        "drift": 0.0
+      },
+      {
+        "sweep": 70.88,
+        "drift": 0.0
+      }
+    ],
+    [
+      {
+        "sweep": 81.21,
+        "drift": 0.0
+      },
+      {
+        "sweep": 82.13,
+        "drift": 0.0
+      }
+    ],
+    [
+      {
+        "sweep": 83.14,
+        "drift": 0.0
+      },
+      {
+        "sweep": 83.68,
+        "drift": 0.0
+      }
+    ]
+  ],
+  "result": "PASS"
+}

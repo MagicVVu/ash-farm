@@ -18,6 +18,10 @@ public:
     virtual void BeginPlay() override;
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction) override;
 
+    /** Speed and gravity use UE units (cm/s and cm/s^2). */
+    static float FallDamage(float DownSpeed, float GravityZ);
+    bool IsStaggered() const { return LandingTime > 0.f; }
+    float LandingKick() const;
     bool Fire(FHitResult* OutHit=nullptr);
     UFUNCTION(BlueprintCallable, Category="Combat") bool TakeHit(float Damage, AActor* InstigatorActor=nullptr);
     UFUNCTION(BlueprintCallable, Category="Combat") bool Equip(EFieldWeapon Slot);
@@ -70,6 +74,10 @@ private:
     int32 Medkits = 2;
     float Health = 100.f;
     float Invulnerability = 0.f;
+    UFUNCTION() void HandleLanding(const FHitResult& Hit);
+    void ApplyInjury(float Damage);
+    float LandingTime = 0.f;
+    float LandingDuration = 0.f;
     float DownTime = 0.f;
     FTransform RecoveryPoint;
     float FireDelay = 0.f;

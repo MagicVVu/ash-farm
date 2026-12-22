@@ -5,6 +5,10 @@
 #include "CharacterAppearanceComponent.generated.h"
 
 class USkeletalMeshComponent;
+class UAnimMontage;
+class UAnimSequence;
+class UAudioComponent;
+class USoundWave;
 
 UENUM(BlueprintType)
 enum class EGreylineCharacterLook : uint8
@@ -20,6 +24,8 @@ class ASHFARM_API UCharacterAppearanceComponent : public UActorComponent
 public:
     UCharacterAppearanceComponent();
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+    virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction) override;
 
     UFUNCTION(BlueprintCallable,Category="Greyline|Character")
     bool SetLook(EGreylineCharacterLook NewLook);
@@ -28,8 +34,31 @@ public:
     UFUNCTION(BlueprintPure,Category="Greyline|Character")
     USkeletalMeshComponent* GetAppearanceMesh() const { return AppearanceMesh; }
     void ToggleMask();
+    void SetFlight(bool bEnabled, bool bLanded);
+    UFUNCTION(BlueprintPure,Category="Greyline|Flight")
+    float FlightBank() const { return Bank; }
+    UFUNCTION(BlueprintPure,Category="Greyline|Flight")
+    FName GetFlightPose() const;
 
 private:
+    void LoadFlightLibrary();
+    void PlayPose(FName Clip, bool bLoop, float BlendIn);
+    void PlayLanding(float ImpactSpeed, bool bControlled);
+    UFUNCTION()
+    void OnFootContact(const FHitResult& Hit);
+    UPROPERTY(Transient) TMap<FName,TObjectPtr<UAnimSequence>> FlightClips;
+    UPROPERTY(Transient) TObjectPtr<UAnimMontage> FlightMontage;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> Wind;
+    UPROPERTY(Transient) TObjectPtr<USoundWave> WindSound;
+    UPROPERTY(Transient) TObjectPtr<USoundWave> LandingSound;
+    UPROPERTY(Transient) TObjectPtr<USoundWave> ImpactSound;
+    FName PlayingPose;
+    float Bank = 0.f;
+    float LastYaw = 0.f;
+    float LastSpeed = 0.f;
+    float HoldTime = 0.f;
+    bool bFlightActive = false;
+
     void ApplyMask();
     bool bMaskVisible=false;
     UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> AppearanceMesh;

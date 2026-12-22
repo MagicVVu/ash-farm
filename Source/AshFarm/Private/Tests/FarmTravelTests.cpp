@@ -5,8 +5,31 @@
 #include "Components/BoxComponent.h"
 #include "Engine/World.h"
 #include "FarmPlayerController.h"
+#include "ExpeditionLoadout.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmFallDamageTest, "AshFarm.Travel.ImpactCurve",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFarmFallDamageTest::RunTest(const FString& Parameters)
+{
+    struct FCase { float HeightCm, Expected; };
+    const FCase Cases[]={{0,0},{120,0},{300,0},{500,16.67f},{800,41.67f},{1200,75},{1500,100},{3200,100}};
+    for (const float Gravity : {490.f,980.f})
+    {
+        for (const auto& Row : Cases)
+        {
+            const float Speed=FMath::Sqrt(2.f*Gravity*Row.HeightCm);
+            const float Damage=UExpeditionLoadoutComponent::FallDamage(Speed,-Gravity);
+            TestTrue(FString::Printf(TEXT("%.0f cm drop at %.0f cm/s^2"),Row.HeightCm,Gravity),
+                FMath::IsNearlyEqual(Damage,Row.Expected,.01f));
+        }
+    }
+    TestEqual(TEXT("Upward motion has no impact"),UExpeditionLoadoutComponent::FallDamage(-2000,-980),0.f);
+    TestEqual(TEXT("No division in zero gravity"),UExpeditionLoadoutComponent::FallDamage(2000,0),0.f);
+    return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmTravelTest, "AshFarm.Travel.JetpackRoundTrip",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -64,7 +87,11 @@ bool FFarmTravelTest::RunTest(const FString& Parameters)
     Advance(10);
     TestTrue(TEXT("Stable hover after camera changes"), FMath::Abs(Visitor->GetActorLocation().Z-Hover)<2.);
     PC->FarmExplore();
-    TestTrue(TEXT("Exit to overhead releases gravity"), !PC->Exploring() && !PC->IsJetpackActive() &&
+    TestTrue(TEXT("V cannot silently cut thrust"), PC->Exploring() && PC->IsJetpackActive() && Move->IsFlying());
+    PC->ToggleJetpack();
+    TestTrue(TEXT("J cuts thrust and releases gravity"), !PC->IsJetpackActive() && Move->IsFalling());
+    PC->FarmExplore();
+    TestTrue(TEXT("Exit while falling keeps gravity"), !PC->Exploring() && !PC->IsJetpackActive() &&
         Move->IsFalling() && !Move->bConstrainToPlane);
     Advance(6);
     TestTrue(TEXT("Gravity lowers the capsule"), Visitor->GetActorLocation().Z<Hover-2.);
@@ -72,6 +99,43 @@ bool FFarmTravelTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Landing restores top-down plane"), Move->IsMovingOnGround() && Move->bConstrainToPlane);
     TestTrue(TEXT("Original movement restored"), Move->MaxWalkSpeed==Walk &&
         Move->MaxFlySpeed==Fly && Move->BrakingDecelerationFlying==Brake);
+
+    auto* Kit=PC->GetExpeditionLoadout();
+    if (!TestNotNull(TEXT("Loadout attached"),Kit)) return false;
+    TestEqual(TEXT("Ordinary landing is safe"),Kit->GetHealth(),100.f);
+    PC->FarmExplore();
+    const FVector Standing=Visitor->GetActorLocation();
+    const auto BeginFall=[&](float Height)
+    {
+        Visitor->SetActorLocation(Standing+FVector(0,0,Height),false,nullptr,ETeleportType::TeleportPhysics);
+        Move->StopMovementImmediately();
+        Move->SetMovementMode(MOVE_Falling);
+    };
+    BeginFall(2100.f);
+    Advance(45);
+    TestTrue(TEXT("Falling at speed"),Move->Velocity.Z < -600.);
+    PC->ToggleJetpack();
+    Advance(8);
+    TestTrue(TEXT("Midair ignition arrests the fall"),Move->IsFlying() && FMath::Abs(Move->Velocity.Z)<1.);
+    Visitor->SetActorLocation(Standing+FVector(0,0,110),false,nullptr,ETeleportType::TeleportPhysics);
+    PC->ToggleJetpack();
+    Advance(40);
+    TestTrue(TEXT("Rescue leaves no stored impact"),Move->IsMovingOnGround() && Kit->GetHealth()==100.f);
+
+    BeginFall(500.f);
+    Advance(65);
+    TestTrue(TEXT("Five metre landing damages once"),Move->IsMovingOnGround() &&
+        FMath::IsNearlyEqual(Kit->GetHealth(),83.33f,3.f) && Kit->IsStaggered() && Move->MaxWalkSpeed<Walk);
+    Kit->TickComponent(.61f,LEVELTICK_All,&Kit->PrimaryComponentTick);
+    Advance(2);
+    TestTrue(TEXT("Full pace returns"),!Kit->IsStaggered() && Move->MaxWalkSpeed==Walk);
+    const float Previous=Kit->GetHealth();
+    BeginFall(800.f);
+    Advance(80);
+    TestTrue(TEXT("Eight metre landing uses actual speed"),FMath::IsNearlyEqual(Previous-Kit->GetHealth(),41.67f,3.f));
+    BeginFall(1900.f);
+    Advance(110);
+    TestTrue(TEXT("Fatal impact disables movement"),Kit->IsDowned() && Move->MovementMode==MOVE_None);
     return true;
 }
 

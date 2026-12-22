@@ -1,0 +1,124 @@
+{
+  "engine": "5.8.3-58210709+++UE5+Release-5.8",
+  "checks": [
+    {
+      "check": "Main",
+      "actual": "/Game/0_/Maps/Main.Main",
+      "expected": "/Game/0_/Maps/Main.Main"
+    },
+    {
+      "check": "protected farm",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "single raid",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "variant",
+      "actual": "Railbreaker",
+      "expected": "Railbreaker"
+    },
+    {
+      "check": "full relay",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "view",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "three separate strikes",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "timber bill",
+      "actual": 6,
+      "expected": 6
+    },
+    {
+      "check": "titan defeated",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "timber recovery",
+      "actual": 16,
+      "expected": 16
+    },
+    {
+      "check": "repair console trace",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "RMB cannot repair",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "RMB cannot spend timber",
+      "actual": 16,
+      "expected": 16
+    },
+    {
+      "check": "E starts repair",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "single debit",
+      "actual": 10,
+      "expected": 10
+    },
+    {
+      "check": "no double charge",
+      "actual": 10,
+      "expected": 10
+    },
+    {
+      "check": "protected farm",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "single raid",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "variant",
+      "actual": "Storm Sail",
+      "expected": "Storm Sail"
+    },
+    {
+      "check": "full relay",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "view",
+      "actual": true,
+      "expected": true
+    }
+  ],
+  "screenshots": [
+    "Ground.png",
+    "GroundPortrait.png",
+    "GroundStrike.png",
+    "GroundImpact.png",
+    "GroundRubble.png",
+    "Panel.png",
+    "GroundRestored.png",
+    "Air.png",
+    "AirPortrait.png",
+    "AirStrike.png",
+    "AirImpact.png"
+  ],
+  "result": "PASS"
+}

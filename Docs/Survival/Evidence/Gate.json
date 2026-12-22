@@ -1,0 +1,505 @@
+{
+  "engine": "5.8.3-58210709+++UE5+Release-5.8",
+  "checks": [
+    {
+      "check": "two independent entrances",
+      "actual": 2,
+      "expected": 2
+    },
+    {
+      "check": "south",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "north",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "south origin",
+      "actual": -9110.0,
+      "expected": -9110.0
+    },
+    {
+      "check": "north offset",
+      "actual": 650.0,
+      "expected": 650.0
+    },
+    {
+      "check": "FarmGate_0 -1 Pawn collision",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_0 -1 BlockAllDynamic collision",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_0 -1 sight line",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_0 1 Pawn collision",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_0 1 BlockAllDynamic collision",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_0 1 sight line",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_0 Truck centre sweep",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_0 Tank centre sweep",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_0 Bike centre sweep",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "central passage",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 -1 Pawn collision",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_1 -1 BlockAllDynamic collision",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_1 -1 sight line",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_1 1 Pawn collision",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_1 1 BlockAllDynamic collision",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_1 1 sight line",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_1 Truck centre sweep",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_1 Tank centre sweep",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_1 Bike centre sweep",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "central passage",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "guard parked truck",
+      "actual": 1.0,
+      "expected": 1.0
+    },
+    {
+      "check": "guard player",
+      "actual": 1.0,
+      "expected": 1.0
+    },
+    {
+      "check": "FarmGate_0 -1 Pawn collision",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_0 -1 BlockAllDynamic collision",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_0 -1 sight line",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_0 1 Pawn collision",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_0 1 BlockAllDynamic collision",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_0 1 sight line",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_0 Truck centre sweep",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_0 Tank centre sweep",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_0 Bike centre sweep",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "central passage",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_1 -1 Pawn collision",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 -1 BlockAllDynamic collision",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 -1 sight line",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 1 Pawn collision",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 1 BlockAllDynamic collision",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 1 sight line",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 Truck centre sweep",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 Tank centre sweep",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 Bike centre sweep",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "central passage",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "panel visible outside",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "north independent",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "12 s dwell starts after fully opening",
+      "actual": 1.0,
+      "expected": 1.0
+    },
+    {
+      "check": "close on time",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "panel visible inside",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "panel visible inside",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 -1 Pawn collision",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 -1 BlockAllDynamic collision",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 -1 sight line",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 1 Pawn collision",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 1 BlockAllDynamic collision",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 1 sight line",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 Truck centre sweep",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 Tank centre sweep",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 Bike centre sweep",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "central passage",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "damage stage",
+      "actual": 70.0,
+      "expected": 70.0
+    },
+    {
+      "check": "damage stage",
+      "actual": 45.0,
+      "expected": 45.0
+    },
+    {
+      "check": "damage stage",
+      "actual": 20.0,
+      "expected": 20.0
+    },
+    {
+      "check": "FarmGate_1 -1 Pawn collision",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 -1 BlockAllDynamic collision",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 -1 sight line",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 1 Pawn collision",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 1 BlockAllDynamic collision",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 1 sight line",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 Truck centre sweep",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 Tank centre sweep",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "FarmGate_1 Bike centre sweep",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "central passage",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "breach cannot go negative",
+      "actual": 0.0,
+      "expected": 0.0
+    },
+    {
+      "check": "south unharmed",
+      "actual": 100.0,
+      "expected": 100.0
+    },
+    {
+      "check": "FarmGate_1 -1 Pawn collision",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_1 -1 BlockAllDynamic collision",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_1 -1 sight line",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_1 1 Pawn collision",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_1 1 BlockAllDynamic collision",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_1 1 sight line",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_1 Truck centre sweep",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_1 Tank centre sweep",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "FarmGate_1 Bike centre sweep",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "central passage",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "breach has no timber debit",
+      "actual": 12,
+      "expected": 12
+    },
+    {
+      "check": "dawn does not repair broken gate",
+      "actual": 0.0,
+      "expected": 0.0
+    },
+    {
+      "check": "panel visible outside",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "repair from outside",
+      "actual": 100.0,
+      "expected": 100.0
+    },
+    {
+      "check": "one repair bill",
+      "actual": 10,
+      "expected": 10
+    },
+    {
+      "check": "full repair cannot repeat",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "north repair via Build",
+      "actual": 100.0,
+      "expected": 100.0
+    },
+    {
+      "check": "south bills independent",
+      "actual": 91.0,
+      "expected": 91.0
+    },
+    {
+      "check": "south repair via Build",
+      "actual": 100.0,
+      "expected": 100.0
+    },
+    {
+      "check": "two more bills",
+      "actual": 6,
+      "expected": 6
+    },
+    {
+      "check": "no duplicate debit",
+      "actual": false,
+      "expected": false
+    }
+  ],
+  "screenshots": [
+    "SouthGate.png",
+    "SouthPanel.png"
+  ],
+  "result": "PASS"
+}

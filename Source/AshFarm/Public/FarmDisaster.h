@@ -76,6 +76,7 @@ public:
     /** Returns -1 when the target is not a facility in this world. */
     UFUNCTION(BlueprintPure, Category="Farm|Disaster")
     float GetDurability(AActor* Target) const;
+    bool ApplyRaidDamage(AActor* Target, float Amount);
 
     UFUNCTION(BlueprintPure, Category="Farm|Disaster")
     float GetDamageMultiplier(AActor* Target, FName Type) const;

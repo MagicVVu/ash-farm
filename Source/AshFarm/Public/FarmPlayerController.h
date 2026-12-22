@@ -62,6 +62,10 @@ public:
     UFUNCTION(BlueprintPure, Category = "Farm|Camera")
     bool IsFirstPerson() const;
     FName InteractionHint() const { return AimHint; }
+    const FString& InteractionDetail() const { return AimDetail; }
+    UFUNCTION(BlueprintPure, Category = "Farm|Camera")
+    bool IsAiming() const { return bAiming; }
+    UFUNCTION(BlueprintPure, Category = "Farm|Camera")
     bool IsKitOpen() const { return bKitMenu; }
     bool IsIncapacitated() const;
     float AimFraction() const { return AimAlpha; }
@@ -154,6 +158,10 @@ private:
     void TickFieldView(float Dt);
     void StopFire();
     void StopAim();
+    void ResetShoulderAim();
+    void TickFlightHands(float Dt);
+    void PressKit();
+    void ReleaseKit();
     void ToggleKit();
     void CloseKit();
     void ChooseSlot(int32 Slot);
@@ -166,7 +174,14 @@ private:
     TArray<TObjectPtr<class UStaticMeshComponent>> ViewParts;
     bool bKitMenu = false;
     bool bTriggerHeld = false;
-    bool bAimHeld = false;
+    bool bAiming = false;
+    bool bKitClick = false;
+    bool bLandingOffset = false;
+    bool bVehicleTriggerHeld = false;
+    bool bVehicleShot = false;
+    float FlightSpeedAlpha = 0.f;
+    float FlightBrace = 0.f;
+    float ShoulderBaseFov = 90.f;
     bool bPriorFPScale = false;
     bool bPriorFPFov = false;
     float PriorScale = 1.f;
@@ -204,6 +219,8 @@ private:
     bool bJetpackActive = false;
     bool bSprinting = false;
     bool bSprintRequested = false;
+    bool bSprintBlocked = false;
+    bool bStaggered = false;
     bool bAscendRequested = false;
     bool bDescendRequested = false;
     int32 Gear = 2;
@@ -219,6 +236,7 @@ private:
     void HandleJump();
     void StopJump();
     void HandleSprint();
+    void ReleaseSprint();
     void HandleDescend();
     void SelectGear(int32 Number);
     void BeginTravel();
@@ -245,6 +263,7 @@ private:
     bool bSavedUsePawnRotation = false;
     bool bFirstPerson = false;
     FName AimHint;
+    FString AimDetail;
     double NextAimCheck = 0.;
     bool bReturnToShoulder = false;
     bool bLookingWithMouse = false;

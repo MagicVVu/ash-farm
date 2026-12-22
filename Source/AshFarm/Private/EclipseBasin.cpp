@@ -526,7 +526,7 @@ void AEclipseBasin::UpdateDisplay(AFarmPlayerController* Player, const FVector& 
         {
             const FVector D=GetCounterPoint()-Origin-P;
             Display+=FString::Printf(TEXT("\n%.1f s   %s"),Clock,CalderaLayout::AtCounter(P,GetCounterPoint()-Origin)
-                ? TEXT("RMB / E   Reflect pulse") : *(TEXT("Enter the cyan ring   ")+Bearing(D,Player)));
+                ? TEXT("E   Reflect pulse") : *(TEXT("Enter the cyan ring   ")+Bearing(D,Player)));
         }
         else Display+=TEXT("\nTargeting   /   Move when the orange ring appears");
     }
@@ -561,7 +561,7 @@ void AEclipseBasin::UpdateDisplay(AFarmPlayerController* Player, const FVector& 
                 Inside?TEXT("valve"):TEXT("gate"),*Bearing(Rooms[I]+(Inside?Handle:Gate)-P,Player));
         }
         else Display+=TEXT("\nNorth altar   ")+Bearing(Altar-P,Player);
-        if (Site!=ESite::None) Display+=TEXT("\nRMB / E    ")+Prompt(Site);
+        if (Site!=ESite::None) Display+=TEXT("\nE    ")+Prompt(Site);
         else if (Player->IsJetpackActive() || Player->IsDriving()) Display+=TEXT("\nApproach the controls on foot");
         else TerritoryHint(Player,P);
     }

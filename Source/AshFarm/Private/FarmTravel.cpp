@@ -3,6 +3,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "FarmTerminal.h"
+#include "ExpeditionLoadout.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -40,7 +41,8 @@ void AFarmPlayerController::ApplyTravelView()
     if (Jetpack.IsValid()) Jetpack->SetFirstPerson(bFirstPerson);
     if (!WalkingMovement.IsValid()) return;
     const float Walk = bFirstPerson ? FMath::Min(SavedWalkSpeed,320.f) : SavedWalkSpeed;
-    WalkingMovement->MaxWalkSpeed = bSprinting && !bJetpackActive ? FMath::Max(Walk,900.f) : Walk;
+    WalkingMovement->MaxWalkSpeed = bStaggered ? Walk * .52f :
+        bSprinting && !bJetpackActive ? FMath::Max(Walk,900.f) : Walk;
 }
 
 void AFarmPlayerController::RemoveJetpack()
@@ -58,13 +60,13 @@ void AFarmPlayerController::EndTravel()
     if (WalkingMovement.IsValid())
     {
         WalkingMovement->MaxWalkSpeed = SavedWalkSpeed;
-        // Switching to the overhead camera is allowed mid-flight. Enabling a
-        // horizontal plane here would constrain gravity before touchdown.
+        // Returning to overhead during an unpowered fall must not suspend gravity.
         if (bSavedConstrainToPlane && WalkingMovement->IsFalling())
             PendingPlaneRestore = WalkingMovement;
         else WalkingMovement->SetPlaneConstraintEnabled(bSavedConstrainToPlane);
     }
     WalkingMovement.Reset();
+    bStaggered = false;
     bSprinting = bSprintRequested = bAscendRequested = bDescendRequested = false;
 }
 
@@ -92,7 +94,15 @@ void AFarmPlayerController::HandleSpace()
 
 void AFarmPlayerController::HandleSprint()
 {
-    bSprintRequested = CanTravel();
+    if (bSprintBlocked || !CanTravel()) return;
+    StopAim();
+    bSprintRequested = true;
+}
+
+void AFarmPlayerController::ReleaseSprint()
+{
+    bSprintBlocked = false;
+    bSprintRequested = false;
 }
 
 void AFarmPlayerController::HandleDescend()
@@ -107,6 +117,11 @@ float AFarmPlayerController::GetJetpackCruiseMps() const
 
 void AFarmPlayerController::SelectGear(int32 Number)
 {
+    if (bKitMenu)
+    {
+        if (Number>=1 && Number<=4) ChooseSlot(Number-1);
+        return;
+    }
     if (!CanTravel()) return;
     if (!bJetpackActive)
     {
@@ -135,6 +150,9 @@ void AFarmPlayerController::ToggleJetpack()
 
     if (!Jetpack.IsValid()) Jetpack = AGreylineJetpack::Install(Visitor);
     if (!Jetpack.IsValid()) return;
+    StopFire();
+    StopAim();
+    ResetShoulderAim();
     bMovingToDestination = false;
     ClearSelection();
     AimHint = NAME_None;
@@ -163,7 +181,7 @@ void AFarmPlayerController::StopFlight(bool bLanded)
     TakeoffTime = HeightAboveGround = 0.f;
     FlightInput = FVector::ZeroVector;
     if (ExploreArm.IsValid()) ExploreArm->CameraLagMaxDistance = SavedFlightCameraLagLimit;
-    if (Jetpack.IsValid()) Jetpack->SetFlying(false);
+    if (Jetpack.IsValid()) Jetpack->SetFlying(false,bLanded);
     if (auto* Move = WalkingMovement.Get())
     {
         Move->MaxFlySpeed = SavedFlySpeed;
@@ -179,9 +197,12 @@ void AFarmPlayerController::StopFlight(bool bLanded)
 void AFarmPlayerController::UpdateTravel(float DeltaSeconds)
 {
     const bool bControl = CanTravel();
-    const bool bFast = bControl && bSprintRequested;
-    if (bFast!=bSprinting)
+    const auto* Kit = GetExpeditionLoadout();
+    const bool bLanding = !bJetpackActive && Kit && Kit->IsStaggered();
+    const bool bFast = bControl && bSprintRequested && !bAiming && !bLanding;
+    if (bFast!=bSprinting || bLanding!=bStaggered)
     {
+        bStaggered = bLanding;
         bSprinting = bFast;
         ApplyTravelView();
         if (Terminal) Terminal->Refresh();

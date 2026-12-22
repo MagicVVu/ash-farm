@@ -31,7 +31,7 @@ bool AFarmPlayerController::SurveyWall(FVector& Landing, float& Crest) const
 {
     const auto* Visitor=Cast<ACharacter>(GetPawn());
     if (!Visitor || !CanTravel() || bJetpackActive || !WalkingMovement->IsMovingOnGround()
-        || HealTime>0.f || ReachTime>0.f || bTriggerHeld || bAimHeld) return false;
+        || HealTime>0.f || ReachTime>0.f || bTriggerHeld) return false;
     const auto* Kit=GetExpeditionLoadout();
     if (Kit && Kit->IsReloading()) return false;
     const auto* Shape=Visitor->GetCapsuleComponent();
@@ -120,6 +120,7 @@ bool AFarmPlayerController::TryVault()
     bSprintRequested=false;
     StopJump();
     StopAim();
+    ResetShoulderAim();
     StopFire();
     AimHint=NAME_None;
     GetPawn()->ConsumeMovementInputVector();

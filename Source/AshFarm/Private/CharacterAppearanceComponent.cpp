@@ -1,5 +1,6 @@
 #include "CharacterAppearanceComponent.h"
 
+#include "Components/AudioComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "GameFramework/Character.h"
@@ -7,13 +8,27 @@
 
 UCharacterAppearanceComponent::UCharacterAppearanceComponent()
 {
-    PrimaryComponentTick.bCanEverTick=false;
+    PrimaryComponentTick.bCanEverTick=true;
+    PrimaryComponentTick.bStartWithTickEnabled=false;
 }
 
 void UCharacterAppearanceComponent::BeginPlay()
 {
     Super::BeginPlay();
     SetLook(Look);
+    if (ACharacter* Character=Cast<ACharacter>(GetOwner()))
+    {
+        LoadFlightLibrary();
+        Character->LandedDelegate.AddUniqueDynamic(this, &UCharacterAppearanceComponent::OnFootContact);
+    }
+}
+
+void UCharacterAppearanceComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (ACharacter* Character=Cast<ACharacter>(GetOwner()))
+        Character->LandedDelegate.RemoveDynamic(this, &UCharacterAppearanceComponent::OnFootContact);
+    if (IsValid(Wind)) Wind->Stop();
+    Super::EndPlay(EndPlayReason);
 }
 
 void UCharacterAppearanceComponent::ToggleMask()

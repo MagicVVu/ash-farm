@@ -47,7 +47,7 @@ def exercise():
                 break
         else:
             raise AssertionError('No clear view of '+target.get_actor_label())
-        yield from input_action(pc,'FarmSelect')
+        yield from input_action(pc,'FarmSelect' if kit.get_weapon()==unreal.FieldWeapon.KNIFE else 'FarmInteract')
 
     caches=[a for a in actors(world,unreal.ExpeditionCache) if a.get_actor_label().startswith('CombatCache_')]
     ok('three expedition caches',len(caches)>=3)
@@ -72,6 +72,11 @@ def exercise():
     ok('maw preview',population.preview_families([11]))
     maw=next((a for a in actors(world,unreal.BasinAnimal) if str(a.get_species())=='Maw' and a.is_leader()),None)
     ok('maw leader spawned',maw is not None)
+    # UE can discard the Python wrapper as soon as the leader dies.
+    # Check live actors before touching the reference after a rendered frame.
+    leader_path=maw.get_path_name()
+    def present():
+        return any(a.get_path_name()==leader_path for a in actors(world,unreal.BasinAnimal))
     initial=maw.get_combat_health()
     fight=report['fight']=dict(health=initial,location=str(maw.get_actor_location()),
         collision=maw.get_actor_enable_collision(),shots=0,ammo=kit.get_ammo())
@@ -89,13 +94,13 @@ def exercise():
     damaged=False
     angles=[(-390,0),(0,390),(390,0),(0,-390),(-275,275),(275,-275)]
     side=0
-    while unreal.SystemLibrary.is_valid(maw) and not maw.is_defeated() and time.monotonic()<deadline:
+    while present() and not maw.is_defeated() and time.monotonic()<deadline:
         target=maw.get_actor_location()
         dx,dy=angles[side%len(angles)]
         pawn.set_actor_location(target+unreal.Vector(dx,dy,110),False,True)
         aim(target+unreal.Vector(0,0,125))
         yield from frames(2)
-        if not unreal.SystemLibrary.is_valid(maw):
+        if not present():
             break
         if not trace('rifle',maw):
             side+=1
@@ -103,14 +108,14 @@ def exercise():
         if pc.fire_expedition_rifle():
             fight['shots']+=1
             fight['ammo']=kit.get_ammo()
-            if unreal.SystemLibrary.is_valid(maw):
+            if present():
                 fight['health']=maw.get_combat_health()
                 damaged |= fight['health']<initial
             else:
                 fight['health']=0
     ok('rifle fired at visible leader',fight['shots']>0)
     ok('maw took rifle damage',damaged)
-    ok('maw defeated',not unreal.SystemLibrary.is_valid(maw) or maw.is_defeated())
+    ok('maw defeated',not present() or maw.is_defeated())
     trophies=[a for a in actors(world,unreal.ExpeditionCache) if a.get_actor_label().startswith('Maw_Trophy_')]
     ok('one trophy cache',len(trophies)==1)
     yield from click_cache(trophies[0])

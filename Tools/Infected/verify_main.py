@@ -208,9 +208,10 @@ def exercise():
     check("one defeat",director.get_defeat_count(),count+1)
     check("cooldown",director.get_next_wave_delay()>0,True)
     wave=director.get_spawn_count()
+    fallen=target.get_path_name()
     yield from wait(2.6)
     check("no immediate refill",director.get_spawn_count(),wave)
-    check("body removed",not unreal.SystemLibrary.is_valid(target),True)
+    check("body removed",all(a.get_path_name()!=fallen for a in actors(world,unreal.CityInfected)),True)
 
     # A second city kill creates a real field pickup. Verify storage overflow
     # and retry at the same crate via the first-person interaction path.
@@ -234,12 +235,12 @@ def exercise():
     aim(centre)
     yield from frames(6)
     check("limit stock to one free slot",depot.set_capacity(depot.get_used_capacity()+1),True)
-    yield from input_action(pc,"FarmSelect")
+    yield from input_action(pc,"FarmInteract")
     check("partial delivery",depot.get_quantity("Wood"),initial+1)
     check("remainder retained",supply.get_editor_property("collected"),False)
     check("restore capacity",depot.set_capacity(capacity),True)
     yield from wait(.58)
-    yield from input_action(pc,"FarmSelect")
+    yield from input_action(pc,"FarmInteract")
     check("retry delivery",depot.get_quantity("Wood"),initial+2)
     check("crate empty",supply.get_editor_property("collected"),True)
 

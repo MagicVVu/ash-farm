@@ -400,12 +400,12 @@ void AFarmEventHUD::DrawHUD()
         Kit->GetWeapon()==EFieldWeapon::Launcher?TEXT("LAUNCHER"):TEXT("CARBINE");
     Belt.Label(ShortName,81,16,.91f,Cream,0,64);
     Belt.Label(Readout,206,16,1.14f,Hot || (!Blade && !Beam && !Kit->GetMagazine()) ? Red:Gold,1,58);
-    Belt.Label(PC->IsFirstPerson()?TEXT("MMB   Kit"):TEXT("1-4   Swap"),10,36,.81f,Quiet,0,65);
+    Belt.Label(TEXT("MMB   Kit"),10,36,.81f,Quiet,0,65);
     if (Kit->IsReloading() || Beam)
         Belt.Gauge(81,34,125,12,Kit->IsReloading()?Kit->GetReloadProgress():Kit->GetHeat(),Hot?Red:Mint);
     else if (!Blade)
         Belt.Gauge(81,34,125,Kit->GetCapacity(),float(Kit->GetMagazine())/FMath::Max(1,Kit->GetCapacity()),Gold);
-    else Belt.Label(PC->IsFirstPerson()?TEXT("Wheel   Swap"):TEXT("LMB   Strike"),206,36,.83f,Quiet,1);
+    else Belt.Label(TEXT("Wheel   Swap"),206,36,.83f,Quiet,1);
 
     const auto Hint=PC->InteractionHint();
     const bool Hit=Kit->GetHitFlash()>0.f;
@@ -435,28 +435,24 @@ void AFarmEventHUD::DrawHUD()
     if (!Hint.IsNone())
     {
         const TCHAR* Action=Hint=="Armory"?TEXT("Collect armory kit"):Hint=="Supply"?TEXT("Search cache"):
+            Hint=="Well"?TEXT("Inspect well and pump water"):Hint=="Field"?TEXT("Inspect planting bed"):
             Hint=="Lab"?TEXT("Analyze seeds"):Hint=="Hatch"?TEXT("Deliver samples"):Hint=="Sample"?TEXT("Collect sample"):
             Hint=="Annex"?TEXT("Warehouse console"):Hint=="Dwelling"?TEXT("Bedside console"):
             Hint=="Basin"?TEXT("Operate"):Hint=="Store"?TEXT("Deposit pack"):TEXT("Inspect");
-        Tip=Hint=="Empty" ? TEXT("Cache depleted") : FString::Printf(TEXT("LMB    %s"),Action);
+        Tip=Hint=="Empty" ? TEXT("Cache depleted") : FString::Printf(TEXT("E    %s"),Action);
         if (Hint=="Restock") Tip=TEXT("Armory restocking");
-        if (Hint=="Sentry") Tip=TEXT("LMB    Recover sentry");
-        if (Hint=="CityRelay")
-        {
-            FHitResult Panel;
-            if (PC->TraceFarmActor(Panel))
-                if (auto* Relay=Cast<ACityRelay>(Panel.GetActor())) Tip=TEXT("LMB    ")+Relay->GetPrompt();
-        }
-        if (Hint=="Vault") Tip=TEXT("RMB    Vault    /    W + Space");
+        if (Hint=="Sentry") Tip=TEXT("E    Recover sentry");
+        if (Hint=="CityRelay" || Hint=="Gate") Tip=TEXT("E    ")+PC->InteractionDetail();
+        if (Hint=="Vault") Tip=TEXT("W + Space    Vault");
     }
-    else if (PC->IsFirstPerson() && PC->CanEnterRover()) Tip=FString::Printf(TEXT("RMB   Board %s"),PC->GetRover()->Callsign());
+    else if (PC->CanEnterRover()) Tip=FString::Printf(TEXT("G   Board %s"),PC->GetRover()->Callsign());
     else if (Hot) Tip=TEXT("Overheated   /   Cooling");
     else if (Kit->IsReloading()) Tip=TEXT("Reloading");
     else if (!Blade && !Beam && !Kit->GetMagazine()) Tip=Kit->GetReserve()?TEXT("R    Reload"):TEXT("Out of ammo");
     if (!Tip.IsEmpty())
     {
         FString Button;
-        for (const TCHAR* Tag : {TEXT("LMB"),TEXT("RMB"),TEXT("R")})
+        for (const TCHAR* Tag : {TEXT("E"),TEXT("G"),TEXT("R")})
         {
             if (Tip.RemoveFromStart(FString(Tag)+TEXT(" ")))
             {

@@ -9,7 +9,7 @@
 #include "Engine/StreamableManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/Pawn.h"
-#include "ExpeditionLoadout.h"
+#include "FarmGate.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
@@ -57,6 +57,11 @@ void ANightWatch::Install(UWorld* W,bool Estate)
     {
         Watch->Sign=Estate ? -1 : 1;
         Watch->Gate=Estate ? FVector(-9110,0,0) : FVector(4930,650,0);
+        if (Estate)
+        {
+            Watch->South=AFarmGate::Install(W,false);
+            Watch->North=AFarmGate::Install(W,true);
+        }
         // Matched to the two truss posts. Cross the beams to separate dark
         // silhouettes at night without casting hundreds of dynamic shadows.
         if (Estate)
@@ -86,7 +91,8 @@ FString ANightWatch::SiteError(FVector Location,bool Laser) const
     if (Location.ContainsNaN() || FMath::Abs(Location.Z)>30 || Location.X < -10600 ||
         Location.X>6400 || FMath::Abs(Location.Y)>3780) return TEXT("Choose level ground inside the farm or gate apron");
     if (Battery.Num()>=WatchRules::Limit) return TEXT("Eight units deployed  /  Pack one first");
-    if (FMath::Abs(Location.X-Gate.X)<1900 && FMath::Abs(Location.Y-Gate.Y)<310)
+    if ((FMath::Abs(Location.X-Gate.X)<1900 && FMath::Abs(Location.Y-Gate.Y)<310) ||
+        (North && FMath::Abs(Location.X-4930)<1900 && FMath::Abs(Location.Y-650)<310))
         return TEXT("Keep the gate lane clear");
     FVector Base=Location;
     if (!WatchRules::Floor(GetWorld(),Base) || FMath::Abs(Base.Z-Location.Z)>15 ||
@@ -132,8 +138,19 @@ bool ANightWatch::Pack(AWatchGun* Gun)
     return true;
 }
 
+AFarmGate* ANightWatch::GetFarmGate(bool bNorth) const
+{
+    return bNorth ? North.Get() : South.Get();
+}
+
+float ANightWatch::GetGateHealth() const
+{
+    return South ? South->GetIntegrity() : Integrity;
+}
+
 bool ANightWatch::Restore()
 {
+    if (South) return South->Restore();
     auto* Depot=WatchRules::Stock(GetWorld());
     if (bBusy || !Depot || Integrity>=100 || Depot->GetQuantity("Wood")<2) return false;
     TGuardValue<bool> InTransaction(bBusy,true);
@@ -158,14 +175,16 @@ FString ANightWatch::Status() const
 {
     const auto* State=GetWorld()->GetGameState<AFarmSeason>();
     if (!State) return {};
-    const TCHAR* Name=Sign<0?TEXT("SOUTH GATE"):TEXT("NORTH GATE");
-    if (bRaid) return FString::Printf(TEXT("%s   %d%%    /    WAVE %d / 3    /    %d incoming    /    %d guns"),
-        Name,FMath::CeilToInt(Integrity),Wave,GetRaiders()+Pending,Battery.Num());
+    const bool UnderAttack=!Alert.IsEmpty() && GetWorld()->GetTimeSeconds()<NextReport+2.;
     if (State->Minute>=1140 && State->Minute<1200)
-        return FString::Printf(TEXT("%s    /    Horde at 20:00    /    T   Deploy sentries"),Name);
-    if (Integrity<100 && (State->Minute>=1200 || State->Minute<360))
-        return FString::Printf(TEXT("%s    %d%%    /    Build   Repair gate"),Name,FMath::CeilToInt(Integrity));
-    return {};
+        return TEXT("19:00   /   Gates lock at 20:00   /   T   Deploy sentries");
+    if (!bRaid && !UnderAttack && GetGateHealth()>=100 && (!North || North->GetIntegrity()>=100)) return {};
+    FString Health=North ? FString::Printf(TEXT("SOUTH %d%%    NORTH %d%%"),FMath::CeilToInt(GetGateHealth()),
+        FMath::CeilToInt(North->GetIntegrity())) : FString::Printf(TEXT("NORTH %d%%"),FMath::CeilToInt(Integrity));
+    if (UnderAttack) return Health+TEXT("    /    ")+Alert;
+    if (bRaid) return Health+FString::Printf(TEXT("    /    WAVE %d / 3    /    %d incoming    /    %d guns"),
+        Wave,GetRaiders()+Pending,Battery.Num());
+    return Health+TEXT("    /    Build   Repair gate");
 }
 
 bool ANightWatch::PrepareMeshes(int32 Kind)
@@ -200,7 +219,18 @@ bool ANightWatch::PrepareMeshes(int32 Kind)
 void ANightWatch::UpdateMeshes(bool Show)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(NightWatch_Draw);
-    for (USpotLightComponent* Lamp:Floods) Lamp->SetVisibility(Show && !Horde.IsEmpty());
+    uint32 Lit=0;
+    if (Show && !Horde.IsEmpty())
+    {
+        Lit=3;
+        for (const ACityInfected* E:Horde)
+        {
+            if (E->IsDead() || E->Route==ACityInfected::ERoute::Gate || E->Route==ACityInfected::ERoute::Inside) continue;
+            for (int32 I=0;I<FMath::Min(AssaultPanels,8);++I)
+                if (E->Foot==Walls[I].Foot) { Lit|=1u<<(I+2); break; }
+        }
+    }
+    for (int32 I=0;I<Floods.Num();++I) Floods[I]->SetVisibility((Lit&(1u<<I))!=0);
     for (auto& Buffer:Poses) Buffer.Reset();
     if (Show)
         for (ACityInfected* Enemy:Horde)
@@ -226,28 +256,36 @@ bool ANightWatch::SpawnRaider()
 {
     const auto* City=ACityInfectedDirector::Find(GetWorld());
     if (!City || (City->Library && !City->Library->HasLoadCompleted())) return false;
-    const int32 Kind=Wave>1 && Pending%(Wave==2?12:7)==1 ? 3 : RaidRandom.FRand()<.23f?1:0;
+    // Each group has a fixed destination, even if a blocked spawn needs several tries.
+    // Send 3 in 10 to the wings. Later waves include groups of six ladder builders.
+    const int32 Index=WatchRules::Strength[Wave-1]-Pending;
+    const int32 Team=Index/20;
+    const bool Flank=South && AssaultPanels>0 && SpawnMisses<4 && Index%20<6 && Team*6+Index%20<FMath::RoundToInt(WatchRules::Strength[Wave-1]*.30f);
+    const int32 Panel=Flank ? Team%AssaultPanels : INDEX_NONE;
+    const int32 Kind=Flank ? (Wave==1 || Index%20==5 ? 1:0) :
+        Wave>1 && Index%(Wave==2?12:7)==6 ? 3 : RaidRandom.FRand()<.23f?1:0;
     if (!PrepareMeshes(Kind)) return false;
-    // Interleave the highway with two perpendicular service roads, leaving
-    // room for vehicles on the apron. Probe the actual layout, including any
-    // parked vehicles. Skip blocked slots rather than stacking replacements.
     const FVector Up(0,0,121);
-    for (int32 Try=0;Try<10;++Try)
+    for (int32 Try=0;Try<16;++Try)
     {
-        const int32 Seat=Slot++%220;
-        const int32 File=Seat%11;
-        const int32 Row=Seat/11;
-        // Stagger each approach both along and across the road. Use the
-        // spacing rejection below to leave irregular pockets between groups.
-        const float Depth=Row*182.f+RaidRandom.FRandRange(-118,118);
-        const bool Flank=File>=7;
-        const double Side=File%2?1.:-1.;
-        const double X=Flank ? 1550.+((File-7)/2)*133.+RaidRandom.FRandRange(-58,58) : 2150.+Depth;
-        const double Y=Flank ? Side*(1390.+Depth) : (File-3)*108.+RaidRandom.FRandRange(-82,82);
-        FVector Site=Gate+FVector(Sign*X,Y,0);
+        const int32 Seat=Slot++%180;
+        const int32 File=Seat%9;
+        const double Depth=2150.+Seat/9*164.+RaidRandom.FRandRange(-68,68);
+        const double Y=(File-4)*105.+RaidRandom.FRandRange(-64,64);
+        FVector Site=Gate+FVector(Sign*Depth,Y,0);
+        FVector Lane=Gate+FVector(Sign*300,FMath::Clamp(Y,-244.,244.),0);
+        if (Flank)
+        {
+            const FWall& Wall=Walls[Panel];
+            Lane=Wall.Foot;
+            Site=Lane-Wall.Inward*RaidRandom.FRandRange(840,2290)+
+                FVector::CrossProduct(Wall.Inward,FVector::UpVector)*Y;
+        }
         if (!WatchRules::Floor(GetWorld(),Site)) continue;
-        const FVector Lane=Gate+FVector(Sign*(Flank?X:300.),Flank?Side*394.:FMath::Clamp(Y,-244.,244.),0);
-        if (GetWorld()->SweepTestByChannel(Site+Up,Lane+Up,FQuat::Identity,ECC_Pawn,
+        // A parked tank may block every straight shot. Validate a short
+        // exit and let the column re-route instead of stalling this wave.
+        const FVector Exit=SpawnMisses<4 ? Lane : Site+(Lane-Site).GetSafeNormal2D()*105.;
+        if (GetWorld()->SweepTestByChannel(Site+Up,Exit+Up,FQuat::Identity,ECC_Pawn,
             FCollisionShape::MakeCapsule(39,103))) continue;
         if (Horde.ContainsByPredicate([Site](const ACityInfected* A){
             return IsValid(A) && !A->IsDead() && FVector::DistSquared2D(A->GetActorLocation(),Site)<78.*78.;
@@ -256,7 +294,8 @@ bool ANightWatch::SpawnRaider()
         if (!Enemy) continue;
         Enemy->bRaider=true;
         if (!Enemy->Configure(Kind,RaidRandom)) { Enemy->Destroy(); return false; }
-        Enemy->GateOffset=Flank?Side*RaidRandom.FRandRange(155,240):FMath::Clamp(Y*.52+RaidRandom.FRandRange(-130,130),-240.,240.);
+        Enemy->GateOffset=FMath::Clamp(Y*.55+RaidRandom.FRandRange(-85,85),-240.,240.);
+        Approach(*Enemy,Panel);
         Enemy->MarchRate=RaidRandom.FRandRange(.82f,1.16f);
         Horde.Add(Enemy);
         ++Arrivals;
@@ -267,77 +306,12 @@ bool ANightWatch::SpawnRaider()
 
 void ANightWatch::StepRaid(ACityInfected& Enemy,float Dt,AFarmPlayerController* PC)
 {
-    using Mode=ACityInfected::EMode;
     Enemy.Elapsed+=Dt;
     Enemy.Timer=FMath::Max(0.f,Enemy.Timer-Dt);
     Enemy.Flinch=FMath::Max(0.f,Enemy.Flinch-Dt);
-    if (Enemy.IsDead()) return;
+    if (Enemy.IsDead()) { Enemy.FallFromWall(Dt); return; }
     Enemy.RaidAge+=Dt;
-    const FVector Here=Enemy.GetActorLocation();
-    const FVector Aim=Gate+FVector(Sign*110,Enemy.GateOffset,0);
-    APawn* Player=PC->GetPawn();
-    const bool Nearby=Player && FVector::DistSquared(Here,Player->GetActorLocation())<210.*210. &&
-        PC->Exploring() && !PC->IsDriving() && !PC->IsJetpackActive() &&
-        !PC->IsIncapacitated() && !(PC->Terminal && PC->Terminal->Modal()) && Enemy.Sees(Player);
-    const bool Close=FVector::DistSquared2D(Here,Aim)<175.*175.;
-    const bool Heavy=Enemy.Kind==3;
-    Enemy.Speed=0;
-    if (Enemy.Mode==Mode::Windup)
-    {
-        if (Enemy.Timer<=0)
-        {
-            if (Enemy.LockedAim.Z>0)
-            {
-                if (Nearby) Enemy.Strike(PC);
-            }
-            else if (Close)
-            {
-                ++Enemy.AttackCount;
-                Integrity=FMath::Max(0.f,Integrity-(Heavy ? 8.f : 3.f));
-            }
-            Enemy.Enter(Mode::Recover,Heavy?2.2f:1.55f);
-        }
-    }
-    else if (Enemy.Mode!=Mode::Recover || Enemy.Timer<=0)
-    {
-        if (Nearby || Close)
-        {
-            Enemy.LockedAim=Nearby ? Player->GetActorLocation() : Aim;
-            Enemy.SetActorRotation((Enemy.LockedAim-Here).GetSafeNormal2D().Rotation());
-            Enemy.Enter(Mode::Windup,Heavy?1.25f:Enemy.Kind==1?.43f:.7f);
-        }
-        else
-        {
-            const double Offset=Here.Y-Gate.Y;
-            const FVector Corner=Gate+FVector(Sign*1430,FMath::Clamp(Offset,-380.,380.),0);
-            const FVector AimPoint=FMath::Abs(Offset)>460. ? Corner : Aim;
-            FVector Advance=(AimPoint-Here).GetSafeNormal2D();
-            // A small independent sway breaks parallel lines on the long
-            // approach. Settle into a direct charge inside the gate apron.
-            if (FMath::Abs(Here.X-Gate.X)>1700. && FMath::Abs(Offset)<395.)
-                Advance.Y+=.16*FMath::Sin(Enemy.Elapsed*1.92f);
-            const FIntPoint Cell=WatchRules::Cell(Here);
-            for (int32 X=-1;X<=1;++X)
-                for (int32 Y=-1;Y<=1;++Y)
-                {
-                    const int32* Start=CellHeads.Find(Cell+FIntPoint(X,Y));
-                    for (int32 J=Start?*Start:INDEX_NONE;J!=INDEX_NONE;J=Horde[J]->NextInCell)
-                    {
-                        const auto* Other=Horde[J].Get();
-                        if (Other==&Enemy) continue;
-                        const FVector Diff=Here-Other->GetActorLocation();
-                        const double Dist=Diff.Size2D();
-                        if (Dist<98.) Advance+=Diff.GetSafeNormal2D()*((98.-Dist)/34.);
-                    }
-                }
-            Enemy.Mode=Mode::Pursue;
-            const float March=(Heavy?127.f:Enemy.Kind==1?238.f:134.f)*Enemy.MarchRate;
-            const FVector Dir=Advance.GetClampedToMaxSize2D(1.);
-            if (Dir.SizeSquared2D()>.015 && Enemy.MoveAlong(Dir,March*Dt,Dir.Rotation()))
-                Enemy.Speed=March*Dir.Size2D();
-        }
-    }
-    Enemy.Stride+=Enemy.Speed*Dt*.042f;
+    StepBreach(Enemy,Dt,PC);
 }
 
 void ANightWatch::Disperse()
@@ -356,6 +330,8 @@ void ANightWatch::Tick(float DeltaSeconds)
     auto* State=GetWorld()->GetGameState<AFarmSeason>();
     auto* PC=Cast<AFarmPlayerController>(GetWorld()->GetFirstPlayerController());
     if (!State || !PC || !State->Result.IsNone()) return;
+    PathBudget=3;
+    if (Paths.Num()>512) Paths.Reset();
     const int32 Minute=State->Minute;
     const int32 ThisNight=State->Day-(Minute<360?1:0);
     // Keep the midnight wave in the same night even when the calendar rolls over.
@@ -377,18 +353,17 @@ void ANightWatch::Tick(float DeltaSeconds)
         Wave=0;
         Arrivals=0;
         Peak=0;
-        Integrity=FMath::Max(Integrity,60.f);
+        Walls.Reset();
     }
     const int32 Due=Minute<360 ? 3 : Minute<1320 ? 1 : 2;
     if (Wave<Due && !bRaid)
     {
-        Wave=Due;
+        ++Wave;
+        if (South) SurveyWalls();
+        SpawnMisses=0;
         Pending=WatchRules::Strength[Wave-1];
         Slot=Peak=0;
         RaidRandom.Initialize(391*Night+Wave);
-        // A failed defence costs money once per wave. An emergency shutter
-        // buys time for the next attack without granting a full free repair.
-        if (Integrity<=0) Integrity=35.f;
         Interval=0;
         bRaid=true;
         Notice(FString::Printf(TEXT("Night watch   /   Wave %d   /   %d infected"),Wave,Pending));
@@ -399,7 +374,8 @@ void ANightWatch::Tick(float DeltaSeconds)
     {
         for (int32 I=0;I<8 && Pending>0;++I)
         {
-            if (!SpawnRaider()) break;
+            if (!SpawnRaider()) { ++SpawnMisses; break; }
+            SpawnMisses=0;
             --Pending;
         }
         Interval=.06f;
@@ -423,7 +399,7 @@ void ANightWatch::Tick(float DeltaSeconds)
         for (int32 I=Horde.Num()-1;I>=0;--I)
         {
             auto* A=Horde[I].Get();
-            if (!IsValid(A) || (A->IsDead() && A->Timer<=0) || A->RaidAge>=68.f)
+            if (!IsValid(A) || (A->IsDead() && A->Timer<=0) || A->RaidAge>=68.f+FMath::Min(6.f,A->AttackCount*.35f))
             {
                 if (IsValid(A)) { if (A->IsDead()) ++Kills; A->Destroy(); }
                 Horde.RemoveAtSwap(I);
@@ -447,17 +423,9 @@ void ANightWatch::Tick(float DeltaSeconds)
         for (AWatchGun* Gun:Battery) if (IsValid(Gun)) Gun->Track(Dt,Targets);
     }
     if (!bRaid) return;
-    if (Integrity<=0)
-    {
-        Disperse();
-        auto* Bank=PC->GetPlayerState<AFarmLedger>();
-        const int32 Loss=Bank ? FMath::Min(65,Bank->GetBalance()) : 0;
-        if (Loss) Bank->TrySpend(Loss);
-        Notice(FString::Printf(TEXT("Gate breached   /   Emergency seal   /   -%d funds"),Loss));
-    }
-    else if (Pending==0 && Horde.IsEmpty())
+    if (Pending==0 && Horde.IsEmpty())
     {
         bRaid=false;
-        Notice(FString::Printf(TEXT("Gate held   /   Wave %d cleared"),Wave));
+        Notice(FString::Printf(TEXT("Night watch   /   Wave %d ended"),Wave));
     }
 }

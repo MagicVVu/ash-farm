@@ -1,0 +1,276 @@
+{
+  "engine": "5.8.3-58210709+++UE5+Release-5.8",
+  "checks": [
+    {
+      "check": "Main",
+      "actual": "/Game/0_/Maps/Main.Main",
+      "expected": "/Game/0_/Maps/Main.Main"
+    },
+    {
+      "check": "Truck bay",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "Tank bay",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "VTOL bay",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "bike stock",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "default truck",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "12 wheels and 120 track links",
+      "actual": [
+        12,
+        120
+      ],
+      "expected": [
+        12,
+        120
+      ]
+    },
+    {
+      "check": "nonblocking running gear",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Truck reached",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Truck board",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Truck cab camera",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Truck chase camera",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "Truck dismount",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "Truck restore view",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Tank reached",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "held trigger cannot fire on boarding",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "Tank board",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Tank chase camera",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "RMB cannot dismount",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "fresh tank trigger",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "tank cooldown",
+      "actual": 2,
+      "expected": 2
+    },
+    {
+      "check": "left belt turns in place",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Tank dismount",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "Tank restore view",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "VTOL reached",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "VTOL board",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "VTOL chase camera",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "VTOL rise",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "VTOL repeated fire",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "no airborne exit",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "land before exit",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "VTOL dismount",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "VTOL restore view",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Bike reached",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Bike board",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Bike chase camera",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "bike unarmed",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "bike accelerates",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Bike dismount",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "Bike restore view",
+      "actual": true,
+      "expected": true
+    }
+  ],
+  "screenshots": [
+    "TruckDay.png",
+    "TruckRearDay.png",
+    "TruckDriverDay.png",
+    "TankDay.png",
+    "VTOLDay.png",
+    "BikeDay.png",
+    "TruckBay.png",
+    "TruckCab.png",
+    "TruckChase.png",
+    "TankBay.png",
+    "TankChase.png",
+    "VTOLBay.png",
+    "VTOLFlight.png",
+    "VTOLChase.png",
+    "BikeBay.png",
+    "BikeChase.png",
+    "TruckDusk.png",
+    "TruckRearDusk.png",
+    "TruckDriverDusk.png",
+    "TankDusk.png",
+    "VTOLDusk.png",
+    "BikeDusk.png"
+  ],
+  "vehicles": {
+    "Truck": [
+      [
+        -8180.0,
+        135.0,
+        -1.0
+      ]
+    ],
+    "Tank": [
+      [
+        -10200.0,
+        -1930.0,
+        0.0
+      ]
+    ],
+    "VTOL": [
+      [
+        -10200.0,
+        1930.0,
+        0.0
+      ]
+    ],
+    "Bike": [
+      [
+        15267.1,
+        9697.4,
+        0.0
+      ],
+      [
+        -1211.4,
+        -9270.3,
+        0.0
+      ],
+      [
+        -11464.8,
+        10095.7,
+        0.0
+      ]
+    ]
+  },
+  "result": "PASS"
+}

@@ -1,0 +1,543 @@
+{
+  "engine": "5.8.3-58210709+++UE5+Release-5.8",
+  "checks": [
+    {
+      "check": "Main",
+      "actual": "/Game/0_/Maps/Main.Main",
+      "expected": "/Game/0_/Maps/Main.Main"
+    },
+    {
+      "check": "fresh health",
+      "actual": 100.0,
+      "expected": 100.0
+    },
+    {
+      "check": "starting weapon",
+      "actual": "Field knife",
+      "expected": "Field knife"
+    },
+    {
+      "check": "eye camera",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "reusable parts",
+      "actual": 10,
+      "expected": 10
+    },
+    {
+      "check": "all meshes loaded",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "knife and gloves",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "knife swing",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "click loots",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "interaction never fires",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "no accidental stock page",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "ammo received",
+      "actual": 60,
+      "expected": 60
+    },
+    {
+      "check": "RMB over a crate only aims",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "no duplicate loot",
+      "actual": 60,
+      "expected": 60
+    },
+    {
+      "check": "firearm click over crate shoots",
+      "actual": 2,
+      "expected": 2
+    },
+    {
+      "check": "crate stays out of inspect",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "E lowers the weapon",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "E never shoots",
+      "actual": 2,
+      "expected": 2
+    },
+    {
+      "check": "two handed",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "RMB remains sighted after release",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "second click leaves sights",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "sprint lowers weapon",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "aim interrupts held sprint",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "automatic fire",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "reload leaves sights",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ammo conserved",
+      "actual": 54,
+      "expected": 54
+    },
+    {
+      "check": "fresh magazine",
+      "actual": 30,
+      "expected": 30
+    },
+    {
+      "check": "stowed in menu",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "click field knife",
+      "actual": "Field knife",
+      "expected": "Field knife"
+    },
+    {
+      "check": "kit hotkey equips",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "close without firing",
+      "actual": 54,
+      "expected": 54
+    },
+    {
+      "check": "wheel to rockets",
+      "actual": "Rocket launcher",
+      "expected": "Rocket launcher"
+    },
+    {
+      "check": "launch",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "flight",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "weapon swap cancels aim",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "thermal lock",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "damage",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "i-frames",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "wounded",
+      "actual": 43.0,
+      "expected": 43.0
+    },
+    {
+      "check": "kit healing closes the menu",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "heal",
+      "actual": 83.0,
+      "expected": 83.0
+    },
+    {
+      "check": "consume one medkit",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "inventory fire guard",
+      "actual": 20,
+      "expected": 20
+    },
+    {
+      "check": "jetpack cancels aim",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "flight gear",
+      "actual": 5,
+      "expected": 5
+    },
+    {
+      "check": "gear preserves gun",
+      "actual": "Laser cannon",
+      "expected": "Laser cannon"
+    },
+    {
+      "check": "flight uses both open hands",
+      "actual": [
+        "OpenL",
+        "OpenR"
+      ],
+      "expected": [
+        "OpenL",
+        "OpenR"
+      ]
+    },
+    {
+      "check": "automatic reload lowers weapon",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "held trigger resumes after automatic reload",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "partly spent carbine",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "laser hot before knockdown",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "knockdown",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "out of action",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "incapacitated fire guard",
+      "actual": 56,
+      "expected": 56
+    },
+    {
+      "check": "no early resupply",
+      "actual": 23,
+      "expected": 23
+    },
+    {
+      "check": "full recovery",
+      "actual": 100.0,
+      "expected": 100.0
+    },
+    {
+      "check": "weapon retained",
+      "actual": "Laser cannon",
+      "expected": "Laser cannon"
+    },
+    {
+      "check": "no phantom shot",
+      "actual": 56,
+      "expected": 56
+    },
+    {
+      "check": "laser cool",
+      "actual": 0.0,
+      "expected": 0.0
+    },
+    {
+      "check": "laser ready",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "no pending reload",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "no medkit grant",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "check": "carbine resupplied",
+      "actual": [
+        30,
+        270
+      ],
+      "expected": [
+        30,
+        270
+      ]
+    },
+    {
+      "check": "launcher resupplied",
+      "actual": [
+        1,
+        9
+      ],
+      "expected": [
+        1,
+        9
+      ]
+    },
+    {
+      "check": "exit first person",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "all hidden",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "no duplicate attachments",
+      "actual": 10,
+      "expected": 10
+    },
+    {
+      "check": "shoulder aim",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "shoulder wheel switches weapon",
+      "actual": "Rocket launcher",
+      "expected": "Rocket launcher"
+    },
+    {
+      "check": "shoulder aim recovers",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "safe spawn",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "sentry available",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Sentry in reach",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Sentry RMB only aims",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Sentry LMB shoots once",
+      "actual": 57,
+      "expected": 57
+    },
+    {
+      "check": "Sentry consumes one round",
+      "actual": 299,
+      "expected": 299
+    },
+    {
+      "check": "Sentry keeps menu closed",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "sentry stays deployed",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "E recovers sentry",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "northeast well",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Well in reach",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Well RMB only aims",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Well LMB shoots once",
+      "actual": 58,
+      "expected": 58
+    },
+    {
+      "check": "Well consumes one round",
+      "actual": 298,
+      "expected": 298
+    },
+    {
+      "check": "Well keeps menu closed",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "shot never draws water",
+      "actual": 0.0,
+      "expected": 0.0
+    },
+    {
+      "check": "E selects the well",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "E draws water",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "inspect blocks movement",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "RMB closes inspection",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "truck ready for boarding",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Truck in reach",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Truck RMB only aims",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "Truck LMB shoots once",
+      "actual": 59,
+      "expected": 59
+    },
+    {
+      "check": "Truck consumes one round",
+      "actual": 297,
+      "expected": 297
+    },
+    {
+      "check": "Truck keeps menu closed",
+      "actual": "None",
+      "expected": "None"
+    },
+    {
+      "check": "LMB, RMB and E cannot board",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "G boards and cancels aim",
+      "actual": true,
+      "expected": true
+    }
+  ],
+  "screenshots": [
+    "Knife.png",
+    "Armory.png",
+    "Reach.png",
+    "Rifle.png",
+    "Sight.png",
+    "Reload.png",
+    "Kit.png",
+    "Rocket.png",
+    "RocketSight.png",
+    "Laser.png",
+    "LaserSight.png",
+    "Heal.png",
+    "Stock.png",
+    "JetHands.png",
+    "Down.png",
+    "Resupply.png",
+    "Shoulder.png",
+    "ShoulderSight.png",
+    "SentryAim.png",
+    "WellAim.png",
+    "TruckAim.png"
+  ],
+  "initial": "<Struct 'Vector' (0x000002D36B7793C0) {x: -2000.000000, y: 0.000000, z: 97.150017}>",
+  "start": "<Struct 'Vector' (0x000002D36B7793C0) {x: -2000.000000, y: 0.000000, z: 97.150017}>",
+  "cursor": "(305.0, 232.0)",
+  "mouse_choice": "Field knife",
+  "recovered": "<Struct 'Vector' (0x000002D385DA9BE0) {x: -2000.000000, y: 0.000000, z: 97.150017}>",
+  "settled": "<Struct 'Vector' (0x000002D385DA9BE0) {x: -2000.000000, y: 0.000000, z: 97.150017}>",
+  "result": "PASS"
+}

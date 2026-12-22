@@ -18,7 +18,7 @@ public:
     AGreylineJetpack();
     static AGreylineJetpack* Install(ACharacter* Character);
 
-    void SetFlying(bool bEnabled);
+    void SetFlying(bool bEnabled, bool bLanded=false);
     void SetFirstPerson(bool bEnabled);
     void SetThrust(float Vertical, bool bFast);
     virtual void Tick(float DeltaSeconds) override;

@@ -1,0 +1,278 @@
+{
+  "engine": "5.8.3-58210709+++UE5+Release-5.8",
+  "checks": [
+    {
+      "check": "siege ledger restored",
+      "actual": 12,
+      "expected": 12
+    },
+    {
+      "check": "survivor",
+      "actual": "SK_Survivor",
+      "expected": "SK_Survivor"
+    },
+    {
+      "check": "animated body",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "body rig",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "gun preview",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "switch to beam",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "cancel",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "preview free",
+      "actual": 12,
+      "expected": 12
+    },
+    {
+      "check": "keep roadway open",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "first person build click",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "check": "machine gun charge",
+      "actual": 9,
+      "expected": 9
+    },
+    {
+      "check": "first person recover E",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "material credit",
+      "actual": 12,
+      "expected": 12
+    },
+    {
+      "check": "two flanks",
+      "actual": 2,
+      "expected": 2
+    },
+    {
+      "check": "two construction debits",
+      "actual": 4,
+      "expected": 4
+    },
+    {
+      "check": "occupied site",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "total spawned",
+      "actual": 80,
+      "expected": 80
+    },
+    {
+      "check": "living peak",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "guns stopped the main column",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "ammunition independent",
+      "actual": 4,
+      "expected": 4
+    },
+    {
+      "check": "gate held",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "total spawned",
+      "actual": 192,
+      "expected": 192
+    },
+    {
+      "check": "living peak",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "remote rendering suspended",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "total spawned",
+      "actual": 336,
+      "expected": 336
+    },
+    {
+      "check": "living peak",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "30 or fewer joint batches",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "100 articulated enemies",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "recover",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "recover",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "packing restores cost",
+      "actual": 12,
+      "expected": 12
+    },
+    {
+      "check": "repair",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "single repair debit",
+      "actual": 10,
+      "expected": 10
+    },
+    {
+      "check": "no duplicate repair",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "check": "no emergency despawn",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "no emergency debit",
+      "actual": 500,
+      "expected": 500
+    },
+    {
+      "check": "at least three supporters",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "complete walker crossing",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "no free repair",
+      "actual": 0.0,
+      "expected": 0.0
+    },
+    {
+      "check": "dawn cleanup",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "check": "dawn rendering released",
+      "actual": 0,
+      "expected": 0
+    }
+  ],
+  "screenshots": [
+    "Defence.png",
+    "Suit.png",
+    "Placement.png",
+    "Battery.png",
+    "Raid.png",
+    "Midnight.png",
+    "Column.png",
+    "Front.png",
+    "Breach.png",
+    "Breakthrough.png"
+  ],
+  "bone_count": 89,
+  "site_-1": [
+    -9460.0,
+    -385.0
+  ],
+  "site_1": [
+    -9460.0,
+    385.0
+  ],
+  "waves": [
+    {
+      "number": 1,
+      "night_total": 80,
+      "peak": 73,
+      "assembly_seconds": 0.688,
+      "parts": 800,
+      "batches": 20,
+      "median_frame_ms": 16.0,
+      "p95_frame_ms": 32.0
+    },
+    {
+      "number": 2,
+      "night_total": 192,
+      "peak": 100,
+      "assembly_seconds": 1.343,
+      "parts": 0,
+      "batches": 30,
+      "median_frame_ms": 16.0,
+      "p95_frame_ms": 32.0
+    },
+    {
+      "number": 3,
+      "night_total": 336,
+      "peak": 137,
+      "assembly_seconds": 1.297,
+      "parts": 1440,
+      "batches": 30,
+      "median_frame_ms": 16.0,
+      "p95_frame_ms": 31.0
+    }
+  ],
+  "wave1_kills": 65,
+  "shots": [
+    61,
+    21
+  ],
+  "wave1_gate": 100.0,
+  "remote_kills": 109,
+  "wave2_gate": 100.0,
+  "flanks": [
+    24,
+    19
+  ],
+  "braced": 3,
+  "crossed": "CityInfected_254",
+  "result": "PASS"
+}
