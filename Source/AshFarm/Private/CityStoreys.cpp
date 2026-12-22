@@ -21,9 +21,9 @@ FString Storeys::FBuilding::Deck(int32 Index) const
 
 namespace
 {
-constexpr double Cell=3200.;
 FIntPoint Tile(const FVector& P)
 {
+    constexpr double Cell=3200.;
     return FIntPoint(FMath::FloorToInt32(P.X/Cell),FMath::FloorToInt32(P.Y/Cell));
 }
 struct FAddress { int32 Building,Index; };
