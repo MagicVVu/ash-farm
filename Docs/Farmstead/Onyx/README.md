@@ -18,3 +18,11 @@
 在仓库根目录通过 Blender 后台运行 `Tools/Farmstead/sanctuary.py`，导出至 `Saved/Sanctuary`。关闭游戏后用 UE 的 PythonScriptPlugin 执行 `Tools/Farmstead/import_sanctuary.py`，再运行 `Tools/Farmstead/import_keep.py` 以注册实例材质。东侧三楼和乔伊独立由 Blender 运行 `Tools/Farmstead/east.py` 导出至 `Saved/East`，再用 UE 执行 `Tools/Farmstead/import_east.py`。旧的 Relay、Hab、Medic 外壳不再放置。工程中已有导入资产，日常开发无需重新生成。
 
 独立编辑器打开 Main，停止播放后运行 `Tools/Farmstead/verify_sanctuary.py`。临时 PIE 输出在 `Saved/KeepPIE`。本目录图片和 JSON 为上版留档。新版检查门厅往返、13 条通路及六块田的收获再种。脚本移动角色而非车辆。取景使用 UE 5.8.4，关闭硬件光追与虚拟阴影贴图，未修改项目默认设置。
+
+### 05 异兽研究中心
+
+Main 地图内的 05 号楼位于医院南侧、原种子实验室北侧，入口朝农田。右后方圆台按 E 选层。二楼北侧有通往医院二楼的实体玻璃连廊。中庭用单个贯层舱和两件异兽网格，漂浮、呼吸、尾部摆动、实例气泡和灯光由 Farmstead.cpp 的 Specimen 驱动。接收台、扫描器、实验设备和观察屏为场景陈设。
+
+已导入资产可直接随游戏模块加载。如需重建，在仓库根目录用 Blender 后台分别运行 `Tools/Farmstead/east.py` 和 `Tools/Farmstead/containment.py`，再通过 UE PythonScriptPlugin 运行 `Tools/Farmstead/import_containment.py`。它会更新医院门洞、新建筑、观察席、培养舱和异兽网格。修改尺寸时同步维护 ResearchDeck 的通行边界。研究中心局部 X 朝南、Y 朝东，原点为 UE (-6160, 3070, 6)，楼层间距 500 cm。
+
+在 Main 上运行 `Tools/Farmstead/verify_sanctuary.py` 可检查升降台、异兽位移、气泡、医院至研究中心双向步行及原农庄路线，输出至 `Saved/KeepPIE`。

@@ -165,17 +165,20 @@ for g,count,title in [("EastRelay",5,"01   /   SIGNAL"),("EastHab",3,"02   /   R
     for i in range(int(hab),count):
         z=(106 if hab else 6)+500*i
         for d in (-1,1):
+            bridge=med and i==1
             for h,t in [(58,116),(418,146)]:
-                if i or h>300:box(shell,0,-630,z+h,1160,29,t,4)
+                if bridge and h<300:
+                    for a,w in ((-510,140),(210,740)):box(shell,a,-630,z+h,w,29,t,4)
+                elif i or h>300:box(shell,0,-630,z+h,1160,29,t,4)
                 else:
                     for a in (-1,1):box(shell,a*365,-630,z+h,430,29,t,4)
                 box(shell,580*d,0,z+h,32,1260,t,5)
             for j in range(-3,4):
                 box("onyx",580*d,j*173,z+231,42,17,245,3)
-                if i or abs(j)>0:box("nickel",j*155,-632,z+231,14,44,246,3)
+                if not (bridge and j in (-2,-1)) and (i or abs(j)>0):box("nickel",j*155,-632,z+231,14,44,246,3)
             for h in (115,344):
                 box(trim,596*d,0,z+h,6,1230,6,1)
-                if i:box(trim,0,-650,z+h,1160,8,7)
+                if i and (not bridge or h>300):box(trim,0,-650,z+h,1160,8,7)
             box("onyx",d*550,-610,z+247,106,130,511,15)
             box("nickel",d*550,-684,z+244,58,30,460,9)
             box(trim,d*550,-701,z+241,12,6,347)

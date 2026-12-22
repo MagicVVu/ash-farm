@@ -53,8 +53,8 @@ def exercise():
         pos_lift=pawn.get_actor_location()
         unreal.log("KEEP "+dest+str(pos_lift))
         check("lift "+dest,abs(pos_lift.z-height-96)<26,True)
-    for n,count in ((-450,5),(-2460,3),(-4540,4)):
-        pawn.set_actor_location(unreal.Vector(n-280,3070,105),False,True)
+    for n,count in ((-450,5),(-2460,3),(-4540,4),(-6160,3)):
+        pawn.set_actor_location(unreal.Vector(-6520,3410,105) if n==-6160 else unreal.Vector(n-280,3070,105),False,True)
         yield from frames(12)
         for deck in [*range(1,count),0]:
             yield from input_action(pc,"FarmInteract")
@@ -64,6 +64,15 @@ def exercise():
             pos=pawn.get_actor_location()
             unreal.log("KEEP EAST "+str(pos))
             check("floor %d / %d"%(n,deck),abs(pos.z-(102+500*deck+(100 if deck and n==-2460 else 0)))<30,True)
+    beast,=unreal.GameplayStatics.get_all_actors_with_tag(world,"GreylineVesper")
+    body=next(c for c in beast.get_components_by_class(unreal.StaticMeshComponent) if c.static_mesh.get_name()=="SM_Vesper")
+    bubbles=beast.get_component_by_class(unreal.InstancedStaticMeshComponent)
+    check("bubbles",bubbles.get_instance_count(),144)
+    sample=bubbles.get_instance_transform(8,False).translation
+    before=body.get_world_location()
+    yield from frames(27)
+    check("bubbles rise",sample!=bubbles.get_instance_transform(8,False).translation,True)
+    check("stasis motion",before!=body.get_world_location(),True)
     kit=pc.get_expedition_loadout()
     kits=kit.get_medkits()
     pawn.set_actor_location(unreal.Vector(-4550,3070,105),False,True)
@@ -88,6 +97,14 @@ def exercise():
 
     movement.set_movement_mode(unreal.MovementMode.MOVE_FLYING)
     for name,eye,aim in [
+        ("Research",(-5300,95,1070),(-5600,3100,784)),
+        ("Portal05",(-6200,1640,167),(-6160,2620,320)),
+        ("Lobby05",(-6260,2460,164),(-6110,3050,247)),
+        ("Tank",(-6160,2470,746),(-6160,3070,816)),
+        ("Vesper",(-6090,2560,1126),(-6133,3070,1090)),
+        ("Analysis",(-5660,2920,684),(-6000,3530,677)),
+        ("Deck",(-5690,2600,1210),(-5990,3080,1120)),
+        ("Skybridge",(-5006,2770,663),(-5940,2770,663)),
         ("Joy",(-4520,3070,151),(-4390,3070,144)),
         ("Ward",(-4620,3020,675),(-4330,3450,620)),
         ("Signal",(-584,3070,2170),(-180,3070,2160)),
@@ -105,10 +122,16 @@ def exercise():
     ]:
         yield from view(eye,aim)
         yield from photo(name)
+    state.set_editor_property("minute",1255)
+    yield from view((-5300,95,1070),(-5600,3100,784))
+    yield from frames(65)
+    yield from photo("Night05")
     state.set_editor_property("minute",405)
     report["routes"] = {}
     failed = []
     routes = {
+        "Research": ((-6160,2030),[(1,2760)]),
+        "Skybridge": ((-4820,3070),[(1,2770),(0,-5800),(1,3380),(0,-6520)]),
         "Forecourt": ((2700,-145), [(1,1910)]),
         "Depot": ((650,-1160), [(0,1460)]),
         "Home": ((-3285,3070), [(0,-2375)]),
@@ -126,11 +149,15 @@ def exercise():
     # Walk through each door in both directions using CharacterMovement.
     for name, (start_xy, path) in routes.items():
         movement.stop_movement_immediately()
-        pawn.set_actor_location(unreal.Vector(*start_xy, 106), False, True)
+        pawn.set_actor_location(unreal.Vector(*start_xy, 606 if name=="Skybridge" else 106), False, True)
         movement.set_movement_mode(unreal.MovementMode.MOVE_WALKING)
         yield from frames(10)
         points = report["routes"][name] = []
-        back = [(i,start_xy[i]) for i,_ in reversed(path)]
+        back=[]
+        waypoint=list(start_xy)
+        for axis,goal in path:
+            back.insert(0,(axis,waypoint[axis]))
+            waypoint[axis]=goal
         for axis, goal in path + back:
             def pos():
                 p = pawn.get_actor_location()
@@ -151,7 +178,7 @@ def exercise():
             movement.stop_movement_immediately()
             yield from frames(6)
             points.append(pos())
-            if abs(pos()[axis]-goal) > 40 or pos()[2] < 50:
+            if abs(pos()[axis]-goal) > 40 or pos()[2] < (560 if name=="Skybridge" else 50):
                 failed.append(name)
                 break
         unreal.log("B02 " + name + str(points))

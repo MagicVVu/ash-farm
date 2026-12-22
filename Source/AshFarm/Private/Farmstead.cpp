@@ -789,11 +789,11 @@ static void Museum(UWorld* W)
     A.Desk(762,-245,317);
     A.Board(758,-187,179);
 }
-static void Detail(UWorld* W,const TCHAR* Name,int E=0,int N=0,int Z=0,int Range=0)
+static UStaticMeshComponent* Detail(UWorld* W,const TCHAR* Name,int E=0,int N=0,int Z=0,int Range=0)
 {
     const FString Path=FString::Printf(TEXT("/Game/0_/Farmstead/SM_%s.SM_%s"),Name,Name);
     auto* Mesh=LoadObject<UStaticMesh>(nullptr,*Path);
-    if (!ensure(Mesh)) return;
+    if (!ensure(Mesh)) return nullptr;
     auto* Owner=Assembly(W,P(E,N,Z));
     auto* Part=NewObject<UStaticMeshComponent>(Owner);
     Part->SetupAttachment(Owner->GetRootComponent());
@@ -819,6 +819,7 @@ static void Detail(UWorld* W,const TCHAR* Name,int E=0,int N=0,int Z=0,int Range
         Part->SetAffectDistanceFieldLighting(false);
     }
     Part->RegisterComponent();
+    return Part;
 }
 
 static void CampusFittings(UWorld* W)
@@ -896,9 +897,10 @@ static void Command(UWorld* W)
 }
 
 static const FVector Lower=P(-620,3210,6), Upper=P(0,4180,2520);
-static void Lift(UWorld* W,FVector At,bool Up,bool IsEast=false)
+static void Lift(UWorld* W,FVector At,bool Up,bool IsEast=false,bool Research=false)
 {
     auto* Owner=Assembly(W,At);
+    if(Research) Owner->SetActorRotation(FRotator(0,90,0));
     Owner->Tags.Add(IsEast?"EastLift":Up?"KeepUp":"KeepDown");
     FKit K(Owner);
     K.C("onyx",0,0,1,144,4);
@@ -1372,15 +1374,144 @@ static void CausewayFinish(FKit& K)
     }
 }
 
+// Greyline 05. The entrance looks west, the clinic is north of the cylinder.
+static void Specimen(UWorld* W,int N)
+{
+    Detail(W,TEXT("Containment"),3070,N,6);
+    Detail(W,TEXT("Gallery"),3070,N,6);
+    auto* Fluid=Detail(W,TEXT("StasisGlass"),3070,N,6);
+    auto* Body=Detail(W,TEXT("Vesper"),3085,N-55,621);
+    auto* Tail=Detail(W,TEXT("VesperTail"),3085,N-55,621);
+    if(!Fluid || !Body || !Tail) return;
+    Fluid->SetCastShadow(false);
+    Fluid->SetTranslucentSortPriority(-1);
+    auto* Host=Body->GetOwner();
+    Host->Tags.Add("GreylineVesper");
+    auto* Bubbles=NewObject<UInstancedStaticMeshComponent>(Host);
+    Bubbles->SetupAttachment(Host->GetRootComponent());
+    Bubbles->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+    Bubbles->SetMaterial(0,Finish(TEXT("aqua")));
+    Bubbles->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Bubbles->SetCanEverAffectNavigation(false);
+    Bubbles->SetCastShadow(false);
+    Bubbles->SetVisibleInRayTracing(false);
+    constexpr int Count=144;
+    for(int I=0;I<Count;++I) Bubbles->AddInstance(FTransform(FQuat::Identity,FVector::ZeroVector,FVector(.001)));
+    Bubbles->RegisterComponent();
+    auto* Glow=NewObject<UPointLightComponent>(Host);
+    Glow->SetupAttachment(Host->GetRootComponent());
+    Glow->SetRelativeLocation(P(-198,95,331));
+    Glow->SetLightColor(FLinearColor(.12f,1,.8f));
+    Glow->SetAttenuationRadius(612);
+    Glow->SetCastShadows(false);
+    Glow->RegisterComponent();
+    FTimerHandle Pulse;
+    const TWeakObjectPtr<UStaticMeshComponent> Fin=Tail;
+    W->GetTimerManager().SetTimer(Pulse,FTimerDelegate::CreateWeakLambda(Host,[Body,Fin,Bubbles,Glow]()
+    {
+        if(!IsValid(Body) || !Fin.IsValid()) return;
+        const double T=Body->GetWorld()->GetTimeSeconds();
+        const double Sway=FMath::Sin(T*.81);
+        const FVector Offset=P(4*FMath::Cos(T*.63),6*Sway,14*FMath::Sin(T*1.13));
+        Body->SetRelativeLocationAndRotation(Offset,FRotator(1.4*Sway,4*Sway,0));
+        Body->SetRelativeScale3D(FVector(1+.013*FMath::Sin(2.1*T),1+.017*FMath::Sin(2.1*T),1));
+        Fin->SetRelativeLocationAndRotation(Offset,FRotator(2*Sway,4*Sway+9*FMath::Sin(T*1.52-.9),2*Sway));
+        Glow->SetIntensity(6100+1750*FMath::Sin(2.1*T));
+        for(int I=0;I<Count;++I)
+        {
+            const double H=FMath::Fmod(I*137.+T*(39+I%23*3),1190.);
+            const double A=I*2.39996+.054*FMath::Sin(T+I);
+            const double R=145.+I%7*9;
+            const FVector Pos=P(R*FMath::Sin(A)-15,R*FMath::Cos(A)+55,H-439);
+            const double Size=(.025+.009*(I%6))*FMath::Min(1.,FMath::Min(H,1190.-H)/48.);
+            Bubbles->UpdateInstanceTransform(I,FTransform(FQuat::Identity,Pos,FVector(Size)),false,I==Count-1,true);
+        }
+    }),1.f/30,true);
+}
+
+static void ResearchDeck(UWorld* W,int N,int I)
+{
+    FRoom A(W,3070,N,6+500*I);
+    // Invisible furniture bounds leave the rounded mesh edges exposed.
+    auto Block=[&](int X,int Y,int H,int Width,int Depth,int Height)
+    {
+        auto* Shape=NewObject<UBoxComponent>(A.Owner);
+        Shape->SetupAttachment(A.Owner->GetRootComponent());
+        Shape->SetRelativeLocation(P(Y,-X,H));
+        Shape->InitBoxExtent(FVector(Width,Depth,Height)*.5);
+        Shape->SetCollisionProfileName(TEXT("BlockAll"));
+        Shape->RegisterComponent();
+    };
+    A.B("alloy",640,0,237,22,1260,475,true);
+    if(I) A.B("glass",-650,0,232,9,1260,465,true);
+    else
+    {
+        for(int D:{-1,1}) Block(390*D,-648,144,480,30,288);
+        A.Light(-878,0,286,11500,498,FLinearColor(1,.56f,.22f));
+        A.Light(-406,347,221,7500,359,FLinearColor(1,.78f,.44f));
+        A.B("glass",-650,0,407,9,960,140,true);
+        Block(0,-671,320,460,74,76);
+        Block(-403,-332,50,260,80,100);
+        Block(-376,545,151,356,102,302);
+        for(int D:{-1,1}) Block(360+D*105,-313,132,27,51,264);
+        Block(311,-788,73,45,35,146);
+    }
+    A.B("glass",0,-630,235,1300,10,470,true);
+    if(I==1)
+    {
+        // N+630 .. N+990: fully walkable, no teleport or hidden wall in either threshold.
+        A.B("glass",245,630,235,810,10,470,true);
+        A.B("glass",-545,630,235,210,10,470,true);
+        A.Light(-300,805,245,4300,315,FLinearColor(.41f,.85f,1));
+        A.B("glass",-300,630,402,280,10,136,true);
+        A.B("alloy",-300,810,-11,281,376,22,true);
+        A.B("slate",-300,810,321,293,376,17,true);
+        for(int D:{-1,1}) A.B("glass",-300+D*136,810,154,8,362,308,true);
+        Block(-205,437,51,675,83,102);
+    }
+    else A.B("glass",0,630,235,1300,10,470,true);
+    if(I==2)
+    {
+        A.B("onyx",0,0,468,1300,1260,23,true);
+        for(int J=-1;J<=1;++J) Block(-414+39*FMath::Abs(J),-J*194,55,185,175,110);
+    }
+    Block(360,507,151,309,36,302);
+    // Tank and guardrail bound the inaccessible centre. Narrow collision-only
+    // strips follow the atrium opening without a solid slab across the light well.
+    if(!I) A.C("onyx",0,0,65,218,128,true);
+    for(int J=0;J<24;++J)
+    {
+        const double Angle=J*PI/12;
+        auto* Guard=NewObject<UBoxComponent>(A.Owner);
+        Guard->SetupAttachment(A.Owner->GetRootComponent());
+        Guard->SetRelativeLocationAndRotation(P(222*FMath::Sin(Angle),222*FMath::Cos(Angle),250),FRotator(0,15*J,0));
+        Guard->InitBoxExtent(FVector(6,31,251));
+        Guard->SetCollisionProfileName(TEXT("BlockAll"));
+        Guard->RegisterComponent();
+    }
+    for(int D:{-1,1})
+    {
+        Block(435*D,0,-18,390,1300,36);
+        if(!I || D>0) Block(0,445*D,-18,480,410,36);
+        for(int S:{-1,1}) if(!I || S>0) Block(188*D,188*S,-18,106,106,36);
+        if(I) Block(244*D,-324,53,10,648,108);
+    }
+    A.Light(-335,-174,362,20500,748,FLinearColor(1,.76f,.51f));
+    A.Light(278,271,343,20600,671,FLinearColor(.72f,.9f,1));
+    A.Light(-88,48,169,5800,498,FLinearColor(.14f,.98f,.77f));
+}
+
 static void EastBuildings(UWorld* W)
 {
     Detail(W,TEXT("Joy"),3070,-4390,6,3600);
     for(const auto& Building:East)
     {
         const int N=Building.North;
+        if(Building.Research()) Specimen(W,N);
         for(int I=0;I<Building.Floors;++I)
         {
-            Lift(W,Building.Pad(I),true,true);
+            Lift(W,Building.Pad(I),true,true,Building.Research());
+            if(Building.Research()) { ResearchDeck(W,N,I); continue; }
             if(N==-2460 && !I) continue;
             FRoom A(W,3070,N,Building.Base(I));
             A.B("slate",0,0,-12,1160,1260,24,true);
@@ -1388,7 +1519,17 @@ static void EastBuildings(UWorld* W)
             A.B("slate",0,0,488,1160,1260,20,true);
             // east.py supplies the visible cladding and mullions. Only put
             // glass inside its reveals, leaving the sill and lintel solid.
-            if(I)
+            if(N==-4540 && I==1)
+            {
+                // Preserve the bridge opening between -440 and -160.
+                A.B("alloy",-510,-630,58,140,20,116,true);
+                A.B("alloy",210,-630,58,740,20,116,true);
+                A.B("alloy",0,-630,417.5,1160,20,145,true);
+                A.B("onyx",-452.5,-630,230.5,25,20,229,true);
+                A.B("onyx",-157.5,-630,230.5,5,20,229,true);
+                A.Sash(P(155,-630,230.5),P(620,0,0),P(0,0,229),4,1,true,"nickel",14,24);
+            }
+            else if(I)
             {
                 A.B("alloy",0,-630,58,1160,20,116,true);
                 A.B("alloy",0,-630,417.5,1160,20,145,true);
@@ -1422,7 +1563,7 @@ static void EastBuildings(UWorld* W)
                 if(I%2) A.C("onyx",0,110,45,74,90,true);
                 else A.B("onyx",0,100,39,145,60,78,true);
             }
-            if(N==-4540 && !I) A.B("porcelain",0,86,50,310,65,100,true);
+            if(N==-4540 && !I) A.B("nickel",0,86,50,310,65,100,true);
             if(N==-4540 && I) A.B("alloy",0,492,40,142,60,80,true);
             A.Light(0,40,380,34000,830,N==-4540?FLinearColor(.78f,.9f,1):FLinearColor(1,.76f,.52f));
         }
@@ -1710,7 +1851,7 @@ static void Groundwork(UWorld* World)
     {
         for (int I=0;I<10;++I)
         {
-            Verge(2540+I*122,N-1040+Rand(-36,36),.6);
+            Verge(2540+I*122,N-(N==-4540?924:1040)+Rand(-36,36),.6);
             Verge(2550+I*126,N+(N==-2460?542:730)+Rand(-29,29),.6);
         }
         // Weathered timber edging and short sleeper returns at the thresholds.
@@ -1724,7 +1865,7 @@ static void Groundwork(UWorld* World)
     for (int I=0;I<16;++I)
     {
         const double E=Rand(2640,3610), N=Rand(-6690,-5740);
-        Verge(E,N,1);
+        Verge(3820+(E-3070)*.09,N,1);
     }
     for (int I=0;I<14;++I)
     {
