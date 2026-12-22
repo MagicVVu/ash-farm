@@ -26,6 +26,7 @@ public class AshFarm : ModuleRules
 		});
 
 		PrivateDependencyModuleNames.AddRange(new[] { "SlateCore", "MeshDescription", "StaticMeshDescription" });
+		RuntimeDependencies.Add("$(ProjectDir)/Content/0_/Glazing/Windows.bin", StagedFileType.UFS);
 		if (Target.bBuildEditor) PrivateDependencyModuleNames.AddRange(new[] { "ImageCore", "UMGEditor", "UnrealEd", "KismetCompiler" });
 
 		PublicIncludePaths.AddRange(new string[] {

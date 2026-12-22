@@ -72,11 +72,11 @@
 
 [皇后区的连续转向](Docs/Look/CityQueensLanes.png) · [哈莱姆街角](Docs/Look/CityHarlemTurn.png) · [布朗克斯支路](Docs/Look/CityBronxLane.png) · [院落](Docs/Look/CityYards.png) · [街面](Docs/Look/CityBendStreet.png) · [同机位夜景](Docs/Look/CityLaneNight.png)
 
-用[街巷中心线](Tools/M04/Warehouse/ny_lanes.py)和[住宅选址](Tools/M04/Warehouse/ny_frontage.py)复查布局。俯视时要避免相邻四块住宅被横平竖直的街道围成连续田字格。按实际弯道检查门前通路、路灯、废车、风沙和坡道净空。沿街转向后，室内陈设、灯位、招牌和近景砖墙仍需与楼体对齐。
+用[街巷中心线](Tools/M04/Warehouse/ny_lanes.py)和[住宅选址](Tools/M04/Warehouse/ny_frontage.py)复查布局。俯视时要避免相邻四块住宅被横平竖直的街道围成连续田字格。按实际弯道检查门前通路、路灯、废车、风沙和坡道净空。沿街转向后，室内陈设、灯位、招牌和近景墙面仍需与楼体对齐。
 
 ### 居民区轮廓与全毁地块
 
-沿街看过去，同一小区可以共享檐口、砖色和屋面做法，双栋地块的两楼要有不同轮廓。布鲁克林让错层、退台和锯齿顶交替，皇后区保留低矮的双坡、四坡和折坡屋。哈莱姆用坡屋阁楼和切角处理街口，布朗克斯以开口内院、侧翼和高低双楼留出空隙。老街保留首层招牌与外梯，上部随街区变化。
+沿街看过去，同一小区可以共享檐口、墙面色调和屋面做法，双栋地块的两楼要有不同轮廓。布鲁克林让错层、退台和锯齿顶交替，皇后区保留低矮的双坡、四坡和折坡屋。哈莱姆用坡屋阁楼和切角处理街口，布朗克斯以开口内院、侧翼和高低双楼留出空隙。老街保留首层招牌与外梯，上部随街区变化。
 
 ![布鲁克林街区的错层住宅、退台和坍塌地块](Docs/Look/CityBrooklynRoofs.png)
 
@@ -93,12 +93,16 @@
 
 ![从街边透过受损外墙看到室内](Docs/Look/CityEntrance.png)
 
-从街对面先辨认招牌，再看砖缝、窗框、外挂冷凝机和变形的阳台栏杆。每跨窗格对齐原有窗间墙，保留受损窗、断电窗和零星亮窗的差别。靠近门边能看到铆钉、褪色的门牌和民防告示。室内让工位保留最亮的局部，后间的床铺、墙报和走线在暗处仍有轮廓。
+从街对面先辨认招牌，再看墙面裂纹、窗框、外挂冷凝机和变形的阳台栏杆。每跨窗格对齐原有窗间墙，保留受损窗、断电窗和零星亮窗的差别。靠近门边能看到铆钉、褪色的门牌和民防告示。室内让工位保留最亮的局部，后间的床铺、墙报和走线在暗处仍有轮廓。
+
+街屋按栋随机分配[十二种旧墙面](Docs/Wallcoverings/index.html)，同一栋的窗间墙和转角材质要连续，相邻楼栋尽量错开。剥落漆面、灰泥、锈铁皮、风化木板和外露钢筋都保留积灰。固定种子 423 让重新进城后外观稳定。移动街屋时按[材质和地块清单](ArtSource/Greyline/Wallcoverings/README.md)重建分配图。用[清晨](Docs/Wallcoverings/NorthDawn.png)、[正午](Docs/Wallcoverings/NorthCorner.png)和[黄昏](Docs/Wallcoverings/NorthSunset.png)的同机位检查背光面细节和招牌对比度。
+
+完整玻璃保留积尘、透光和反射。让开窗洞，避免设备盖板和告示板挡住瞄准点。射击只击碎命中的窗格，邻格和框架保持原样。对照[住宅](Docs/Wallcoverings/HouseIntact.png)、[命中瞬间](Docs/Wallcoverings/HouseImpact.png)和[碎片落下后](Docs/Wallcoverings/HouseBroken.png)。改动窗框布局后用 [ny_glazing.py](Tools/M04/Warehouse/ny_glazing.py) 重建城市与仓库的 `Windows.bin`，农庄在运行时登记。用 [Wallcoverings](Tools/M04/Warehouse/verify_wallpapers.py) 和 [Glazing](Tools/M04/Warehouse/verify_glazing.py) 在 Main 复查墙面、窗格和街区返回后的破损状态。
 
 | 机位 | 画面目标 | 实机基准 |
 | --- | --- | --- |
-| 街屋立面 | 砖墙保留剥蚀和积灰，门牌、招牌文字朝向正确，窗框与阳台不遮住入口 | [整排店面](Docs/Look/CityShopRow.png) · [门边对讲机](Docs/Look/CityDoorbell.png) · [上层窗带](Docs/Look/CityUpperWindows.png) |
-| 街屋夜景 | 从街上能找得到门，室内能分清前后铺位和两盏工作灯 | [街边](Docs/Look/CityShopNight.png) · [宿舍](Docs/Look/CityHomeNight.png) |
+| 街屋立面 | 相邻楼栋可辨认出不同表面，门牌、招牌文字朝向正确，窗框与阳台不遮住入口 | [整排店面](Docs/Wallcoverings/CityShopRow.png) · [门边对讲机](Docs/Look/CityDoorbell.png) · [上层窗带](Docs/Wallcoverings/CityUpperWindows.png) |
+| 街屋夜景 | 从街上能找得到门，室内能分清前后铺位和两盏工作灯 | [街边](Docs/Wallcoverings/CityShopNight.png) · [宿舍](Docs/Look/CityHomeNight.png) |
 | 普通街屋 | 门头与室内用途相符，铺位、货架、修理台避开中央通道。冷暖灯指引工作区和后间 | [洗衣铺](Docs/Look/CityLaundry.png) · [杂货铺](Docs/Look/CityMarket.png) · [药房](Docs/Look/CityPharmacy.png) · [无线电](Docs/Look/CityRadio.png) · [食堂](Docs/Look/CityKitchen.png) |
 | 住所与补给 | 床架、书本、旧屏幕、幼苗和水表按人物尺度布置，留出磨损和使用痕迹 | [旧书室](Docs/Look/CityLibrary.png) · [宿舍](Docs/Look/CityDorm.png) · [休息厅](Docs/Look/CityLounge.png) · [育苗间](Docs/Look/CitySeedlings.png) · [净水站](Docs/Look/CityPurifier.png) |
 | 曼哈顿地标 | 撤离厅的铜质罗盘、检修车、通信中继环、印刷机与演播室镜头各自形成视觉中心。入夜仍能辨明出口和设施 | [帝国](Docs/Look/CityEmpireHall.png) · [夜间](Docs/Look/CityHallNight.png) · [克莱斯勒](Docs/Look/CityChryslerHall.png) · [世贸](Docs/Look/CityTradeHall.png) · [熨斗](Docs/Look/CityFlatironHall.png) · [时代广场](Docs/Look/CityStudio.png) |
@@ -107,7 +111,7 @@
 
 [十套普通内饰](Tools/M04/Warehouse/ny_rooms.py)按建筑坐标固定随机分配，保留原有店铺标识。[地标](Tools/M04/Warehouse/ny_grand_halls.py)和[公共设施](Tools/M04/Warehouse/ny_civic_rooms.py)单独布置。门位、照明和通行路线共用 [ny_access.py](Tools/M04/Warehouse/ny_access.py) 的数据。重新布置时同步生成 `NY_Erosion` 的室内痕迹。近距离工作灯随距离淡出，远景依靠窗内自发光和街道灯列。用[建筑巡览](查看建筑内饰.cmd)在第一人称下复查室内，用 [verify_shelter.py](Tools/M04/Warehouse/verify_shelter.py) 单独检查建成的避难屋。
 
-[近景细节](Tools/M04/Warehouse/ny_architecture.py)分成 35 个 `NY_Fit_*` 网格，按距离隐藏，保留原楼体的碰撞和阴影。调整地块、门窗或室内工位时，按[近距离建筑细节](M04_仓库接入.md#近距离建筑细节)同步重建。标识、窗格和砖墙贴图由 [ny_surface_maps.py](Tools/M04/Warehouse/ny_surface_maps.py) 生成。
+[近景细节](Tools/M04/Warehouse/ny_architecture.py)分成 35 个 `NY_Fit_*` 网格，按距离隐藏，保留原楼体的碰撞和阴影。调整地块、门窗或室内工位时，按[近距离建筑细节](M04_仓库接入.md#近距离建筑细节)同步重建。标识与远景窗带贴图由 [ny_surface_maps.py](Tools/M04/Warehouse/ny_surface_maps.py) 生成，街屋墙面使用[分配图](Tools/M04/Warehouse/wall_layout.py)选择材质层。
 
 ### 地图与通行检查
 

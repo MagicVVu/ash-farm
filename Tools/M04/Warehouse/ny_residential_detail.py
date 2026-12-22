@@ -166,6 +166,11 @@ def mansard(d,x,y,w,h,z,rise,bays):
         _strip(d,"ink",rear+.022,u-.612,u+.612,z+.21,top-.145,True)
         _strip(d,"zinc",rear+.042,u-.04,u+.04,z+.224,top-.14,True)
         _strip(d,"zinc",rear+.056,u-.62,u+.62,z+.916,z+.99,True)
+        if hasattr(d.s,"glazing") and i%4!=2:
+            from ny_glazing import window
+            for low,high in ((z+.21,z+.953),(z+.953,top-.145)):
+                window(d,[(u+dx,rear+.062,t) for dx,t in
+                          ((.612,low),(-.612,low),(-.612,high),(.612,high))],2,1,3)
         if i%4==2:
             _face(d,"wood",rear+.076,[(u-.7,z+.29),(u+.7,z+1.12),
                                        (u+.7,z+1.33),(u-.7,z+.5)],True)

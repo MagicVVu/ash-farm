@@ -11,6 +11,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "FarmPlayerController.h"
+#include "FarmGlazing.h"
 #include "GameFramework/Pawn.h"
 #include "Materials/MaterialInterface.h"
 
@@ -104,8 +105,10 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
     FHitResult Sight;
     const FVector Forward = Aim.Vector();
     const FVector AimEnd = Eye + Forward * (Range + FVector::Dist(Origin, Eye));
-    const bool bAimed = GetWorld()->LineTraceSingleByChannel(Sight, Eye, AimEnd, ECC_Visibility, Query);
-    const FVector AimPoint = bAimed ? Sight.ImpactPoint : AimEnd;
+    auto* Windows = GetWorld()->GetSubsystem<UFarmWindowSystem>();
+    GetWorld()->LineTraceSingleByChannel(Sight, Eye, AimEnd, ECC_Visibility, Query);
+    if (Windows) Windows->Intercept(Eye, AimEnd, Sight, true);
+    const FVector AimPoint = Sight.bBlockingHit ? Sight.ImpactPoint : AimEnd;
     const double Ahead = FVector::DotProduct(AimPoint - Origin, Forward);
     FVector Muzzle = Origin;
     FHitResult Hit;
@@ -122,6 +125,9 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
             ? GetWorld()->SweepSingleByChannel(Hit,Origin,Muzzle,FQuat::Identity,ECC_Visibility,
                 FCollisionShape::MakeSphere(7.f),Query)
             : GetWorld()->LineTraceSingleByChannel(Hit,Origin,Muzzle,ECC_Visibility,Query);
+        // Preserve the close-cover check even for a glass pane between the
+        // pawn and barrel. A contact here consumes this shot exactly once.
+        if (Windows && Windows->Intercept(Origin, Muzzle, Hit)) bContact = true;
     }
     const FVector Direction = Ahead > 0. ? (AimPoint - Muzzle).GetSafeNormal() : Forward;
 
@@ -139,7 +145,11 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
     }
 
     const FVector End = Muzzle + Direction * (Range - FVector::Dist(Origin,Muzzle));
-    if (!bContact) bContact = GetWorld()->LineTraceSingleByChannel(Hit, Muzzle, End, ECC_Visibility, Query);
+    if (!bContact)
+    {
+        bContact = GetWorld()->LineTraceSingleByChannel(Hit, Muzzle, End, ECC_Visibility, Query);
+        if (Windows && Windows->Intercept(Muzzle, End, Hit)) bContact = true;
+    }
     if (bMelee)
     {
         FireDelay = .44f;
@@ -204,8 +214,13 @@ void UExpeditionLoadoutComponent::AdvanceEffects(float Seconds)
     const FVector Next = RocketLocation + RocketVelocity * Step;
     FHitResult Hit;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(ExpeditionRocket), false, GetOwner());
-    if (GetWorld()->SweepSingleByChannel(Hit, RocketLocation, Next, FQuat::Identity,
-        ECC_Visibility, FCollisionShape::MakeSphere(7.f), Query))
+    const bool bContact = GetWorld()->SweepSingleByChannel(Hit, RocketLocation, Next, FQuat::Identity,
+        ECC_Visibility, FCollisionShape::MakeSphere(7.f), Query);
+    // Only the travelling projectile can break a pane. The reticle and blast
+    // radius cannot shatter other windows or score a second direct impact.
+    auto* Windows = GetWorld()->GetSubsystem<UFarmWindowSystem>();
+    const FVector Nose = Next + RocketVelocity.GetSafeNormal() * 7.;
+    if ((Windows && Windows->Intercept(RocketLocation, Nose, Hit)) || bContact)
     {
         Detonate(Hit.Location, Hit.GetActor());
         return;

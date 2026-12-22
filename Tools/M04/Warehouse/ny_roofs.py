@@ -8,6 +8,15 @@ def _attic(d, x, front, bottom, width, height, boarded):
                         for u,t in ((l,low),(r,low),(r,high),(l,high))], [(0,1,2,3)])
 
     a = width/2
+    if hasattr(d,"residential_tile") and height>.24 and not boarded:
+        from ny_glazing import window
+        levels=[.1,height-.1]
+        if .58*height+.027<height-.16:
+            levels.insert(1,.58*height+.027)
+        for low,high in zip(levels,levels[1:]):
+            window(d.residential_tile(x,front),
+                   [(x+u,front-.052,bottom+t) for u,t in
+                    ((.1-a,low),(a-.1,low),(a-.1,high),(.1-a,high))],2,1,2)
     panel("wood", -a, a, 0, height, .014)
     panel("ink", .1-a, a-.1, .1, height-.1, .028)
     panel("zinc", -.035, .035, .1, height-.1, .038)
@@ -31,6 +40,12 @@ def _pitched(d, r, x, y, a, b, z, rise, style, wall, sheet):
             top = z+rise*r.uniform(.88,1.07)
             profile = [(left,z),(peak,top),(left+step,z)]
             _span(d, profile, front, back, wall, sheet, glazed=True)
+            if hasattr(d,"residential_tile"):
+                from ny_glazing import window
+                window(d.residential_tile(left,front),
+                       [(u+.036,v,t+.025) for u,v,t in
+                        ((left+step,front,z),(left+step,back,z),(peak,back,top),(peak,front,top))],
+                       6,1,3)
             # Match the glass slope. Thin face strips keep the many glazing
             # bars cheaper than solid beams; both ends seat in flashing.
             for j in range(1,6):

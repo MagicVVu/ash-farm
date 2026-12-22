@@ -153,6 +153,9 @@ def ground_floor(d, rng, kind, wall, x, y, w, h, z, style=None):
     d.block("steel",(x,rear-.12,2.205),(.12,.23,.89))
     d.block(wall,(x,front+.12,(2.65+roof)/2),(w,.24,roof-2.65))
     blown = r.choice((-1,1))
+    if hasattr(d.s,"glazing"):
+        import ny_glazing
+        ny_glazing.shop(d,x,y,w,h,kind,blown)
     pier = min(a*.3,2.45)
     for s in (-1,1):
         u = x+s*(a-.12)

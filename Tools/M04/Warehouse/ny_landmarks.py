@@ -68,6 +68,8 @@ def _shell(d,r,ring,lo,hi,rows,skin,style,breach=False):
                 mat = ("fault_warm" if tint<.004 else "soot" if tint<.092 else
                        "steel" if tint<.32 else "dark")
                 _sheet(d,mat,p,a+.09,b-.09,z+.1,z+pitch-.08,.025)
+                if hasattr(d,"tower_bay"):
+                    d.tower_bay(p,k,j,n,a,b,z,pitch,hi,mat)
                 border = skin if style=="flatiron" else "concrete_dark" if style=="chrysler" else "steel"
                 _sheet(d,border,p,a,b,z,z+.24*pitch,.09)
                 _sheet(d,"zinc",p,a+.08,b-.08,z+pitch*.69,z+pitch*.69+.055,.061)
@@ -175,6 +177,8 @@ def _chrysler(d,r,x,y):
                 d.surface("ink" if k or i!=6 else "fault_warm",
                           [p(a+.022,.92,.035),p(b-.022,.92,.035),p((a+b)/2,.53,.035)],
                           [(0,1,2)])
+                if hasattr(d,"crown_light"):
+                    d.crown_light(p,a,b,k,i)
                 for f,m in ((.99,"white"),(.94,"steel"),(.47,"zinc")):
                     d.beam(m,p(a,f,.069),p(b,f,.069),.087)
                 d.beam("white",p(a,.52,.056),p(a,.97,.056),.068)
@@ -206,15 +210,20 @@ def _wtc(d,r,x,y):
                           for q in (0,1)),136-118*t if inverted else 18+118*t)
             mat = "steel" if inverted else "blue"
             d.surface(mat,[at(0,0),at(1,0),at(0,1)],[(2,1,0) if inverted else (0,1,2)])
+            if hasattr(d,"curtain_row"):
+                d.curtain_row(at,inverted,0,round(_wall(left,right)[1]/.94),[])
             for f in range(1,56):
                 t = f/56
                 l,b = at(0,t),at(1,t)
                 d.beam("dark" if f%8 else "zinc",l,b,.095,.14)
                 panel,n = _wall(l,b)
                 n = max(1,round(n/.94))
+                missing = []
                 for k in range(n):
                     v = r.random()
                     broken = (abs(k-n*.45)+abs(f-18)<3.1 and (j+inverted)%2==0)
+                    if broken:
+                        missing.append(k)
                     if v>.29 and not broken:
                         continue
                     m = "soot" if broken else "ink" if v<.051 else "dark" if v<.127 else "steel" if not inverted else "blue"
@@ -226,6 +235,8 @@ def _wtc(d,r,x,y):
                     if broken and k%2:
                         px,py,pz = pts[0]
                         d.beam("rust",pts[2],(px+.38,py-.49,pz-.56),.08)
+                if hasattr(d,"curtain_row"):
+                    d.curtain_row(at,inverted,f,n,missing)
             for k in range(1,18):
                 d.beam("steel" if not inverted else "zinc",at(k/18,0),at(k/18,.98),.059)
             d.beam("enamel",at(0,0),at(0,1),.24)

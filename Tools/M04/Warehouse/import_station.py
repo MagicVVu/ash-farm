@@ -318,6 +318,25 @@ def make_material(key, spec, textures):
     else:
         prop(scalar(spec["roughness"], -350, 90), "", ue.MaterialProperty.MP_ROUGHNESS)
         prop(scalar(spec["metallic"], -350, 220), "", ue.MaterialProperty.MP_METALLIC)
+    if key == "sash":
+        # NY_print rows 720..1423 are a flat window impostor on the original
+        # facade tiles. Keep the other atlas regions (intercoms, louvers) at
+        # every distance. Individual panes replace the printed bays nearby.
+        uv = node(ue.MaterialExpressionTextureCoordinate, -1240, 960)
+        row = node(ue.MaterialExpressionComponentMask, -1000, 960)
+        for c in "rgba":
+            row.set_editor_property(c, c == "g")
+        connect(uv, "", row, "")
+        eye = node(ue.MaterialExpressionCameraPositionWS, -1390, 1190)
+        pos = node(ue.MaterialExpressionWorldPosition, -1390, 1370)
+        dist = pair(ue.MaterialExpressionDistance, eye, pos, -1130, 1240)
+        edge = 1424. / 2048.
+        # Keep in sync with DistrictDrawCm in FarmGlazing.cpp.
+        far = scale(dist, edge / 17500., -870, 1240)
+        keep = pair(ue.MaterialExpressionMax, row, far, -550, 990)
+        mat.set_editor_property("blend_mode", ue.BlendMode.BLEND_MASKED)
+        mat.set_editor_property("opacity_mask_clip_value", edge)
+        prop(keep, "", ue.MaterialProperty.MP_OPACITY_MASK)
     if key.startswith("spall_"):
         # Uniform world projection on the road, curb, paint and repair plates.
         # A second, wider mask breaks repetition without hiding lane markings.

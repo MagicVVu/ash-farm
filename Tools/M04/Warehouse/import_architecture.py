@@ -17,6 +17,7 @@ ROOT=Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir()))
 sys.path.insert(0,str(ROOT/"Tools/M04/Warehouse"))
 try:
     import import_station as imp
+    import import_wallpapers
 finally:
     sys.path.pop(0)
 
@@ -107,11 +108,16 @@ def main():
     if assets_only and not all(imp.LIB.does_asset_exist(mesh_prefix+n) for n in names):
         raise RuntimeError("Missing architecture tiles. Run a full install first.")
     refresh=(not selected and not assets_only) or os.environ.get("ASHFARM_FIT_MAPS")=="1"
-    maps=imp.texture_assets(palette,reuse=not refresh)
+    # Blender keeps the original slot names. In UE those two slots share
+    # the city parcel map, including after a full architecture reimport.
+    wall_keys = {"kiln", "limewash"}
+    maps=imp.texture_assets({k:v for k,v in palette.items() if k not in wall_keys},reuse=not refresh)
+    if refresh or any(not imp.LIB.does_asset_exist(imp.PACKAGE+"/Materials/M_"+k) for k in wall_keys):
+        import_wallpapers.refresh_walls()
     mats={}
     for key in sorted({m for g in groups for m in g["materials"]}):
         path=imp.PACKAGE+"/Materials/M_"+key
-        if key in palette and (refresh or not imp.LIB.does_asset_exist(path)):
+        if key in palette and key not in wall_keys and (refresh or not imp.LIB.does_asset_exist(path)):
             mats[key]=imp.make_material(key,palette[key],maps)
         else:
             mats[key]=imp.load(path)

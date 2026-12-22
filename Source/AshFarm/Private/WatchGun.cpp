@@ -1,6 +1,7 @@
 #include "NightWatch.h"
 #include "CityInfected.h"
 #include "FarmPlayerController.h"
+#include "FarmGlazing.h"
 #include "FarmTerminal.h"
 #include "Components/BoxComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -131,12 +132,13 @@ void AWatchGun::Track(float Dt,const TArray<TObjectPtr<ACityInfected>>& Horde)
     const FVector P=Head->GetComponentLocation();
     const double Range=bLaser?5400.:3025.;
     FCollisionQueryParams Sight(SCENE_QUERY_STAT(WatchSight),false,this);
-    auto Clear=[&](ACityInfected* Enemy)
+    auto Clear=[&](ACityInfected* Enemy,FHitResult* Contact=nullptr)
     {
         if (!IsValid(Enemy) || Enemy->IsDead() || FVector::DistSquared2D(P,Enemy->GetActorLocation())>Range*Range) return false;
         FHitResult Hit;
-        return GetWorld()->LineTraceSingleByChannel(Hit,P,Enemy->GetActorLocation()+FVector(0,0,103),
-            ECC_Visibility,Sight) && Hit.GetActor()==Enemy;
+        FHitResult& Result=Contact?*Contact:Hit;
+        return GetWorld()->LineTraceSingleByChannel(Result,P,Enemy->GetActorLocation()+FVector(0,0,103),
+            ECC_Visibility,Sight) && Result.GetActor()==Enemy;
     };
     if (Search<=0 || (Target.IsValid() && Target->IsDead()))
     {
@@ -167,10 +169,14 @@ void AWatchGun::Track(float Dt,const TArray<TObjectPtr<ACityInfected>>& Horde)
     FVector End=Victim->GetActorLocation()+FVector(0,0,103);
     const FVector Dir=(End-P).GetSafeNormal();
     Head->SetWorldRotation(FMath::RInterpConstantTo(Head->GetComponentRotation(),Dir.Rotation(),Dt,265.f));
-    if (Delay>0 || FVector::DotProduct(Head->GetForwardVector(),Dir)<.996 || !Clear(Victim)) return;
+    FHitResult Contact;
+    if (Delay>0 || FVector::DotProduct(Head->GetForwardVector(),Dir)<.996 || !Clear(Victim,&Contact)) return;
     const FVector Start=P+Dir*86+Head->GetRightVector()*(Shots%2?13.:-13.);
-    if (!Victim->ApplySupportHit(bLaser?165.f:52.f,P)) return;
-    if (bLaser)
+    auto* Windows=GetWorld()->GetSubsystem<UFarmWindowSystem>();
+    const bool Blocked=Windows && Windows->Intercept(P,End,Contact);
+    if (Blocked) End=Contact.ImpactPoint;
+    else if (!Victim->ApplySupportHit(bLaser?165.f:52.f,P)) return;
+    if (bLaser && !Blocked)
     {
         // A collimated burst punches through up to four ranks, but never
         // through a wall, a vehicle or another non-infected obstruction.
@@ -178,7 +184,12 @@ void AWatchGun::Track(float Dt,const TArray<TObjectPtr<ACityInfected>>& Horde)
         for (int32 I=0;I<3;++I)
         {
             FHitResult Hit;
-            if (!GetWorld()->LineTraceSingleByChannel(Hit,P,P+Dir*Range,ECC_Visibility,Sight)) break;
+            GetWorld()->LineTraceSingleByChannel(Hit,P,P+Dir*Range,ECC_Visibility,Sight);
+            if (Windows && Windows->Intercept(P,P+Dir*Range,Hit))
+            {
+                End=Hit.ImpactPoint;
+                break;
+            }
             auto* Behind=Cast<ACityInfected>(Hit.GetActor());
             if (!Behind || !Behind->ApplySupportHit(130.f,P)) break;
             End=Hit.ImpactPoint;

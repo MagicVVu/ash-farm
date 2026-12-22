@@ -3,12 +3,31 @@
 Use the existing pier and roof lines. Broken bays stay open, including the
 missing terminal roof panel, stadium sectors and the sixth tent in each camp.
 """
-from math import cos, sin, tau
+from math import cos, hypot, sin, tau
+
+from ny_glazing import triangle, window
+
+
+def _bay(p, a, b, low, high, columns=2, rows=1, style=0):
+    """Read a sill from left to right as viewed from the street."""
+    window(p.d, [p.at(*pt,z) for pt,z in ((a,low),(b,low),(b,high),(a,high))],
+           columns=columns, rows=rows, style=style)
+
+
+def _clear_runs(start,stop,posts):
+    """Clip the glazing to the union of load-bearing piers and repair posts."""
+    for a,b in sorted(posts):
+        if a-start>.36:
+            yield start,a
+        start=max(start,b)
+    if stop-start>.36:
+        yield start,stop
 
 
 def _arch(p,x,y,z,r,rise,thick,mat,fan=False):
     """Segmental surround with a recessed soffit and an optional fanlight."""
     points = []
+    rays = []
     for i in range(13):
         a = i*tau/24
         u,v = cos(a),sin(a)
@@ -17,6 +36,15 @@ def _arch(p,x,y,z,r,rise,thick,mat,fan=False):
                        (x+(r+thick)*u,y+.25,z+(rise+thick)*v)))
         if fan and i in (2,4,6,8,10):
             p.line("brass",(x,y+.06,z),(x+r*u,y+.06,z+rise*v),.059)
+        if fan and i%2==0:
+            rays.append(((r-.042)*u,(rise-.158)*v))
+    for a,b in zip(rays,rays[1:]):
+        # Trim the longer ray to the shorter chord for each equal-leg pane.
+        length=min(hypot(*a),hypot(*b))
+        def rim(u,v):
+            f=length/hypot(u,v)
+            return p.at(x+u*f,y+.184,z+.102+v*f)
+        triangle(p.d,[rim(*a),rim(*b),p.at(x,y+.184,z+.102)],2)
     p.mesh(mat,points,[(i,i+1,i+5,i+4) for i in range(36) if i%4!=3])
     p.box(mat,x,y-.035,z+rise+thick*.5,thick*1.55,.18,thick*1.56)
 
@@ -33,12 +61,16 @@ def _assembly(p,station):
         r = pitch*.397
         h = 1.74 if grand else .98
         spring = 9.86-h
+        _bay(p,(x-r,-5.751),(x+r,-5.751),5.14,spring-.084,4,2)
         for s in (-1,1):
             p.box("concrete",x+s*(r+.114),-5.79,(5+spring)/2,.23,.38,spring-5)
             p.face("zinc",x+s*r*.48,-5.82,(5+spring)/2,.071,spring-5)
         if grand or not station:
             _arch(p,x,-5.98,spring,r,h,.24,"ceramic",True)
         else:
+            posts=[(x+j*.88-.0525,x+j*.88+.0525) for j in range(-2,3)]
+            for left,right in _clear_runs(x-r,x+r,posts):
+                _bay(p,(left,-5.759),(right,-5.759),spring+.08,9.88,1)
             for j in range(-2,3):
                 p.face("steel",x+j*.88,-5.86,9.34,.105,1.13)
             p.box("brass",x,-5.83,9.94,4.9,.22,.14)
@@ -51,7 +83,12 @@ def _assembly(p,station):
             p.box("ceramic",x,-5.61,z-1.63,5.52,.61,.22)
             for dx in (-1.41,1.41):
                 p.face("zinc",x+dx,-5.55,z,.092,3.13)
+                _bay(p,(x+dx-1.15,-5.542),(x+dx+1.15,-5.542),z-1.52,z+1.59,2,3)
             p.face("brass",x,-5.57,z+.51,5.21,.105)
+        for a,b in _clear_runs(-4.05,10.65,[(v-.275,v+.275) for v in (-1,3.3,7.6)]):
+            u=15.206*s
+            l,r=(a,b) if s>0 else (b,a)
+            _bay(p,(u,l),(u,r),6.55,9.45,max(2,round((b-a)/1.21)),2)
         if station:
             # Radial clock surround above the station inscription.
             for j in range(5):
@@ -86,6 +123,7 @@ def _theatre(p):
         x = 8.5*s
         p.box("brass",x,-9.11,1.93,2.32,.39,2.67)
         p.face("ink",x,-9.33,1.93,2.06,2.44)
+        _bay(p,(x-1,-9.354),(x+1,-9.354),1.45,3.1,8)
         p.box("steel",x,-9.49,1.08,2.5,.77,.134)
         for i in range(-3,4):
             p.face("brass",x+.25*i,-9.36,2.27,.042,1.65)
@@ -121,11 +159,20 @@ def _public(p,kind):
     roof = levels*3.8
     for i in range(1,levels):
         z = 3.8*i+2.65
+        # Trace the original dark window band, cutting at concrete posts.
+        for a,b in _clear_runs(-13,13,[(u-.325,u+.325) for u in range(-13,14,4)]):
+            _bay(p,(b,11.403),(a,11.403),z-.902,z+.902,max(1,round((b-a)/1.1)),2)
+        for side in (-1,1):
+            u=13.057*side
+            for a,b in _clear_runs(-6.35,11.35,[(v-.355,v+.355) for v in (-5,.3,5.6,10.9)]):
+                l,r=(a,b) if side>0 else (b,a)
+                _bay(p,(u,l),(u,r),z-.902,z+.902,max(1,round((b-a)/1.12)),2)
         for j in range(6):
             x = -11+4*j
             if (kind=="hospital" and j<2) or (kind=="school" and abs(x)<3):
                 continue
             variant = (round(p.origin[0]/48)+i*5+j*3)%8
+            _bay(p,(x-1.716,-6.409),(x+1.716,-6.409),z-.902,z+.902,4,2,variant)
             printed(p.d,[p.at(x+dx,-6.398,z+dz) for dx,dz in
                          ((-1.77,-.92),(1.77,-.92),(1.77,.92),(-1.77,.92))],
                     (variant%4*512,720+variant//4*352,512,352),"sash")
@@ -179,6 +226,8 @@ def _fire(p):
             for j in range(7):
                 p.face("concrete_dark",u,-7.975,.54+j*.64,.51,.045)
             p.face("brass",x+1.35*s,-7.317,8.54,.11,2.69)
+            u=x+1.29*s
+            _bay(p,(u-1.18,-7.311),(u+1.18,-7.311),7.28,9.88,2,3)
         p.face("zinc",x,-7.312,8.97,4.98,.106)
         p.box("ceramic",x,-7.31,7.19,5.44,.61,.198)
         if x!=2:
@@ -187,6 +236,8 @@ def _fire(p):
     for z in (3.4,10.1,16.13):
         p.box("ceramic",-11.6,-8.11,z-1.67,3.89,.63,.21)
         p.face("steel",-11.6,-8.208,z+.53,3.28,.14)
+        for u in (-12.48,-10.72):
+            _bay(p,(u-.76,-8.198),(u+.76,-8.198),z-1.56,z+1.62,1,3)
 
 
 def _airport(p):
@@ -219,6 +270,29 @@ def _airport(p):
         p.box("painted" if jfk else "patina",s*10,43,4.09,12,.39,1.036)
         p.d.sign("paper","JFK   /   ARRIVALS" if jfk else "LGA   /   ARRIVALS",
                  p.at(s*10,43.24,4.09),.626,"back")
+    for s in (-1,1):
+        y=29+s*13.24
+        # The old mullions belong to the mesh. Subdivide their spans
+        # rather than placing a second set of uprights across them.
+        posts=[(-57.8+i*3.06-.0525,-57.8+i*3.06+.0525) for i in range(34)]
+        # Both terminal doors leave a six metre break in the lower curtain.
+        for j in (-1,1):
+            for i in range(6 if j==1 else 8):
+                x=j*(6.5+i*7)
+                _bay(p,(x+3.155*s,y),(x-3.155*s,y),1.085,3.45,4,2)
+        # Interrupt the upper airside wall at the supporting ribs and
+        # boarding tunnels, retaining transoms over the latter.
+        ribs=[(-54+i*10.4-.63,-54+i*10.4+.63) for i in range(10)]
+        bridges=[(x-1.71,x+1.71) for x in (-50,-27,9,32)]
+        if s<0:
+            for lo,hi,extra in ((4.84,7,ribs+bridges),(7.325,9.16,ribs)):
+                for l,r in _clear_runs(-58.49,44.49,posts+extra):
+                    _bay(p,(l,y),(r,y),lo,hi,max(1,round((r-l)/1.67)))
+        else:
+            for l,r in _clear_runs(-58.49,44.49,posts):
+                _bay(p,(r,y),(l,y),4.84,9.16,max(1,round((r-l)/1.53)),2)
+        u=-7+51.54*s
+        _bay(p,(u,29-13.14*s),(u,29+13.14*s),4.84,9.16,16,2)
     for i in range(34):
         x = -57.8+i*3.06
         for y in (15.74,42.24):
@@ -229,6 +303,8 @@ def _airport(p):
         for s in (-1,1):
             for j in range(6):
                 p.box("dark",x+s*1.71,4.55+j*1.78,6.07,.084,1.56,1.32)
+                _bay(p,(x+s*1.78,4.55+j*1.78-.76*s),
+                     (x+s*1.78,4.55+j*1.78+.76*s),5.43,6.71)
             p.box("old_paint",x+s*1.73,9,4.91,.085,11.09,.183)
 
 
@@ -237,6 +313,17 @@ def _tower(p):
         a = tau*i/12
         def at(r,z):
             return 60+r*cos(a),27+r*sin(a),z
+        # The control cab flares outward. Two slanted strips follow its
+        # dodecagonal shell, each inscribed to the narrower bottom chord.
+        mid=a+tau/24
+        c,s=cos(mid),sin(mid)
+        for z,r in ((30,7.1),(32,8)):
+            half=r*sin(tau/24)-.086
+            pts=[]
+            for u,v in ((-half,0),(half,0),(half,1),(-half,1)):
+                b=(r+.9*v)*cos(tau/24)+.047
+                pts.append(p.at(60+b*c-u*s,27+b*s+u*c,z+2*v))
+            window(p.d,pts,columns=3)
         p.line("zinc",at(7.12,30),at(8.94,34),.167)
         p.line("steel",at(8.72,35),at(8.72,35.87),.098)
         p.line("steel",at(8.72,35.87),
@@ -271,6 +358,7 @@ def _stadium(p):
 def _utility(p,kind):
     for i in range(3):
         y = -7.24+i*6.1
+        _bay(p,(-14.51,y),(-4.79,y),7.37,8.097,6)
         for j in range(7):
             p.box("zinc",-14.51+j*1.62,y,7.88,.112,.174,1.27)
     if kind=="water":

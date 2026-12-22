@@ -5,9 +5,10 @@ height (three float32 vectors in UE cm), kind, horizontal and vertical pane
 counts, finish. One area record can describe a whole bank of identical lights.
 """
 from collections import Counter
-from math import ceil, isfinite, sqrt
+from math import isfinite
 from pathlib import Path
 from struct import Struct
+from tempfile import TemporaryDirectory
 
 import ny_plan
 from station_geometry import add, sub, mul, dot, unit, Station
@@ -38,7 +39,10 @@ class Schedule:
 
     def write(self):
         OUTPUT.parent.mkdir(parents=True,exist_ok=True)
-        OUTPUT.write_bytes(b"AFGL"+len(self.rows).__floordiv__(RECORD.size).to_bytes(4,"little")+self.rows)
+        with TemporaryDirectory(dir=OUTPUT.parent) as temp:
+            stream=Path(temp)/OUTPUT.name
+            stream.write_bytes(b"AFGL"+len(self.seen).to_bytes(4,"little")+self.rows)
+            stream.replace(OUTPUT)
         print("GLAZING",len(self.seen),dict(self.count),flush=True)
 
 
@@ -68,10 +72,25 @@ def triangle(d,corners,style=0):
     _plane(d,(a,b,add(c,mul(sub(b,a),.5)),add(c,mul(sub(a,b),.5))),1,1,1,style)
 
 
-def brickwork(d,corners,washed):
-    # Split large wall areas into repeatable, bevelled running bond courses
-    # only near the observer. The continuous mortar bed remains in the FBX.
-    _plane(d,corners,3 if washed else 2,1,1,0)
+def upper(d,a,b,rows,pitch,bays,piers,damage):
+    # Read the original elevation without altering the random stream or the
+    # baked mesh order. Skip missing storeys and bays with a blast hole.
+    from random import Random
+    from ny_architecture import _Elevation
+    e=_Elevation(a,b)
+    spans=bays if piers else 1
+    for floor,z in rows:
+        wear=Random(round(z*138+a[0]*19+a[1]*313))
+        lo,hi=z+pitch*.206,z+pitch*.794
+        for i in range(spans):
+            style=wear.randrange(8)
+            if (floor,i)==damage:
+                continue
+            l=(i+.14)*e.w/spans-.01 if i else .065*e.w
+            r=(i+.86)*e.w/spans+.01 if i+1<spans else .935*e.w
+            n=max(1,round((r-l)/1.38))
+            m=2 if hi-lo>1.62 and (pitch<3.55 or style in (1,4,6)) else 1
+            window(d,e.rect(l,r,lo,hi,.147),n,m,32|style)
 
 
 def shop(d,x,y,w,h,kind,blown):
@@ -86,7 +105,7 @@ def shop(d,x,y,w,h,kind,blown):
             # Retain the missing centre of the blast-damaged shopfront.
             if s!=blown:
                 window(d,[(x+u,front+.1,z) for u,z in
-                       ((l,sill+.06),(r,sill+.06),(r,2.64),(l,2.64))],n,1,4)
+                       ((l,sill+.06),(r,sill+.06),(r,2.64),(l,2.64))],n,1,132)
             else:
                 window(d,[(x+u,front+.1,z) for u,z in
                        ((l,2.22),(r,2.22),(r,2.64),(l,2.64))],n,1,1)
@@ -95,7 +114,7 @@ def shop(d,x,y,w,h,kind,blown):
             extent=.0835*h+.24
             window(d,[(x+s*(a-.12),cy+s*u,z) for u,z in
                       ((-extent,1.24),(extent,1.24),(extent,2.54),(-extent,2.54))],
-                   max(1,round(extent*2/1.27)),1,3)
+                   max(1,round(extent*2/1.27)),1,131)
         l,r=sorted((s*.06,s*(a-.24)))
         window(d,[(x+u,y+h/2-.12,z) for u,z in
                   ((r,1.76),(l,1.76),(l,2.65),(r,2.65))],max(1,round((r-l)/1.34)),1,2)
@@ -112,8 +131,13 @@ def warehouse(table):
             x,y,z=sub(center,self.pivots.get(group,(0,0,0)))
             w,h,t=size
             axis=(w,0,0) if w>h else (0,-h,0)
-            n,m=(3,2) if group=="Shell" else (1,1)
-            table.emit((x,-y,z),axis,(0,0,t),16+WAREHOUSE.index(group),n,m)
+            heights=[z-t/2,z+t/2]
+            # The horizontal rails sit below the midline of both groups.
+            if group in ("Shell","Roof"):
+                heights.insert(1,344 if group=="Shell" else 555)
+            for low,top in zip(heights,heights[1:]):
+                table.emit((x,-y,(low+top)/2),axis,(0,0,top-low),
+                           16+WAREHOUSE.index(group),3 if group=="Shell" else 1)
     exterior.build(Measure())
 
 
@@ -126,6 +150,8 @@ def basin(table):
         for x,y,z,w,h in hall.lights:
             e,n,t=ny_plan.basin_world(x,y,z)
             table.emit((n,e,t),(0,w,0),(0,0,h),4,1,2,6)
+        import ny_basin_glazing
+        ny_basin_glazing.add_windows(table)
     finally:
         sys.path.pop(0)
 
@@ -134,3 +160,18 @@ def finish(scene):
     warehouse(scene.glazing)
     basin(scene.glazing)
     scene.glazing.write()
+
+
+if __name__=="__main__":
+    # Regenerate just the instance stream when no static part changed.
+    # Importing by name also makes this module available to the parcel hooks.
+    import ny_architecture
+
+    class Measure(Station):
+        def prism(self,*args,**kwargs):
+            pass
+
+    scene=Measure()
+    scene.glazing=Schedule()
+    ny_architecture.build(scene)
+    finish(scene)

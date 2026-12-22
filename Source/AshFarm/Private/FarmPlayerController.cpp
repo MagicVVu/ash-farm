@@ -1,4 +1,5 @@
 #include "FarmPlayerController.h"
+#include "FarmGlazing.h"
 #include "Farmstead.h"
 #include "CitySiege.h"
 #include "NightWatch.h"
@@ -232,7 +233,16 @@ bool AFarmPlayerController::TraceFarmActor(FHitResult& Hit) const
     Query.AddIgnoredActor(GetPawn());
     // Keep the eye-level interaction limit. Shoulder traces start behind the pawn.
     const double Reach = Exploring() && !bBuildMode ? (bFirstPerson ? 450.0 : 650.0) : 50000.0;
-    return GetWorld()->LineTraceSingleByChannel(Hit, Origin, Origin + Direction * Reach, ECC_Visibility, Query);
+    const FVector End=Origin + Direction * Reach;
+    if (!GetWorld()->LineTraceSingleByChannel(Hit, Origin, End, ECC_Visibility, Query)) return false;
+    // Do not collect supplies through a pane or consume a knife hit as a pickup.
+    if (Exploring() && !bBuildMode && Hit.GetActor() &&
+        Hit.GetActor()->GetClass()->ImplementsInterface(UFarmInteractable::StaticClass()))
+    {
+        auto* Windows=GetWorld()->GetSubsystem<UFarmWindowSystem>();
+        if (Windows && Windows->Intercept(Origin,End,Hit,true)) return false;
+    }
+    return true;
 }
 
 AActor* AFarmPlayerController::GetSelectedFarmActor() const

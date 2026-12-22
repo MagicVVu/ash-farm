@@ -224,6 +224,9 @@ def _flatiron(d, x, y):
                    (1.61,tau/24-.006),(1.14,tau/24-.006))],[(0,1,2,3)])
         if i%3 == 0:
             d.beam("brass",edge(0,7.39,.57),pt(1.14,a),.062)
+            if hasattr(d.s,"glazing"):
+                from ny_glazing import triangle
+                triangle(d,[pt(1.101,a+.022),pt(1.101,a+pi/4-.022),pt(0,a)],3)
     _boss(d,edge,0,7.39,.21,.63,"brass")
 
 
@@ -268,5 +271,8 @@ def _times(d, x, y):
 
 
 def build(d, kind, x, y):
+    if hasattr(d.s,"glazing"):
+        import ny_landmark_glazing
+        ny_landmark_glazing.build(d,kind,x,y)
     {"empire":_empire, "chrysler":_chrysler, "wtc":_trade,
      "flatiron":_flatiron, "times":_times}[kind](d,x,y)

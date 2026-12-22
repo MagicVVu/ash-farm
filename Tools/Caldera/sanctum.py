@@ -191,6 +191,7 @@ def window(s, x, y, z, w, h, lamp, side):
     for k in (-1, 1):
         u = x+k*.38*w
         v = y+side*13
+        s.lights.append((u,v+side*9,z+.39*h,.42*w,.62*h))
         plate(s, HALL, lamp, [(u-.21*w, z+.08*h), (u+.21*w, z+.08*h), (u+.21*w, z+h*.7),
                               (u, z+h*.775), (u-.21*w, z+.7*h)], v, 10)
         s.beam(HALL, "brass", (x+k*w, v, z+h*.765), (x, v, z+h), 16, 11)
@@ -395,6 +396,7 @@ def facade(s, side):
 
 def build():
     s = Station()
+    s.lights = []
     pavement(s)
     for sign in (-1, 1):
         transept(s, sign)
@@ -402,11 +404,13 @@ def build():
         for side in (-1, 1):
             vertices = s.groups[HALL].vertices
             first = len(vertices)
+            first_light = len(s.lights)
             height = {(-1, 1): 12700, (1, 1): 8100, (-1, -1): 7650, (1, -1): 10050}[sign, side]
             pier(s, sign, side, height, height==8100)
             buttress(s, sign, side, 3990+sign*315+side*111, sign*side<0)
             if sign == side == -1:
                 # A shallower south-west bay makes room for the old road at N=-501.
                 vertices[first:] = [(x, .68*y-316, z) for x,y,z in vertices[first:]]
+                s.lights[first_light:] = [(x,.68*y-316,z,w,h) for x,y,z,w,h in s.lights[first_light:]]
     astrolabe(s)
     return s

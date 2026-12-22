@@ -1,0 +1,22 @@
+{
+  "Wallcoverings": {
+    "result": "PASS",
+    "checks": 12,
+    "screenshots": 46
+  },
+  "Glazing": {
+    "result": "PASS",
+    "checks": 165,
+    "screenshots": 35
+  },
+  "Arsenal": {
+    "result": "PASS",
+    "checks": 98,
+    "screenshots": 21
+  },
+  "VehicleFire": {
+    "result": "PASS",
+    "checks": 9,
+    "screenshots": 2
+  }
+}

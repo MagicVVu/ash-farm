@@ -266,11 +266,14 @@ for x in [-119,119]:
 box("wood",0,-444,279,261,24,22)
 box("dark",0,-429,278,137,6,19)
 s.text(g,"bone","04   /   QUARTERS",(0,-425,278),10,"back")
-box("wood",-245,-441,186,157,13,106,2)
-box("canvas",-245,-433,186,148,3,96)
+# The new galley window ends at z=249. Mount the board above its head,
+# still on the interior face of the south wall and below the sloping roof.
+board_z = 311
+box("wood",-245,-441,board_z,157,13,106,2)
+box("canvas",-245,-433,board_z,148,3,96)
 for i in range(6):
     x = -291+46*(i%3)
-    z = 163+45*(i//3)
+    z = board_z-23+45*(i//3)
     box("paper",x,-429,z,37,2,39)
     for k in range(5):
         box("slate",x,-427,z-10+k*5,24-k%2*5,.7,.9,0)

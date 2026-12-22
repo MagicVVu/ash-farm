@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>灰线 04 · 街屋墙面与破窗实录</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111c1c;color:#f4ead3;font:16px/1.55 "Microsoft YaHei",sans-serif}
+main{width:min(1180px,94vw);margin:40px auto 72px}
+header,.row{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;justify-content:space-between}
+header{padding-bottom:15px;border-bottom:1px solid #49605a}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,4vw,40px)}h2{font-size:23px}
+small{font:600 13px/1.6 Consolas,monospace;letter-spacing:.12em;color:#f2b361}
+p{color:#afc3ba;margin:8px 0 17px}a{color:#f2b361;text-underline-offset:4px}
+section{margin-top:32px}img{display:block;width:100%;height:auto}
+.frame{margin-top:14px;background:#1d2c2c;aspect-ratio:1086/711;object-fit:contain}
+.tabs{display:flex;gap:5px;flex-wrap:wrap}
+button{font:inherit;border:0;cursor:pointer;background:#2c403e;color:inherit;padding:7px 16px}
+button:hover{background:#425b57}button[aria-pressed=true]{color:#111c1c;background:#f2b361}
+button:focus-visible,a:focus-visible{outline:3px solid #93cada;outline-offset:3px}
+.samples{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 12px}
+.samples a{color:inherit;text-decoration:none}
+.samples a:hover{color:#f2b361}.samples img{margin-bottom:6px}
+.samples small{margin-right:9px}
+.shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+figure{margin:0}figcaption{color:#afc3ba;margin:6px 0}
+@media(max-width:760px){.samples{grid-template-columns:repeat(2,1fr)}.shots{grid-template-columns:1fr}.row{gap:9px}button{padding:6px 12px}main{margin:24px auto}}
+</style>
+<main>
+<header><div><small>ASH FARM  /  GREYLINE 04</small><h1>街屋墙面与破窗实录</h1></div>
+<a href="../../ArtSource/Greyline/Wallcoverings/README.md">材质来源和分配记录</a></header>
+<section>
+<div class="row"><h2>街景与光照</h2><div class="tabs" id="day" role="group" aria-label="选择机位与时间"></div></div>
+<img class="frame" id="street" alt="街角实机画面">
+</section>
+<section>
+<h2>十二种墙面</h2>
+<p>1,044 栋街屋，每款随机分配给 87 栋。重新进城时，同一栋楼保留原来的墙面。点击照片查看实机原图。</p>
+<div class="samples" id="samples"></div>
+</section>
+<section>
+<div class="row"><h2>逐格射击</h2><div class="tabs" id="places" role="group" aria-label="选择破窗地点"></div></div>
+<p>按 F 进入第一人称。在补给箱前按 E 领取装备，按 2 切换卡宾枪。瞄准玻璃，按鼠标左键射击。H 用于治疗。</p>
+<p id="equipment" aria-live="polite"></p>
+<div class="shots" id="shots"></div>
+</section>
+</main>
+<script>
+function tabs(id,items,show){
+  const parent=document.getElementById(id);
+  for(const [key,label] of items){
+    const btn=document.createElement('button');
+    btn.textContent=label;
+    btn.onclick=()=>{
+      for(const other of parent.children)other.setAttribute('aria-pressed',String(other===btn));
+      show(key,label);
+    };
+    parent.append(btn);
+  }
+  parent.firstChild.click();
+}
+tabs('day',[['CityUpperWindows','上层窗带'],['NorthDawn','清晨'],['NorthCorner','正午'],['NorthSunset','黄昏'],['CityShopRow','日间店面'],['CityShopNight','夜间店面']],(key,label)=>{
+  const view=document.getElementById('street');
+  view.src=key+'.png';view.alt=label+' · 街屋外墙';
+});
+const materials=[
+  ['LibrarySide','斑驳旧墙纸'],['LoungeRear','龟裂红漆'],['LaundryRear','露砖灰泥'],
+  ['SouthRear','褪蓝横木板'],['LibraryRear','脱落抹灰'],['NorthIronRear','氧化波纹铁皮'],
+  ['MarketSide','黄土墙与木筋'],['RadioWest','分层混凝土'],['LaundrySide','外露钢筋'],
+  ['DormRear','风化竖木板'],['PharmacySideAM','破损粗灰泥'],['LoungeWest','开裂水泥']
+];
+const samples=document.getElementById('samples');
+materials.forEach(([key,label],i)=>{
+  const a=document.createElement('a'),img=new Image(),n=document.createElement('small');
+  a.href=img.src=key+'.png';img.alt=label+'实机近照';n.textContent=String(i+1).padStart(2,'0');
+  a.append(img,n,label);samples.append(a);
+});
+tabs('places',[['City','临街楼上'],['House','住宅'],['Relay','东侧楼群'],['Empire','帝国大厦'],['Terminal','航站楼'],['Firehouse','消防站'],['Concourse','车站']],(key,label)=>{
+  document.getElementById('equipment').textContent=label+' · '+(key==='Relay'?'激光炮':'卡宾枪')+' · 相邻窗格保持完好';
+  const shots=document.getElementById('shots');
+  shots.replaceChildren();
+  for(const [state,caption] of [['Intact','射击前'],['Impact','命中瞬间'],['Broken','碎片落下后']]){
+    const fig=document.createElement('figure'),a=document.createElement('a'),img=new Image(),c=document.createElement('figcaption');
+    a.href=img.src=key+state+'.png';img.alt=label+' · '+caption;c.textContent=caption;
+    a.append(img);fig.append(a,c);shots.append(fig);
+  }
+});
+</script>
+</html>

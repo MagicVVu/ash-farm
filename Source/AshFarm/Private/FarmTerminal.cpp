@@ -1279,7 +1279,7 @@ void UFarmTerminal::Refresh()
         CommandRow(TEXT("K"),TEXT("Put on or remove the half mask"));
         CommandRow(TEXT("WASD     Shift"),TEXT("Walk or sprint"));
         CommandRow(TEXT("Space     W + Space"),TEXT("Jump or vault a low wall"));
-        CommandRow(TEXT("Left click"),TEXT("Fire. With a knife, use a nearby object or strike."));
+        CommandRow(TEXT("Left click"),TEXT("Fire to break glass. Knife: interact or strike."));
         CommandRow(TEXT("Right click"),TEXT("Toggle sights. Sprint to lower your weapon."));
         CommandRow(TEXT("E"),TEXT("Inspect, collect, use a gate or counter a Basin attack"));
         CommandRow(TEXT("Middle click"),TEXT("Open kit. Click or use 1-4, R or H. Right click closes."));

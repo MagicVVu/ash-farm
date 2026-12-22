@@ -100,6 +100,8 @@ def _windows(d, a, b, kind, rng, last):
                       [p(v,4.14),p(v+w*.57,4.14-t,.04),p(v+w,4.14)],
                       [(0,1,2),(2,1,0)])
         u = s+.5*pitch
+        if i!=impact and hasattr(d,"lobby_light"):
+            d.lobby_light(p,s,s+pitch,(i+impact)%3==0)
         if i==impact:
             _spall(d,p,u,rng)
             d.beam("rust",p(u,1.08),p(u-.4,2.13,.53),.089)

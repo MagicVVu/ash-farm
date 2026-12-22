@@ -532,9 +532,11 @@ lintel(0,-506,154,324,"porcelain")
 for d in (-1,1):
     for i in range(4):
         x=d*(181+i*70)
-        box("porcelain",x,-488,201,67,38,350,8)
+        # Leave the lodge glazing, sill and head flashing clear.
+        box("porcelain",x,-488,63,67,38,74,6)
+        box("porcelain",x,-488,322,67,38,108,7)
         box("hazard",x,-511,299,68,12,34)
-        for j in range(6): box("dark",x,-511,160+14*j,52,13,6)
+        for j in range(4): box("dark",x,-511,42+13*j,52,13,6)
     for y in (-421,-230,230,421):
         box("porcelain",d*453,y,179,58,57,353,8)
         beam("porcelain",(d*453,y,351),(d*256,y,537),67,57)

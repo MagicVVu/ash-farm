@@ -1,4 +1,5 @@
 #include "SeedLab.h"
+#include "Farmstead.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
@@ -160,19 +161,12 @@ void ASeedLab::Furnish()
             if (Y< -200 || Y>0) K.Box(TEXT("zinc"),X,Y,213,15,2,210);
         for (int Y:{-595,-200,0,265})
             K.Box(TEXT("dark"),X,Y,162,19,13,324,true);
-        for (int J=0;J<6;++J)
-        {
-            const int Y=295+J*55, Top=322-J*15;
-            K.Box(TEXT("glass"),X,Y,Top*.5,5,55,Top,true);
-            K.Box(TEXT("dark"),X,Y,Top-4,10,55,10);
-        }
         for (int Y:{375,485,595})
         {
             const int H=336-(Y-265)*27/100;
             K.Box(TEXT("dark"),X,Y,H*.5,12,9,H,true);
         }
         K.Box(TEXT("concrete"),X,433,25,14,328,50,true);
-        for (int Z:{53,206}) K.Box(TEXT("steel"),X,433,Z,13,325,7);
     }
     K.Box(TEXT("bone"),0,-596,165,784,12,330,true);
     K.Box(TEXT("oxblood"),0,-596,77,790,16,59);
@@ -227,15 +221,13 @@ void ASeedLab::Furnish()
     K.Box(TEXT("oxblood"),404,133,188,5,80,86);
     K.Sprout(409,133,182);
     // Glazed lean-to with rafters, sill, supply lines and trays.
-    K.Box(TEXT("glass"),0,595,146,791,5,210,true);
+    Farmstead::LabWindows(K.Actor);
     K.Box(TEXT("concrete"),0,595,27,791,12,54,true);
-    K.Box(TEXT("glass"),0,435,291,799,346,5,true,FRotator(0,0,15));
     for (int X=-390;X<=390;X+=130)
     {
         K.Box(TEXT("dark"),X,595,127,8,12,254,true);
         K.Box(TEXT("steel"),X,435,293,9,351,12,false,FRotator(0,0,15));
     }
-    for (int Z:{62,149,249}) K.Box(TEXT("dark"),0,595,Z,806,11,7);
     for (int Y:{281,560}) K.Box(TEXT("brass"),0,Y,222,780,6,6);
     K.Box(TEXT("dark"),0,470,88,650,145,21,true);
     for (int X=-320;X<=320;X+=80) K.Box(TEXT("steel"),X,470,40,7,140,80,true);

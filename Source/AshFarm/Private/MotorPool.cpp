@@ -11,6 +11,7 @@
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "FarmGlazing.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/HUD.h"
 #include "Kismet/GameplayStatics.h"
@@ -222,9 +223,11 @@ void AGreylineRover::UpdateTurret(float Dt)
     FCollisionQueryParams Line(SCENE_QUERY_STAT(VehicleGun),false,this);
     Line.AddIgnoredActor(Driver.Get());
     FHitResult Hit;
-    const bool Seen=GetWorld()->LineTraceSingleByChannel(Hit,Camera.Location,Far,ECC_Visibility,Line);
-    Sighted=Seen?Hit.GetActor():nullptr;
-    const FVector Target=Seen?Hit.ImpactPoint:Far;
+    GetWorld()->LineTraceSingleByChannel(Hit,Camera.Location,Far,ECC_Visibility,Line);
+    auto* Windows=GetWorld()->GetSubsystem<UFarmWindowSystem>();
+    if (bTrigger && Cooldown<=0.f && Windows) Windows->Intercept(Camera.Location,Far,Hit,true);
+    Sighted=Hit.bBlockingHit?Hit.GetActor():nullptr;
+    const FVector Target=Hit.bBlockingHit?Hit.ImpactPoint:Far;
     const FRotator Desired=(Target-Pivot).Rotation();
     Turret->SetWorldRotation(FRotator(0,Desired.Yaw,0));
     Barrel->SetRelativeRotation(FRotator(Desired.Pitch,0,0));
@@ -232,7 +235,10 @@ void AGreylineRover::UpdateTurret(float Dt)
 
     // Check cover at the pivot, even if a long barrel protrudes past a wall.
     const FVector Direction=Desired.Vector();
-    const bool Contact=GetWorld()->LineTraceSingleByChannel(Hit,Pivot,Target+Direction*5.,ECC_Visibility,Line);
+    const FVector TraceEnd=Target+Direction*5.;
+    GetWorld()->LineTraceSingleByChannel(Hit,Pivot,TraceEnd,ECC_Visibility,Line);
+    if (Windows) Windows->Intercept(Pivot,TraceEnd,Hit);
+    const bool Contact=Hit.bBlockingHit;
     const FVector End=Contact?Hit.ImpactPoint:Target;
     const FVector Start=Pivot+Direction*FMath::Min(Air?91.:323.,FVector::Distance(End,Pivot)*.9);
     const FVector Ray=End-Start;
