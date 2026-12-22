@@ -11,6 +11,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "FarmPlayerController.h"
+#include "FarmVRWeapon.h"
 #include "GameFramework/Pawn.h"
 #include "Materials/MaterialInterface.h"
 
@@ -93,37 +94,53 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
         return false;
     }
 
-    FVector Eye;
-    FRotator Aim;
-    Pawn->GetController()->GetPlayerViewPoint(Eye, Aim);
+    const auto* PC = Cast<AFarmPlayerController>(Pawn->GetController());
+    const bool bVR = PC && PC->IsFarmVR();
     const FVector Origin = Pawn->GetPawnViewLocation();
     const double Range = bMelee ? 225. : bBeam ? 16000. : bRocket ? 11700. : 12000.;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(ExpeditionAim), false, Pawn);
-    // Camera picks the reticle target. Check the barrel separately so the
-    // shoulder view cannot shoot around a corner or through a low parapet.
-    FHitResult Sight;
-    const FVector Forward = Aim.Vector();
-    const FVector AimEnd = Eye + Forward * (Range + FVector::Dist(Origin, Eye));
-    const bool bAimed = GetWorld()->LineTraceSingleByChannel(Sight, Eye, AimEnd, ECC_Visibility, Query);
-    const FVector AimPoint = bAimed ? Sight.ImpactPoint : AimEnd;
-    const double Ahead = FVector::DotProduct(AimPoint - Origin, Forward);
     FVector Muzzle = Origin;
+    FVector Direction;
+    FRotator Aim;
+    if (bVR)
+    {
+        // A missing controller pose must never redirect an attack along the headset view.
+        if (!FarmVRWeapon::FirePose(PC, Equipped, Muzzle, Aim) ||
+            FVector::DistSquared(Origin, Muzzle) >= Range * Range) return false;
+        Direction = Aim.Vector();
+    }
+    else
+    {
+        // Desktop camera picks the reticle target.
+        FVector Eye;
+        Pawn->GetController()->GetPlayerViewPoint(Eye, Aim);
+        FHitResult Sight;
+        const FVector Forward = Aim.Vector();
+        const FVector AimEnd = Eye + Forward * (Range + FVector::Dist(Origin, Eye));
+        const bool bAimed = GetWorld()->LineTraceSingleByChannel(Sight, Eye, AimEnd, ECC_Visibility, Query);
+        const FVector AimPoint = bAimed ? Sight.ImpactPoint : AimEnd;
+        const double Ahead = FVector::DotProduct(AimPoint - Origin, Forward);
+        if (!bMelee)
+        {
+            const float Zoom = PC ? PC->AimFraction() : 0.f;
+            const FVector Mount = FMath::Lerp(FVector(66,13,-12),FVector(66,0,-6),Zoom);
+            Muzzle += Aim.RotateVector(Mount) * FMath::Clamp(Ahead/100.,0.,1.);
+        }
+        Direction = Ahead > 0. ? (AimPoint - Muzzle).GetSafeNormal() : Forward;
+    }
+
+    // Check from the pawn to the weapon before applying any hit beyond the barrel.
+    // A tracked knife can also reach the far side of a wall.
     FHitResult Hit;
     bool bContact = false;
-    if (!bMelee)
+    if (bVR || !bMelee)
     {
-        const auto* PC = Cast<AFarmPlayerController>(Pawn->GetController());
-        const float Zoom = PC ? PC->AimFraction() : 0.f;
-        const FVector Mount = FMath::Lerp(FVector(66,13,-12),FVector(66,0,-6),Zoom);
-        // Keep the muzzle behind point-blank targets. A weapon poking
-        // through a thin wall still hits that wall on the way out.
-        Muzzle += Aim.RotateVector(Mount) * FMath::Clamp(Ahead/100.,0.,1.);
         bContact = bRocket
             ? GetWorld()->SweepSingleByChannel(Hit,Origin,Muzzle,FQuat::Identity,ECC_Visibility,
                 FCollisionShape::MakeSphere(7.f),Query)
             : GetWorld()->LineTraceSingleByChannel(Hit,Origin,Muzzle,ECC_Visibility,Query);
     }
-    const FVector Direction = Ahead > 0. ? (AimPoint - Muzzle).GetSafeNormal() : Forward;
+    const bool bBlockedBarrel = bVR && bContact;
 
     ++ShotSerial;
     PlayCue(static_cast<int32>(Equipped));
@@ -145,7 +162,7 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
         FireDelay = .44f;
         // A forgiving arc for close targets. A hard obstruction always stops the swing.
         if (!bContact)
-            bContact = GetWorld()->SweepSingleByChannel(Hit, Origin, End, FQuat::Identity,
+            bContact = GetWorld()->SweepSingleByChannel(Hit, Muzzle, End, FQuat::Identity,
                 ECC_Visibility, FCollisionShape::MakeSphere(24.f), Query);
     }
     else
@@ -163,7 +180,7 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
             FireDelay = .12f;
         }
         const FVector Target = bContact ? Hit.ImpactPoint : End;
-        if (Tracer && FVector::DistSquared(Origin, Target) > 90. * 90.)
+        if (Tracer && !bBlockedBarrel && FVector::DistSquared(Origin, Target) > 90. * 90.)
         {
             Tracer->SetMaterial(0, bBeam ? Cyan : Amber);
             ExpeditionFX::Trail(Tracer, Muzzle, Target, bBeam ? 2.2 : .8);

@@ -1,4 +1,5 @@
 #include "FarmPlayerController.h"
+#include "FarmVRRig.h"
 #include "CitySiege.h"
 #include "NightWatch.h"
 #include "CombatSubsystem.h"
@@ -94,6 +95,14 @@ void AFarmPlayerController::BeginPlay()
     Super::BeginPlay();
     EnsureLoadout(GetPawn());
     if (!IsLocalPlayerController() || !GetLocalPlayer()) return;
+    // PIE can attach stereo after BeginPlay. Never opt a flat viewport into VR.
+    bAwaitingStereo = UFarmVRRig::MayStart(*this);
+    if (bAwaitingStereo && TryStartVR()) return;
+    CreateDesktopTerminal();
+}
+
+void AFarmPlayerController::CreateDesktopTerminal()
+{
     auto* Type = LoadClass<UFarmTerminal>(nullptr, TEXT("/Game/0_/UI/WBP_Greyline.WBP_Greyline_C"));
     if (!Type) return;
     Terminal = CreateWidget<UFarmTerminal>(this, Type);
@@ -109,6 +118,15 @@ void AFarmPlayerController::OnPossess(APawn* InPawn)
 {
     Super::OnPossess(InPawn);
     EnsureLoadout(InPawn);
+    if (bAwaitingStereo && HasActorBegunPlay() && !Terminal && !TryStartVR())
+        CreateDesktopTerminal();
+}
+
+void AFarmPlayerController::OnUnPossess()
+{
+    if (VRRig) bAwaitingStereo = true;
+    StopVR();
+    Super::OnUnPossess();
 }
 
 void AFarmPlayerController::OpenInventory()
@@ -211,11 +229,12 @@ void AFarmPlayerController::SetupInputComponent()
         Input->BindAction(GearAction, ETriggerEvent::Started, this, &AFarmPlayerController::SelectGear, Number);
         ++Number;
     }
-    Subsystem->AddMappingContext(FarmMapping, 0);
+    if (!IsFarmVR()) Subsystem->AddMappingContext(FarmMapping, 0);
 }
 
 bool AFarmPlayerController::TraceFarmActor(FHitResult& Hit) const
 {
+    if (VRRig) return VRRig->Trace(Hit);
     FVector Origin;
     FVector Direction;
     if (!GetWorld() || IsDriving() || bJetpackActive) return false;
@@ -733,7 +752,7 @@ bool AFarmPlayerController::IsDriving() const
 
 bool AFarmPlayerController::IsFirstPerson() const
 {
-    return IsDriving() ? Rover->InCabin() : bFirstPerson;
+    return IsFarmVR() || (IsDriving() ? Rover->InCabin() : bFirstPerson);
 }
 
 float AFarmPlayerController::GetRoverSpeedKmh() const
@@ -749,6 +768,7 @@ bool AFarmPlayerController::CanEnterRover() const
 
 void AFarmPlayerController::ToggleRover()
 {
+    if (VRRig) return;
     if (IsVaulting()) return;
     if (IsIncapacitated() || bKitMenu) return;
     if (!Rover.IsValid() || bJetpackActive || bBuildMode || (Terminal && Terminal->Modal())) return;
@@ -847,6 +867,7 @@ void AFarmPlayerController::RestoreFarmView()
 
 void AFarmPlayerController::FarmExplore()
 {
+    if (VRRig) return;
     if (IsVaulting()) return;
     if (IsIncapacitated()) return;
     CloseKit();
@@ -959,6 +980,7 @@ void AFarmPlayerController::FarmTide(int32 Stop)
 
 void AFarmPlayerController::FarmFirstPerson()
 {
+    if (VRRig) return;
     if (IsVaulting()) return;
     if (IsIncapacitated()) return;
     CloseKit();
@@ -1085,6 +1107,18 @@ void AFarmPlayerController::UpdateExploreView(float DeltaSeconds)
 void AFarmPlayerController::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (bAwaitingStereo && !TryStartVR() && GetWorld()->GetRealTimeSeconds() > 10.)
+        bAwaitingStereo = false;
+    if (VRRig)
+    {
+        if (!VRRig->Step(DeltaSeconds))
+        {
+            StopVR();
+            CreateDesktopTerminal();
+            UE_LOG(LogTemp, Display, TEXT("AshFarm stereo session ended. Desktop controls restored."));
+        }
+        return;
+    }
     if (IsVaulting()) UpdateVault(DeltaSeconds);
     TickFieldView(DeltaSeconds);
     if (IsIncapacitated() || bKitMenu) return;
@@ -1195,6 +1229,7 @@ void AFarmPlayerController::Tick(float DeltaSeconds)
 
 void AFarmPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    StopVR();
     if (MountGhost) CancelBuildMode();
     if (IsDriving()) Rover->Dismount(true);
     if (Terminal) { Terminal->DeactivateWidget(); Terminal->RemoveFromParent(); Terminal = nullptr; }

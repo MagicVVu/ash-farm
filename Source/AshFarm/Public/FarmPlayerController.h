@@ -26,9 +26,13 @@ public:
     AFarmPlayerController();
     virtual void BeginPlay() override;
     virtual void OnPossess(APawn* InPawn) override;
+    virtual void OnUnPossess() override;
+    UFUNCTION(BlueprintPure, Category="Farm|VR")
+    bool IsFarmVR() const { return VRRig != nullptr; }
+    bool GetVRWeaponPose(FTransform& OutGrip) const;
     UPROPERTY(BlueprintReadOnly, Transient, Category="Farm|UI")
     TObjectPtr<class UFarmTerminal> Terminal;
-    bool Exploring() const { return ExploreArm.IsValid() || IsDriving(); }
+    bool Exploring() const { return IsFarmVR() || ExploreArm.IsValid() || IsDriving(); }
     void BeginPlacement(bool Delegate=false) { if (!bBuildMode) HandleBuild(); bDelegateBuild=bBuildMode && Delegate; }
     bool bDelegateBuild=false;
     void OpenInventory();
@@ -152,6 +156,13 @@ protected:
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
+    friend class FFarmVRRigTest;
+    UPROPERTY(Transient)
+    TObjectPtr<class UFarmVRRig> VRRig;
+    bool bAwaitingStereo = false;
+    bool TryStartVR();
+    void StopVR();
+    void CreateDesktopTerminal();
     UExpeditionLoadoutComponent* EnsureLoadout(APawn* Pawn) const;
     void EnterFieldView();
     void ExitFieldView();

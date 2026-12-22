@@ -199,7 +199,7 @@ void AFarmEventHUD::DrawHUD()
 {
     Super::DrawHUD();
     auto* PC=Cast<AFarmPlayerController>(GetOwningPlayerController());
-    if (!Canvas || !PC || (PC->Terminal && (PC->Terminal->Modal() ||
+    if (!Canvas || !PC || PC->IsFarmVR() || (PC->Terminal && (PC->Terminal->Modal() ||
         (!PC->IsKitOpen() && PC->Terminal->GetVisibility()==ESlateVisibility::Collapsed)))) return;
     const float W=Canvas->ClipX,H=Canvas->ClipY,X=W*.5f,Y=H*.5f;
     if (PC->IsDriving()) PC->GetRover()->DrawGuns(this,X,Y);
