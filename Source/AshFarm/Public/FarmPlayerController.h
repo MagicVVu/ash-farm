@@ -115,6 +115,10 @@ public:
     UFUNCTION(Exec)
     void FarmDisaster(FName Type, int32 Minutes=120);
 
+    /** Developer-only ambient precipitation controls: Clear, Rain, Snow. */
+    UFUNCTION(Exec)
+    void FarmWeather(FName Type);
+
     UFUNCTION(BlueprintCallable, Category = "Farm|Interaction")
     bool SelectFarmActor(AActor* Actor);
 

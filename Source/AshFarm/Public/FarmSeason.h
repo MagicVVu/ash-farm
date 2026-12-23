@@ -48,8 +48,12 @@ public:
     int32 Day=1;
     UPROPERTY(BlueprintReadOnly,Category="Calendar")
     int32 Minute=360;
+    /** Manual ambient precipitation; independent of the scheduled acid rain/sandstorm/radiation damage cycle. */
     UPROPERTY(BlueprintReadOnly,Category="Calendar")
     FString Weather=TEXT("Clear");
+    /** Manual ambient weather selection; independent from the scheduled destructive hazards. */
+    UFUNCTION(BlueprintCallable,Category="Calendar|Weather")
+    bool SetWeather(FName Mode);
     UPROPERTY(BlueprintReadOnly,Category="Calendar")
     int32 Harvested=0;
     UPROPERTY(BlueprintReadOnly,Category="Calendar")

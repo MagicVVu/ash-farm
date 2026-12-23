@@ -18,6 +18,7 @@
 #include "AshFarmWarehouse.h"
 #include "Engine/GameInstance.h"
 #include "FarmDisaster.h"
+#include "FarmSeason.h"
 #include "GreylineRover.h"
 #include "GameFramework/Character.h"
 #include "Kismet/GameplayStatics.h"
@@ -76,6 +77,17 @@ void AFarmPlayerController::FarmDisaster(FName Type, int32 Minutes)
     if (Type=="End") Hazards->EndDisaster();
     else if (!Hazards->Trigger(Type, Minutes) && Terminal)
         Terminal->Notify(Hazards->GetLastMessage());
+#endif
+}
+
+void AFarmPlayerController::FarmWeather(FName Type)
+{
+#if !UE_BUILD_SHIPPING
+    auto* S=GetWorld()?GetWorld()->GetGameState<AFarmSeason>():nullptr;
+    if(!S||!S->SetWeather(Type))
+    {
+        if(Terminal)Terminal->Notify(TEXT("Use FarmWeather Clear, Cloudy, Overcast, Rain or Snow"));
+    }
 #endif
 }
 

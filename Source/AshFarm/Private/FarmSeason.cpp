@@ -13,6 +13,7 @@
 #include "TowerSerpent.h"
 #include "NightWatch.h"
 #include "FarmDisaster.h"
+#include "FarmWeather.h"
 #include "TradeStation.h"
 #include "TradeSubsystem.h"
 #include "EngineUtils.h"
@@ -155,6 +156,10 @@ void AFarmGameMode::StartPlay()
         Hazards->Changed.AddUObject(this,&AFarmGameMode::Lighting);
         Hazards->StartSeason();
     }
+    for(TActorIterator<AFarmWeatherVisuals> It(GetWorld());It;++It){WeatherVisuals=*It;break;}
+    if(!WeatherVisuals.IsValid())if(auto* Visuals=GetWorld()->SpawnActor<AFarmWeatherVisuals>())WeatherVisuals=Visuals;
+    if(WeatherVisuals.IsValid())
+        if(const auto* Season=GetGameState<AFarmSeason>())WeatherVisuals->SetPrecipitation(FName(*Season->Weather));
     InitializeLighting();
     Lighting();
     Speed(Session ? Session->PreferredSpeed : 1);
@@ -264,8 +269,11 @@ void AFarmGameMode::Lighting()
     const float Twilight=Daylight*(1.f-Noon);
     const bool Morning=Angle<0;
     const FLinearColor Warm=Morning ? FLinearColor(1.f,.80f,.61f) : FLinearColor(1.f,.54f,.33f);
-    const FLinearColor SunColor=FMath::Lerp(Warm,DayColor,Noon);
     const FLinearColor MoonColor(.43f,.58f,.82f);
+    const bool Snowing=S->Weather==TEXT("Snow");
+    const bool Raining=S->Weather==TEXT("Rain");
+    const FLinearColor SunColor=FMath::Lerp(Warm,DayColor,Noon)*(Snowing?FLinearColor(.88f,.93f,1.f):FLinearColor::White);
+    if(WeatherVisuals.IsValid())WeatherVisuals->SetPrecipitation(FName(*S->Weather));
 
     // Layer a temporary cast over today's lighting. Ending an event uses the
     // current hour and weather, including when it crossed midnight.
@@ -276,7 +284,7 @@ void AFarmGameMode::Lighting()
     if (Active=="AcidRain") Tint=FLinearColor(.68f,1.f,.82f);
     else if (Sandstorm) Tint=FLinearColor(1.f,.57f,.23f);
     else if (Active=="Radiation") Tint=FLinearColor(.84f,.68f,1.f);
-    const float Weather=S->Weather==TEXT("Clear") ? 1.f : .8f;
+    const float Weather=Raining?.78f:Snowing?.86f:S->Weather==TEXT("Clear")?1.f:.8f;
     const float Strength=DayIntensity*(Active.IsNone()?1.f:.72f);
     Sun->SetWorldRotation(FRotator(-SunHeight,Yaw,0));
     Sun->SetLightColor(SunColor*Tint);
@@ -319,7 +327,8 @@ void AFarmGameMode::Lighting()
         }
         // The floor sits 105 m below the city fog datum. Let the three court
         // silhouettes separate across the basin, retaining haze on the rim.
-        Fog->SetFogDensity(DayFogDensity*(Sandstorm ? 5.f : (1.f+.24f*Twilight)*(1.f-.78f*BasinAir)));
+        const float PrecipitationHaze=Raining?.18f:Snowing?.28f:0.f;
+        Fog->SetFogDensity(DayFogDensity*(Sandstorm ? 5.f : (1.f+.24f*Twilight+PrecipitationHaze)*(1.f-.78f*BasinAir)));
         const auto Silt=FMath::Lerp(Dust,FLinearColor(.82f,.442f,.145f),City*Daylight*.68f);
         Fog->SetFogInscatteringColor(Sandstorm ? Amber : Silt*Tint);
         if (auto* Veil=WindblownSand.Get())
@@ -365,7 +374,7 @@ void AFarmGameMode::Tick(float Delta)
             S->Minute=0;
             ++S->Day;
             if (S->Day>Deadline) break;
-            S->Weather=S->Day%3==1?TEXT("Clear"):S->Day%3==2?TEXT("Cloudy"):TEXT("Overcast");
+            S->SetWeather(FName(*(S->Day%3==1?FString(TEXT("Clear")):S->Day%3==2?FString(TEXT("Cloudy")):FString(TEXT("Overcast")))));
             S->DayChanged.Broadcast(S->Day);
         }
         if (Hazards) Hazards->AdvanceMinute(S->Day,S->Minute);

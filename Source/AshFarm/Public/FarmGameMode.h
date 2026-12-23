@@ -48,6 +48,7 @@ private:
     TWeakObjectPtr<class USkyAtmosphereComponent> Atmosphere;
     float DawnYaw=0.f;
     float DayIntensity=1;
+    TWeakObjectPtr<class AFarmWeatherVisuals> WeatherVisuals;
     float DaySkyIntensity=1;
     FLinearColor DaySkyLuminance;
     FLinearColor DayColor;
