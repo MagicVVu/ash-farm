@@ -135,6 +135,7 @@ bool AGreylineRover::Board(ACharacter* Visitor, bool bFirstPerson)
 {
     if (!CanBoard(Visitor)) return false;
     BoardingPoint = Visitor->GetActorLocation();
+    if (Aircraft()) LaunchPad = GetActorTransform();
     bWasHidden = Visitor->IsHidden();
     bHadCollision = Visitor->GetActorEnableCollision();
     Driver = Visitor;
@@ -223,6 +224,13 @@ bool AGreylineRover::Dismount(bool bForce)
     if (!Visitor || (!bForce && (!bLanded || FMath::Abs(Speed)>27.f))) return false;
     FVector Exit = BoardingPoint;
     if (!bForce && !FindExit(Exit)) return false;
+    if (bForce && Aircraft() && !bLanded)
+    {
+        // Extraction must not leave an unpiloted aircraft stranded in the sky.
+        SetActorTransform(LaunchPad, false, nullptr, ETeleportType::TeleportPhysics);
+        bLanded = true;
+        Clearance = 0.f;
+    }
     Visitor->SetActorLocation(Exit, false, nullptr, ETeleportType::TeleportPhysics);
     Visitor->SetActorHiddenInGame(bWasHidden);
     Visitor->SetActorEnableCollision(bHadCollision);

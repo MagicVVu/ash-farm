@@ -28,7 +28,17 @@ public:
     UFUNCTION(BlueprintCallable, Category="Combat") bool Cycle(int32 Step);
     UFUNCTION(BlueprintCallable, Category="Combat") bool Reload();
     UFUNCTION(BlueprintCallable, Category="Combat") bool UseMedkit();
-    UFUNCTION(BlueprintCallable, Category="Combat") bool ConsumeProvision(FName ResourceId);
+    // Both gauges measure reserves. A full stomach and full hydration read 100.
+    static constexpr float LowNeed = 25.f;
+    static constexpr float CriticalNeed = 10.f;
+    UFUNCTION(BlueprintPure, Category="Survival") float GetHunger() const { return float(Hunger); }
+    UFUNCTION(BlueprintPure, Category="Survival") float GetThirst() const { return float(Thirst); }
+    UFUNCTION(BlueprintPure, Category="Survival") float GetStamina() const { return Stamina; }
+    UFUNCTION(BlueprintPure, Category="Survival") float GetMaxStamina() const;
+    UFUNCTION(BlueprintPure, Category="Survival") bool IsExhausted() const { return bExhausted; }
+    UFUNCTION(BlueprintPure, Category="Survival") bool CanConsumeProvision(FName ResourceId) const;
+    UFUNCTION(BlueprintCallable, Category="Survival") bool ConsumeProvision(FName ResourceId);
+    void ExertForClimb(bool bVault);
     bool PackProvision(UAshFarmInventorySubsystem* Stock,FName ResourceId);
     bool ReceiveCare();
     int32 Loot(FName ResourceId, int32 Quantity);
@@ -76,9 +86,22 @@ private:
     int32 ShotSerial = 0;
     int32 Medkits = 2;
     float Health = 100.f;
+    // Fractions of a farm hour can be tiny at high frame rates.
+    UPROPERTY(Transient, BlueprintReadOnly, Category="Survival", meta=(AllowPrivateAccess="true"))
+    double Hunger = 100.;
+    UPROPERTY(Transient, BlueprintReadOnly, Category="Survival", meta=(AllowPrivateAccess="true"))
+    double Thirst = 100.;
+    UPROPERTY(Transient, BlueprintReadOnly, Category="Survival", meta=(AllowPrivateAccess="true"))
+    float Stamina = 100.f;
+    bool bExhausted = false;
+    float RestDelay = 0.f;
+    float HungerDamageTime = 0.f;
+    float ThirstDamageTime = 0.f;
+    void UpdateSurvival(float SimSeconds, float RealSeconds);
+    void SpendStamina(float Cost);
     float Invulnerability = 0.f;
     UFUNCTION() void HandleLanding(const FHitResult& Hit);
-    void ApplyInjury(float Damage);
+    void ApplyInjury(float Damage, bool bPhysical = true);
     float LandingTime = 0.f;
     float LandingDuration = 0.f;
     float DownTime = 0.f;

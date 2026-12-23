@@ -143,14 +143,17 @@ void AFarmPlayerController::ChooseSlot(int32 Slot)
         auto* Kit=GetExpeditionLoadout();
         if (!Kit) return;
         const auto& Food=FCitySupplyInfo::Get(ECitySupply(Slot-6));
-        const float Before=Kit->GetHealth();
+        const bool Drink=Food.Id=="Water";
+        const float Before=Drink?Kit->GetThirst():Kit->GetHunger();
         if (Kit->ConsumeProvision(Food.Id))
         {
             StartReach();
-            if (Terminal) Terminal->Notify(FString::Printf(TEXT("%s   +%g HP"),Food.Label,Kit->GetHealth()-Before));
+            const float After=Drink?Kit->GetThirst():Kit->GetHunger();
+            if (Terminal) Terminal->Notify(FString::Printf(TEXT("%s   +%.0f %s"),Food.Label,After-Before,
+                Drink?TEXT("water"):TEXT("food")));
         }
-        else if (Terminal) Terminal->Notify(Before>=100.f?TEXT("Health full"):
-            Kit->IsReloading()?TEXT("Finish reloading first"):TEXT("None in pack"));
+        else if (Terminal) Terminal->Notify(!Kit->GetCarryQuantity(Food.Id)?TEXT("None in pack"):
+            Kit->IsReloading()?TEXT("Finish reloading first"):Drink?TEXT("Fully hydrated"):TEXT("Already full"));
         return;
     }
     if (Slot>3) return;

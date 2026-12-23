@@ -77,7 +77,11 @@ void AFarmPlayerController::HandleJump()
     const FVector Forward=ExploreArm->GetForwardVector().GetSafeNormal2D();
     if ((IsInputKeyDown(EKeys::W) || FVector::DotProduct(GetPawn()->GetLastMovementInputVector(),Forward)>.4) && TryVault())
         return;
-    if (auto* Visitor = Cast<ACharacter>(GetPawn())) Visitor->Jump();
+    if (auto* Visitor = Cast<ACharacter>(GetPawn()); Visitor && Visitor->CanJump())
+    {
+        Visitor->Jump();
+        if (auto* Kit = GetExpeditionLoadout()) Kit->ExertForClimb(false);
+    }
 }
 
 void AFarmPlayerController::StopJump()
@@ -95,6 +99,8 @@ void AFarmPlayerController::HandleSpace()
 void AFarmPlayerController::HandleSprint()
 {
     if (bSprintBlocked || !CanTravel()) return;
+    if (!bJetpackActive)
+        if (const auto* Kit = GetExpeditionLoadout(); Kit && Kit->IsExhausted()) return;
     StopAim();
     bSprintRequested = true;
 }
@@ -199,7 +205,8 @@ void AFarmPlayerController::UpdateTravel(float DeltaSeconds)
     const bool bControl = CanTravel();
     const auto* Kit = GetExpeditionLoadout();
     const bool bLanding = !bJetpackActive && Kit && Kit->IsStaggered();
-    const bool bFast = bControl && bSprintRequested && !bAiming && !bLanding;
+    const bool bFast = bControl && bSprintRequested && !bAiming && !bLanding &&
+        (bJetpackActive || !Kit || !Kit->IsExhausted());
     if (bFast!=bSprinting || bLanding!=bStaggered)
     {
         bStaggered = bLanding;

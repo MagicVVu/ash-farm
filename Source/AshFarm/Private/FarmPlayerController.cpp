@@ -767,6 +767,29 @@ bool AFarmPlayerController::CanEnterRover() const
         && AGreylineRover::Nearby(Cast<ACharacter>(GetPawn()))!=nullptr;
 }
 
+void AFarmPlayerController::PrepareForKnockdown()
+{
+    // Hunger and thirst can incapacitate a player even while piloting or
+    // looking at a terminal. Release camera and movement before extraction.
+    CloseKit();
+    EndVault();
+    if (bJetpackActive) StopFlight(false);
+    if (IsDriving())
+    {
+        Rover->Dismount(true);
+        SetViewTarget(GetPawn());
+        DriveInput = FVector2D::ZeroVector;
+        bBrakeRequested = bVehicleShot = false;
+    }
+    if (Terminal)
+    {
+        const FName Page = Terminal->GetPage();
+        if (!Page.IsNone() && Page!="Pause" && Page!="Summary") Terminal->Command("Close");
+        else Terminal->Refresh();
+    }
+    SyncFirstPersonInput();
+}
+
 void AFarmPlayerController::ToggleRover()
 {
     if (IsVaulting()) return;

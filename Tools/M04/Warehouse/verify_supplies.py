@@ -36,6 +36,11 @@ def exercise():
     ui = pc.get_editor_property("terminal")
     pawn = unreal.GameplayStatics.get_player_pawn(world, 0)
     kit = pc.get_expedition_loadout()
+
+    def set_reserve(meter, value):
+        # A regular editor notification reconstructs the pawn and its camera.
+        kit.set_editor_property(meter, value, notify_mode=unreal.PropertyAccessChangeNotifyMode.NEVER)
+
     boom = pawn.get_component_by_class(unreal.SpringArmComponent)
     move = pawn.get_component_by_class(unreal.CharacterMovementComponent)
     half = pawn.capsule_component.get_scaled_capsule_half_height()
@@ -87,24 +92,40 @@ def exercise():
         name = FOOD[i].removeprefix("Food_")
         row = nearest(name, room)
         yield from pick(row, name, lambda: kit.get_carry_quantity(FOOD[i]) == 1)
-    check("full HP rejects drink", kit.consume_provision("Water"), False)
-    check("full HP keeps water", kit.get_carry_quantity("Water"), 1)
-    check("hurt", kit.take_hit(65., None), True)
-    yield from frames(38)
+    # Test the corresponding meter at its upper bound without depending on
+    # how long streaming the five pickup locations took.
+    for meter, item in (("thirst", "Water"), ("hunger", "Food_Apple")):
+        set_reserve(meter, 100.)
+        check("full " + meter + " disables slot", kit.can_consume_provision(item), False)
+        check("full " + meter + " rejects serving", kit.consume_provision(item), False)
+        check("kept " + item, kit.get_carry_quantity(item), 1)
+    set_reserve("thirst", 36.)
+    set_reserve("hunger", 58.)
+    check("drink at full HP", kit.get_health(), 100.)
+    check("water slot enabled", kit.can_consume_provision("Water"), True)
     yield from input_action(pc, "FarmKit")
     w, h = pc.get_viewport_size()
     unit = min(1.35, w/850, h/495)
     pc.set_mouse_location(round(w*.5 - 2*109*unit), round(h*.5 + 162*unit))
     yield from frames(6)
     photo("Provisions")
+    food, water = kit.get_hunger(), kit.get_thirst()
     yield from input_action(pc, "FarmSelect")
-    check("drink from kit", kit.get_health(), 40.)
+    # The world continues to run during the click.
+    check("drink from kit", abs(kit.get_thirst() - water - 35.) < .3, True)
+    check("water does not feed", abs(kit.get_hunger() - food) < .3, True)
     check("consumes one", kit.get_carry_quantity("Water"), 0)
-    for i, value in enumerate((8, 10, 15, 20), 1):
+    for i, value in enumerate((15, 20, 30, 40), 1):
+        set_reserve("hunger", 30.)
+        water = kit.get_thirst()
         hp = kit.get_health()
         check("eat " + FOOD[i], kit.consume_provision(FOOD[i]), True)
-        check("restore " + FOOD[i], kit.get_health(), hp + value)
+        check("restore " + FOOD[i], kit.get_hunger(), 30. + value)
+        check("no hydration " + FOOD[i], kit.get_thirst(), water)
+        check("no healing " + FOOD[i], kit.get_health(), hp)
         check("empty " + FOOD[i], kit.consume_provision(FOOD[i]), False)
+        if i == 1:
+            check("injure before other meals", kit.take_hit(65., None), True)
     yield from pick(nearest("Rifle", "police"), "Carbine", kit.has_rifle)
     ammo = nearest("Ammo556", "police")
     yield from pick(ammo, "Ammunition", lambda: kit.get_ammo() == ammo["count"])
@@ -185,8 +206,10 @@ def exercise():
     check("withdraw from ledger", kit.get_carry_quantity("Food_Apple"), 1)
     check("warehouse debited", store.get_quantity("Food_Apple"), prior)
     ui.command("Close")
+    set_reserve("hunger", 93.)
     check("repacked food usable", kit.consume_provision("Food_Apple"), True)
-    check("healing capped", kit.get_health(), 100.)
+    check("food capped", kit.get_hunger(), 100.)
+    check("food leaves injuries for medkits", kit.get_health(), 35.)
     yield from stop()
 
 

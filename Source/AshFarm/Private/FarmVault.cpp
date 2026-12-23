@@ -113,6 +113,7 @@ bool AFarmPlayerController::CanVault() const
 bool AFarmPlayerController::TryVault()
 {
     if (!SurveyWall(VaultTo,VaultCrest)) return false;
+    if (auto* Kit=GetExpeditionLoadout()) Kit->ExertForClimb(true);
     VaultFrom=GetPawn()->GetActorLocation();
     VaultDuration=FMath::Clamp(.48f+float(VaultCrest-VaultFrom.Z)*.002f,.58f,.87f);
     VaultPhase=0.f;

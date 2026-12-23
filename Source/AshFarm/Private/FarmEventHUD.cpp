@@ -10,6 +10,7 @@
 #include "NightWatch.h"
 #include "GameFramework/Pawn.h"
 
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -150,6 +151,75 @@ void AFarmEventHUD::ClearMaturityText()
 
 namespace
 {
+    constexpr float VitalWidth=468.f;
+
+    // The left instrument is shared by the walking HUD, the kit and the
+    // management views. Keep the 0..100 track visible when fatigue limits it.
+    void DrawVitals(const GreylineField::FPlate& Strip,const UExpeditionLoadoutComponent& Kit,
+                    bool ShowMedkit,bool InKit=false)
+    {
+        using namespace GreylineField;
+        const float HP=Kit.GetHealth(), Energy=Kit.GetStamina(), Cap=Kit.GetMaxStamina();
+        const float Food=Kit.GetHunger(), Water=Kit.GetThirst();
+        const bool Hungry=Food<=Kit.LowNeed, Thirsty=Water<=Kit.LowNeed;
+        const bool Critical=FMath::Min(Food,Water)<=Kit.CriticalNeed;
+        const auto Pulse=HP<=30?Danger:Aqua;
+        const auto Power=Kit.IsExhausted()?Danger:Leaf;
+        Strip.Block(0,0,VitalWidth,49,Ink);
+        for (float U : {120.f,255.f,359.f}) Strip.Block(U,9,1,30,Track);
+
+        Strip.Block(10,17,14,4,Pulse);
+        Strip.Block(15,12,4,14,Pulse);
+        if (ShowMedkit)
+        {
+            Strip.Label(FString::FromInt(FMath::CeilToInt(HP)),32,18,1.35f,Paper,0,39);
+            Strip.Key(TEXT("H"),76,10,Kit.GetMedkits()?Aqua:Muted);
+            Strip.Label(FString::FromInt(Kit.GetMedkits()),110,18,1.f,Paper,1,15);
+        }
+        else
+        {
+            Strip.Label(TEXT("HEALTH"),30,18,.89f,Paper,0,47);
+            Strip.Label(FString::FromInt(FMath::CeilToInt(HP)),110,18,1.15f,Paper,1,30);
+        }
+        Strip.Gauge(10,35,100,10,HP*.01f,Pulse);
+
+        Strip.Stroke(139,10,132,19,2.5f,Power);
+        Strip.Stroke(131,19,141,18,2.5f,Power);
+        Strip.Stroke(140,18,133,27,2.5f,Power);
+        Strip.Label(TEXT("STAMINA"),148,18,.89f,Paper,0,50);
+        const auto Charge=Cap<100.f?FString::Printf(TEXT("%d/%d"),FMath::CeilToInt(Energy),FMath::CeilToInt(Cap))
+            :FString::FromInt(FMath::CeilToInt(Energy));
+        Strip.Label(Charge,245,18,1.15f,Cap<100.f?Amber:Paper,1,44);
+        Strip.Gauge(130,35,115,10,Energy*.01f,Power);
+        if (Cap<100.f) Strip.Block(130+Cap*1.15f,33,2,8,Amber);
+
+        auto Need=[&](float U,float Width,float Value,bool Drink)
+        {
+            const auto Tint=Value<=Kit.CriticalNeed?Danger:Value<=Kit.LowNeed?Amber:Drink?Aqua:Paper;
+            if (Drink) Strip.Drop(U,10,Tint);
+            else Strip.Wheat(U,10,Tint);
+            Strip.Label(Drink?TEXT("WATER"):TEXT("FOOD"),U+19,18,.89f,Paper,0,Width-51);
+            Strip.Label(FString::FromInt(FMath::CeilToInt(Value)),U+Width,18,1.15f,Value<=Kit.LowNeed?Tint:Paper,1,29);
+            Strip.Gauge(U,35,Width,10,Value*.01f,Tint);
+        };
+        Need(265,84,Food,false);
+        Need(369,89,Water,true);
+
+        if (Hungry || Thirsty || Kit.IsExhausted())
+        {
+            const auto Tint=Critical?Danger:Amber;
+            const TCHAR* Condition=Hungry && Thirsty?TEXT("Hungry and thirsty"):Hungry?TEXT("Hungry"):TEXT("Thirsty");
+            const FString Warning=Hungry || Thirsty ? FString::Printf(TEXT("%s   /   %s"),Condition,
+                Critical?TEXT("Losing HP"):TEXT("Lower stamina")) : FString(TEXT("Exhausted   /   Rest to sprint"));
+            // The kit has space directly above its header. In the world, stay
+            // below the pickup notification and clear of the crosshair.
+            const float Top=InKit?-66.f:-27.f;
+            Strip.Block(255,Top,213,24,Ink);
+            Strip.Block(255,Top,3,24,Tint);
+            Strip.Label(Warning,265,Top+12,.96f,Tint,0,193);
+        }
+    }
+
     // Project the selection on the ground plane. Retain the view through the
     // middle of a crop or machine. A shelter preview also marks its height.
     void DrawFarmFootprint(AFarmEventHUD& HUD,const AFarmPlayerController& PC,float Scale)
@@ -226,14 +296,27 @@ void AFarmEventHUD::DrawHUD()
     if (!Venom.IsEmpty()) Banner(Venom,H*.087f,FLinearColor(.69f,.96f,.25f));
     else if (Siege) Banner(Siege->GetWarning(),H*.087f,GreylineField::Amber);
     Banner(PC->PlacementHint(),H*.73f,FLinearColor(.60f,.91f,.93f));
+    using GreylineField::FPlate;
+    const auto* Kit=PC->GetExpeditionLoadout();
+    const bool InTransit=PC->IsDriving() || PC->IsJetpackActive();
+    const float S=FMath::Clamp(FMath::Min(W/1100.f,H/625.f),.75f,1.65f);
+    const float DPI=UWidgetLayoutLibrary::GetViewportScale(this);
+    if (Kit && !Kit->IsDowned() && !PC->IsKitOpen())
+    {
+        // Leave the bottom centre for the management toolbar, vehicle speed,
+        // boarding and lift prompts. Slate offsets use the viewport DPI curve.
+        const bool OnFoot=PC->Exploring() && !InTransit;
+        const float Scale=FMath::Min3(S,W/1200.f,DPI*(OnFoot?1.78f:1.38f));
+        const float Bottom=OnFoot?H-21*S:H-105*DPI;
+        DrawVitals({*this,OnFoot?22*S:24*DPI,Bottom-49*Scale,Scale},*Kit,OnFoot);
+    }
     if (!PC->Exploring())
     {
         if (bHintsOpen)
         {
             // Keep well reserves separate from the sealed cans in the depot.
             // Lower corners stay clear of the central placement prompt.
-            const float Unit=FMath::Clamp(FMath::Min(W/1520.f,H/850.f),.57f,1.6f);
-            const GreylineField::FPlate Strip{*this,20.f*Unit,H-86.f*Unit,Unit};
+            const FPlate Strip{*this,24*DPI,H-90*DPI,DPI};
             if (!WaterText.IsEmpty())
             {
                 Strip.Block(0,0,184,39,GreylineField::Ink);
@@ -244,12 +327,9 @@ void AFarmEventHUD::DrawHUD()
         }
         if (!PC->IsIncapacitated()) return;
     }
-    const auto* Kit=PC->GetExpeditionLoadout();
-    if (!Kit || PC->IsDriving() || PC->IsJetpackActive()) return;
-    using GreylineField::FPlate;
+    if (!Kit || InTransit) return;
     const auto Ink=GreylineField::Ink, Cream=GreylineField::Paper, Mint=GreylineField::Aqua,
         Gold=GreylineField::Amber, Red=GreylineField::Danger, Quiet=GreylineField::Muted;
-    const float S=FMath::Clamp(FMath::Min(W/1100.f,H/625.f),.75f,1.65f);
     auto* Font=GEngine->GetLargeFont();
     auto TextAt=[&](const FString& Str, float Left, float Top, FLinearColor Tint, float Size, bool Center=false)
     {
@@ -284,11 +364,11 @@ void AFarmEventHUD::DrawHUD()
         float Unit;
         PC->KitTile(0,W,H,Unit);
         const FPlate Sheet{*this,X,Y,Unit};
-        Sheet.Block(-279,-125,558,326,Ink);
-        Sheet.Key(TEXT("04"),-269,-110,Gold,27);
-        Sheet.Label(TEXT("FIELD KIT"),-232,-102,1.28f,Cream);
-        Sheet.Label(TEXT("LMB   Select      RMB   Close"),268,-102,.91f,Quiet,1);
-        Sheet.Block(-269,-85,538,1,GreylineField::Track);
+        Sheet.Block(-279,-179,558,380,Ink);
+        Sheet.Key(TEXT("04"),-269,-166,Gold,27);
+        Sheet.Label(TEXT("FIELD KIT"),-232,-158,1.28f,Cream);
+        Sheet.Label(TEXT("LMB   Select      RMB   Close"),268,-158,.91f,Quiet,1);
+        DrawVitals({*this,X-269*Unit,Y-139*Unit,Unit*538.f/VitalWidth},*Kit,false,true);
         for (int32 I=0;I<6;++I)
         {
             // The full 174 x 70 stamp is the controller's click target.
@@ -329,25 +409,29 @@ void AFarmEventHUD::DrawHUD()
         const TCHAR* Names[]={TEXT("Timber"),TEXT("Scrap"),TEXT("Trophies")};
         for (int32 I=0;I<3;++I)
         {
-            const float U=I*99-199.f;
+            const float U=I*154-173.f;
             Sheet.Label(Names[I],U,105,.92f,Quiet);
-            Sheet.Label(FString::FromInt(Kit->GetCarryQuantity(Goods[I])),U+89,105,1.02f,Cream,1,40);
+            Sheet.Label(FString::FromInt(Kit->GetCarryQuantity(Goods[I])),U+134,105,1.02f,Cream,1,40);
         }
-        Sheet.Label(FString::Printf(TEXT("HP  %.0f / 100"),Kit->GetHealth()),269,105,.96f,Mint,1);
         for (int32 I=0;I<FCitySupplyInfo::FoodSlots;++I)
         {
             const auto& Food=FCitySupplyInfo::Get(ECitySupply(I));
             const int32 Count=Kit->GetCarryQuantity(Food.Id);
             const bool Focused=Hover==6+I;
-            const bool Usable=Count && Kit->GetHealth()<100.f && !Kit->IsReloading();
+            const bool Drink=ECitySupply(I)==ECitySupply::Water;
+            const bool Usable=Kit->CanConsumeProvision(Food.Id);
+            const auto Accent=Drink?Mint:GreylineField::Leaf;
             const auto Tile=PC->KitTile(6+I,W,H,Unit);
             const FPlate Slot{*this,float(Tile.X)-51*Unit,float(Tile.Y)-28*Unit,Unit};
             Slot.Block(0,0,102,56,Focused?GreylineField::Track:GreylineField::Slate);
-            Slot.Block(0,0,102,2,Focused?Gold:Usable?Mint:GreylineField::Track);
-            Slot.Label(Food.Label,7,16,1.f,Count?Cream:Quiet,0,88);
-            Slot.Label(FString::Printf(TEXT("x%d"),Count),7,39,.95f,Count?Gold:Quiet,0,34);
-            Slot.Label(Focused && Usable?(I==0?TEXT("Drink"):TEXT("Eat")):
-                FString::Printf(TEXT("+%d HP"),Food.Restore),95,39,.91f,Usable?Mint:Quiet,1,54);
+            Slot.Block(0,0,102,2,Focused?Gold:Usable?Accent:GreylineField::Track);
+            const FString Title=Focused && Usable ? FString::Printf(TEXT("%s %s"),Drink?TEXT("Drink"):TEXT("Eat"),Food.Label)
+                : FString(Food.Label);
+            Slot.Label(Title,7,16,1.f,Count?Cream:Quiet,0,88);
+            Slot.Label(FString::Printf(TEXT("x%d"),Count),7,39,.95f,Count?Gold:Quiet,0,30);
+            FString Effect=FString::Printf(TEXT("+%d %s"),Food.Restore,Drink?TEXT("Water"):TEXT("Food"));
+            if (Focused && !Usable) Effect=!Count?TEXT("Empty"):Kit->IsReloading()?TEXT("Reloading"):TEXT("Full");
+            Slot.Label(Effect,95,39,.91f,Usable?Accent:Quiet,1,56);
         }
         return;
     }
@@ -395,19 +479,7 @@ void AFarmEventHUD::DrawHUD()
     const bool Blade=Kit->GetWeapon()==EFieldWeapon::Knife;
     const bool Beam=Kit->GetWeapon()==EFieldWeapon::Laser;
     const bool Hot=Beam && Kit->IsOverheated();
-    const float HP=Kit->GetHealth();
     const float Bottom=H-21*S;
-    const auto Pulse=HP<=30?Red:Mint;
-    const FPlate Vitals{*this,22*S,Bottom-49*S,S};
-    Vitals.Block(0,0,163,49,Ink);
-    Vitals.Block(10,17,14,4,Pulse);
-    Vitals.Block(15,12,4,14,Pulse);
-    Vitals.Label(FString::FromInt(FMath::CeilToInt(HP)),32,18,1.45f,Cream);
-    Vitals.Key(TEXT("H"),82,10,Kit->GetMedkits()?Mint:Quiet);
-    Vitals.Label(TEXT("MED"),105,18,.82f,Quiet);
-    Vitals.Label(FString::FromInt(Kit->GetMedkits()),153,18,1.f,Cream,1,22);
-    Vitals.Gauge(10,35,143,10,HP*.01f,Pulse);
-
     const FPlate Belt{*this,W-238*S,Bottom-49*S,S};
     Belt.Block(0,0,216,49,Ink);
     FPlate{*this,Belt.X+9*S,Belt.Y+7*S,.96f*S}.Stencil(int32(Kit->GetWeapon()),Cream,Hot?Red:Gold);

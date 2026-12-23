@@ -15,11 +15,11 @@
 const FCitySupplyInfo& FCitySupplyInfo::Get(ECitySupply Kind)
 {
     static const FCitySupplyInfo Items[]={
-        {"Water",         TEXT("Water"),       5},
-        {"Food_Crackers", TEXT("Crackers"),    8},
-        {"Food_Apple",    TEXT("Apple"),      10},
-        {"Food_Bread",    TEXT("Bread"),      15},
-        {"Food_Rice",     TEXT("Rice meal"),  20},
+        {"Water",         TEXT("Water"),      35},
+        {"Food_Crackers", TEXT("Crackers"),   15},
+        {"Food_Apple",    TEXT("Apple"),      20},
+        {"Food_Bread",    TEXT("Bread"),      30},
+        {"Food_Rice",     TEXT("Rice meal"),  40},
         {"Weapon_Rifle",  TEXT("Carbine"),     0},
         {"Ammo_556",      TEXT("5.56 mm"),     0},
         {"Weapon_Laser",  TEXT("Laser cannon"),0}

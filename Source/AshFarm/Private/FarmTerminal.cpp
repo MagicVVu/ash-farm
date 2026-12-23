@@ -950,7 +950,11 @@ void UFarmTerminal::Refresh()
         Put(HAlign_Left,VAlign_Top,FMargin(24,PC->Exploring()?24:Dispatch && !Dispatch->Queue.IsEmpty()?213:187,0,0),
             Plate(Alert,Active?Amber:Ink,9));
     }
-    if (!Modal() && !Message.IsEmpty()) Put(HAlign_Left,VAlign_Bottom,FMargin(24,0,0,PC->Exploring()?175:132),Plate(Label(Message,15,Amber)));
+    if (!Modal() && !Message.IsEmpty())
+    {
+        const bool OnFoot=PC->Exploring() && !PC->IsDriving() && !PC->IsJetpackActive();
+        Put(HAlign_Left,VAlign_Bottom,FMargin(24,0,0,OnFoot?175:220),Plate(Label(Message,15,Amber)));
+    }
     if (!Modal() && PC->Exploring() && PC->GetPawn())
     {
         TWeakObjectPtr<AFarmPlayerController> VisitorPC(PC);
@@ -1363,9 +1367,13 @@ void UFarmTerminal::Refresh()
         CommandRow(TEXT("Left click"),TEXT("Fire to break glass. Knife: interact or strike."));
         CommandRow(TEXT("Right click"),TEXT("Toggle sights. Sprint to lower your weapon."));
         CommandRow(TEXT("E"),TEXT("Inspect, collect, use a gate or counter a Basin attack"));
-        CommandRow(TEXT("Middle click"),TEXT("Open kit. Click or use 1-4, R or H. Right click closes."));
+        CommandRow(TEXT("Middle click"),TEXT("Open kit. Click a serving to eat or drink."));
         CommandRow(TEXT("1–4  /  Wheel"),TEXT("Change weapon"));
         CommandRow(TEXT("R     H"),TEXT("Reload or use a medkit"));
+        Chapter(TEXT("Food and water"));
+        Add(Label(TEXT("Walking uses supplies. Sprinting uses more. Slow down to catch your breath."),14,Mist));
+        Add(Label(TEXT("At 25 or less, stamina drops and recovers more slowly. At 10 or less, you lose HP."),14,Mist));
+        Add(Label(TEXT("Press I and choose Pack 1 under Food or Water to carry a serving."),14,Mist));
         Chapter(TEXT("Road and air"));
         CommandRow(TEXT("G     F"),TEXT("Board or exit at rest. Switch driving view."));
         CommandRow(TEXT("WASD     Space"),TEXT("Drive and steer. Brake on the ground."));

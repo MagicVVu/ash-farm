@@ -138,6 +138,7 @@ public:
     void FarmMask();
     UFUNCTION(BlueprintPure,Category="Expedition|Combat")
     UExpeditionLoadoutComponent* GetExpeditionLoadout() const;
+    void PrepareForKnockdown();
 
     UFUNCTION(BlueprintCallable, Category = "Farm|Building")
     AFarmBuilding* BuildAt(FVector Location, FName RecipeId);

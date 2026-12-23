@@ -8,6 +8,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "FarmGameMode.h"
 #include "FarmPlayerController.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -85,6 +86,7 @@ void UExpeditionLoadoutComponent::PlayPickup() const { PlayCue(5); }
 void UExpeditionLoadoutComponent::TickComponent(float Seconds, ELevelTick Type, FActorComponentTickFunction* TickFunction)
 {
     Super::TickComponent(Seconds, Type, TickFunction);
+    const float SimSeconds = Seconds;
     // Field controls and basin encounters keep their real cadence at 2x/4x farm speed.
     Seconds /= FMath::Max(.01f, UGameplayStatics::GetGlobalTimeDilation(this));
     auto Decay = [Seconds](float& Time) { Time = FMath::Max(0.f, Time - Seconds); };
@@ -109,7 +111,79 @@ void UExpeditionLoadoutComponent::TickComponent(float Seconds, ELevelTick Type, 
         Decay(DownTime);
         if (DownTime == 0.f) Recover();
     }
+    else if (SimSeconds > 0.f) UpdateSurvival(SimSeconds, Seconds);
     AdvanceEffects(Seconds);
+}
+
+float UExpeditionLoadoutComponent::GetMaxStamina() const
+{
+    auto Penalty = [](float Reserve)
+    {
+        return Reserve > LowNeed ? 0.f : 12.f + 20.f * (1.f - Reserve / LowNeed);
+    };
+    return 100.f - Penalty(GetHunger()) - Penalty(GetThirst());
+}
+
+void UExpeditionLoadoutComponent::SpendStamina(float Cost)
+{
+    Stamina = FMath::Max(0.f, Stamina - Cost);
+    if (Stamina == 0.f) bExhausted = true;
+    RestDelay = 1.25f;
+}
+
+void UExpeditionLoadoutComponent::ExertForClimb(bool bVault)
+{
+    // Charged once at takeoff. Keep jumps available even when winded so
+    // the player can always climb out of a confined space.
+    const double Effort = bVault ? 1.5 : 1.;
+    Hunger = FMath::Max(0., Hunger - .12 * Effort);
+    Thirst = FMath::Max(0., Thirst - .20 * Effort);
+    SpendStamina(float(8. * Effort));
+}
+
+void UExpeditionLoadoutComponent::UpdateSurvival(float SimSeconds, float RealSeconds)
+{
+    const auto* PC = Expedition::ControllerFor(GetOwner());
+    const auto* Rules = GetWorld()->GetAuthGameMode<AFarmGameMode>();
+    if (!PC || !Rules || !Rules->GetRate()) return;
+
+    // Follow the same clock as crops, including rest and accelerated days.
+    // Only ground velocity counts towards distance. Lifts, respawns and
+    // vehicles can move the pawn several city blocks in a single frame.
+    const double Hours = SimSeconds * 24. / FMath::Max(1.f, Rules->DaySeconds);
+    const auto* Player = Cast<ACharacter>(GetOwner());
+    const auto* Move = Player ? Player->GetCharacterMovement() : nullptr;
+    const bool OnFoot = Move && Move->IsMovingOnGround() && !PC->IsDriving() && !PC->IsJetpackActive();
+    const double Speed = OnFoot ? Move->Velocity.Size2D() : 0.;
+    const bool Running = Speed > 10. && PC->IsSprinting() && !bExhausted;
+    const double Metres = Speed * .01 * SimSeconds;
+    const double Effort = Metres * (Running ? 2. : 1.);
+    Hunger = FMath::Max(0., Hunger - 5. * Hours - .0125 * Effort);
+    Thirst = FMath::Max(0., Thirst - 7.5 * Hours - .020 * Effort);
+
+    // Sprint and recovery use the control clock, like reloading. A recovery
+    // threshold prevents rapid on/off toggling while Shift is held.
+    const float Capacity = GetMaxStamina();
+    Stamina = FMath::Min(Stamina, Capacity);
+    if (Running) SpendStamina(6.f * RealSeconds);
+    else
+    {
+        const float Rest = FMath::Max(0.f, RealSeconds - RestDelay);
+        RestDelay = FMath::Max(0.f, RestDelay - RealSeconds);
+        Stamina = FMath::Min(Capacity, Stamina + Rest * 14.f * (Capacity / 100.f));
+        if (Stamina >= 25.f) bExhausted = false;
+    }
+
+    // Each need has its own damage clock. Eating must not postpone dehydration.
+    auto Pulses = [SimSeconds](double Reserve, float& Elapsed)
+    {
+        Elapsed = Reserve <= CriticalNeed ? Elapsed + SimSeconds : 0.f;
+        const int32 Count = FMath::FloorToInt(Elapsed / 5.f);
+        Elapsed -= Count * 5.f;
+        return Count;
+    };
+    const float Damage = 2.f * Pulses(Hunger, HungerDamageTime) + 3.f * Pulses(Thirst, ThirstDamageTime);
+    if (Damage > 0.f) ApplyInjury(Damage, false);
 }
 
 bool UExpeditionLoadoutComponent::CanAct() const
@@ -273,15 +347,17 @@ float UExpeditionLoadoutComponent::LandingKick() const
     return LandingDuration * 4.f * FMath::Sin(2.f * PI * Phase) * (1.f - Phase);
 }
 
-void UExpeditionLoadoutComponent::ApplyInjury(float Damage)
+void UExpeditionLoadoutComponent::ApplyInjury(float Damage, bool bPhysical)
 {
     Health = FMath::Max(0.f, Health - Damage);
-    Invulnerability = .8f;
+    // Metabolic damage does not grant protection against enemy attacks.
+    if (bPhysical) Invulnerability = .8f;
     DamageFlash = 1.f;
     if (IsDowned())
     {
         DownTime = 4.f;
         CancelAttacks();
+        if (auto* PC = Expedition::ControllerFor(GetOwner())) PC->PrepareForKnockdown();
         if (WeaponMesh) WeaponMesh->SetHiddenInGame(true);
         if (auto* Player = Cast<ACharacter>(GetOwner()))
         {
@@ -310,17 +386,28 @@ bool UExpeditionLoadoutComponent::PackProvision(UAshFarmInventorySubsystem* Stoc
     return true;
 }
 
+bool UExpeditionLoadoutComponent::CanConsumeProvision(FName ResourceId) const
+{
+    if (!CanAct() || IsReloading() || GetCarryQuantity(ResourceId) <= 0) return false;
+    // Avoid spending a whole portion on an invisible fraction of a point.
+    if (ResourceId == "Water") return Thirst <= 99.;
+    for (int32 I=1; I<FCitySupplyInfo::FoodSlots; ++I)
+        if (FCitySupplyInfo::Get(ECitySupply(I)).Id == ResourceId) return Hunger <= 99.;
+    return false;
+}
+
 bool UExpeditionLoadoutComponent::ConsumeProvision(FName ResourceId)
 {
-    if (!CanAct() || Health>=100.f || IsReloading()) return false;
-    int32* Held=Carry.Find(ResourceId);
-    if (!Held || *Held<=0) return false;
+    if (!CanConsumeProvision(ResourceId)) return false;
     for (int32 I=0;I<FCitySupplyInfo::FoodSlots;++I)
     {
         const auto& Food=FCitySupplyInfo::Get(ECitySupply(I));
         if (Food.Id!=ResourceId) continue;
-        if (--*Held==0) Carry.Remove(ResourceId);
-        Health=FMath::Min(100.f,Health+Food.Restore);
+        if (--Carry.FindChecked(ResourceId)==0) Carry.Remove(ResourceId);
+        const bool Drink = ECitySupply(I) == ECitySupply::Water;
+        double& Reserve = Drink ? Thirst : Hunger;
+        Reserve = FMath::Min(100., Reserve + Food.Restore);
+        if (Reserve > CriticalNeed) (Drink ? ThirstDamageTime : HungerDamageTime) = 0.f;
         return true;
     }
     return false;
@@ -379,6 +466,11 @@ void UExpeditionLoadoutComponent::Recover()
     CoolingDelay = 0.f;
     bOverheated = false;
     Health = 100.f;
+    Hunger = FMath::Max(50., Hunger);
+    Thirst = FMath::Max(50., Thirst);
+    Stamina = 100.f;
+    bExhausted = false;
+    RestDelay = HungerDamageTime = ThirstDamageTime = 0.f;
     Invulnerability = 3.f;
     SetWeaponHidden(bWeaponHidden);
 }

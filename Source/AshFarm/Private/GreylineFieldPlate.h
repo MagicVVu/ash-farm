@@ -8,7 +8,8 @@ namespace GreylineField
 {
     inline const FLinearColor Ink(.007f,.013f,.013f,.92f), Slate(.019f,.031f,.031f,.97f),
         Paper(.896f,.807f,.617f), Aqua(.227f,.552f,.521f), Amber(.831f,.397f,.082f),
-        Muted(.445f,.555f,.505f), Danger(1.f,.199f,.097f), Track(.075f,.11f,.107f);
+        Muted(.445f,.555f,.505f), Danger(1.f,.199f,.097f), Track(.075f,.11f,.107f),
+        Leaf=FColor::FromHex("BCD592FF");
 
     struct FPlate
     {
@@ -51,6 +52,29 @@ namespace GreylineField
                 Block(U+Pitch*I,V,Pitch-2,4,Track);
                 Block(U+Pitch*I,V,(Pitch-2)*FMath::Clamp(Level*Ticks-I,0.f,1.f),4,Color);
             }
+        }
+
+        // Condensed versions of the ledger's grain and water marks.
+        void Wheat(float U,float V,FLinearColor Color) const
+        {
+            Stroke(U+7,V,U+7,V+17,2,Color);
+            for (int I=0; I<3; ++I)
+            {
+                const float Top=V+1+4*I;
+                Stroke(U+1,Top,U+7,Top+4,2,Color);
+                Stroke(U+13,Top,U+7,Top+4,2,Color);
+            }
+        }
+
+        void Drop(float U,float V,FLinearColor Color) const
+        {
+            for (int D : {-1,1})
+            {
+                Stroke(U+7,V,U+7+D*6,V+10,2,Color);
+                Stroke(U+7+D*6,V+9,U+7+D*5,V+14,2,Color);
+                Stroke(U+7+D*5,V+14,U+7,V+16,2,Color);
+            }
+            Stroke(U+4,V+10,U+5,V+13,1.6f,Color);
         }
 
         // Shared silhouettes for the belt and the equipment sheet. Facing right.

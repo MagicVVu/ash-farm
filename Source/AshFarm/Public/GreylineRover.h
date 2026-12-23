@@ -101,6 +101,7 @@ private:
 
     TWeakObjectPtr<ACharacter> Driver;
     FVector BoardingPoint = FVector::ZeroVector;
+    FTransform LaunchPad;
     bool bWasHidden = false;
     bool bHadCollision = true;
     bool bCabin = false;
