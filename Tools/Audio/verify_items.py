@@ -143,9 +143,14 @@ def exercise():
         check(item + " consumed", kit.consume_provision(item), True)
         check(item + " audible", count(cue), before + 1)
         check(item + " removed", kit.get_carry_quantity(item), carried - 1)
-        if carried == 1:
+        if item == "Food_Apple":
+            for n in range(carried - 1):
+                kit.set_editor_property(meter, 40., notify_mode=unreal.PropertyAccessChangeNotifyMode.NEVER)
+                check(f"use starter apple {n+1}", kit.consume_provision(item), True)
+            check(item + " empty", kit.get_carry_quantity(item), 0)
+            before = count(cue)
             check(item + " empty rejected", kit.consume_provision(item), False)
-            check(item + " empty silent", count(cue), before + 1)
+            check(item + " empty silent", count(cue), before)
         yield from frames(12)
     check("damage before healing", kit.take_hit(25., None), True)
     yield from input_action(pc, "FarmHeal")

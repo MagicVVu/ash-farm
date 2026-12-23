@@ -64,6 +64,7 @@ def exercise():
     ok('starter ammunition',kit.get_ammo()==90 and kit.get_carry_quantity('Ammo_Rocket')==5)
     initial_water=kit.get_carry_quantity('Water')
     initial_materials=kit.get_carry_quantity('Materials')
+    initial_seeds=kit.get_carry_quantity('Seed_Carrot')
     yield from click_cache(cache)
     ok('cache adds 30 rounds',kit.get_ammo()==120)
     ok('water in hand',str(kit.get_held_item())=='Water' and kit.get_held_count()==5)
@@ -74,7 +75,7 @@ def exercise():
     yield from input_action(pc,'FarmGear2')
     ok('equip slot B',kit.get_weapon()==unreal.FieldWeapon.RIFLE)
     ok('city ammo in reserve',kit.get_magazine()==30 and kit.get_reserve()==90)
-    ok('carrot seeds in pack',kit.get_carry_quantity('Seed_Carrot')==2)
+    ok('cache adds two carrot seeds',kit.get_carry_quantity('Seed_Carrot')==initial_seeds+2)
 
     armory=next(a for a in caches if 'FarmArmory' in a.get_actor_label())
     yield from click_cache(armory)
@@ -136,8 +137,10 @@ def exercise():
     ok('maw defeated',not present() or maw.is_defeated())
     trophies=[a for a in actors(world,unreal.ExpeditionCache) if a.get_actor_label().startswith('Maw_Trophy_')]
     ok('one trophy cache',len(trophies)==1)
+    packed=kit.get_carry_quantity('Maw_Trophy')
+    ok('display trophy in pack',packed==1)
     yield from click_cache(trophies[0])
-    ok('trophy in pack',kit.get_carry_quantity('Maw_Trophy')==1)
+    ok('trophy in pack',kit.get_carry_quantity('Maw_Trophy')==packed+1)
     warehouses=actors(world,unreal.AshFarmWarehouse)
     ok('warehouse exists',len(warehouses)>0)
     warehouse=warehouses[0]
@@ -145,7 +148,7 @@ def exercise():
     yield from frames(8)
     pc.select_farm_actor(warehouse); pc.interact_with_selected(); yield from frames(2)
     stock=warehouse.get_inventory()
-    ok('trophy deposited',stock.get_quantity('Maw_Trophy')==1)
+    ok('trophies deposited',stock.get_quantity('Maw_Trophy')==packed+1)
     ok('pack trophy cleared',kit.get_carry_quantity('Maw_Trophy')==0)
     yield from stop()
     report['result']='PASS'

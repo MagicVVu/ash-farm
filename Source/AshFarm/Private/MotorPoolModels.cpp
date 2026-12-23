@@ -572,7 +572,7 @@ bool AGreylineRover::MakeShell()
     }
     for (int I=0;I<2;++I)
         Lamps[I]->SetRelativeLocation(V(Air?260:230,(I?1:-1)*(Air?22:86),Air?99:105));
-    Turret=Part(RootComponent,Cupola(Air),Air?V(169,0,54):V(2,0,166));
+    Turret=Part(Sprung,Cupola(Air),Air?V(169,0,54):V(2,0,166));
     Barrel=Part(Turret,Gun(Air),V::ZeroVector);
     Trail=Part(RootComponent,LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder")),V::ZeroVector);
     Blast=Part(RootComponent,LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere")),V::ZeroVector);

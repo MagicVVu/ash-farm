@@ -44,6 +44,11 @@ def exercise():
     check("starting cartridges",kit.get_carry_quantity("Ammo_556"),90)
     check("starting rockets",kit.get_carry_quantity("Ammo_Rocket"),5)
     check("starting bottles",kit.get_carry_quantity("Water"),6)
+    for food in ("Apple","Bread","Crackers","Rice"):
+        check("starter food "+food,kit.get_carry_quantity("Food_"+food),2)
+    for crop in ("Carrot","Cabbage","Potato","Corn","Beet"):
+        check("starter harvest "+crop,kit.get_carry_quantity("Crop_"+crop),2)
+        check("starter seeds "+crop,kit.get_carry_quantity("Seed_"+crop),2)
     unreal.GameplayStatics.set_global_time_dilation(world,1.0)
     clock=lambda: unreal.GameplayStatics.get_time_seconds(world)
 

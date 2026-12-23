@@ -123,6 +123,7 @@ def exercise():
         yield from interact()
 
     bed = (8541.89, -1813.75, 14), (8617.89, -1813.75, 56.7), (8598.89, -1813.75, 42.05)
+    crackers = quantity("Food_Crackers")
     yield from loot("Bedside", *bed, "Food_Crackers", cycle=True)
     yield from loot("Locker", (7401.99, -1098.50, 14), (7401.99, -983.50, 126),
                     (7401.99, -996.50, 111), "Water", door=True)
@@ -130,8 +131,9 @@ def exercise():
                     (1986, -2482, 87), "Seed_Carrot", count=2)
     check("district unloaded", len(nearby("SupplyDrawer", bed[1])), 0)
     prior = stock.get_quantity("Seed_Carrot")
+    seeds = quantity("Seed_Carrot")
     check("deposit seeds", pc.deposit_expedition_pack("Seed_Carrot"), True)
-    check("seed stock", stock.get_quantity("Seed_Carrot"), prior + 2)
+    check("seed stock", stock.get_quantity("Seed_Carrot"), prior + seeds)
     check("seed pack empty", kit.get_carry_quantity("Seed_Carrot"), 0)
     yield from loot("Maintenance", (2040, -940, 16), (1939, -940, 117),
                     (1952, -940, 102), "Medkit", door=True)
@@ -164,7 +166,7 @@ def exercise():
     yield from interact()
     photo("BedsideReturn")
     check("district retains pickup", len(opened_item(bed[2], "Food_Crackers")), 0)
-    check("no extra servings after return", quantity("Food_Crackers"), 2)
+    check("no extra servings after return", quantity("Food_Crackers"), crackers + 2)
     # Original dwelling clock is a separate interaction directly over this drawer.
     yield from loot("Clock", (1918, 1775, 12), (1999, 1775, 50),
                     (1980, 1775, 35.1), "Medkit")

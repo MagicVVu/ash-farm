@@ -105,6 +105,7 @@ def exercise():
     crop = str(plant(bed).get_editor_property("crop_row"))
     item = "Crop_" + crop
     amount = {"Carrot": 3, "Cabbage": 2}[crop]
+    packed = kit.get_carry_quantity(item)
     before = stock.get_quantity(item)
     yield from input_action(pc, "FarmInteract")
     check("full harvest held", [str(kit.get_held_item()), kit.get_held_count()], [item, amount])
@@ -122,7 +123,7 @@ def exercise():
     check("food restores hunger", kit.get_hunger() > 52., True)
     check("remaining portions", kit.get_held_count(), amount - 1)
     check("B packs the remainder", kit.press_slot(1), True)
-    check("backpack receives remainder", kit.get_carry_quantity(item), amount - 1)
+    check("backpack receives remainder", kit.get_carry_quantity(item), packed + amount - 1)
     check("free hand", kit.get_held_count(), 0)
 
     check("replant", bed.plant_seed("Carrot"), True)

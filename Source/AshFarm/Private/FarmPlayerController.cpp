@@ -435,14 +435,15 @@ void AFarmPlayerController::CombatProbe()
         if(!TrophyId.IsNone() && Cache->CacheId==TrophyId) { Trophy=Cache; ++Matching; }
     }
     Add(TEXT("one_trophy_cache"),Matching==1);
+    const int32 Packed=Kit ? Kit->GetCarryQuantity(TEXT("Maw_Trophy")) : 0;
     if(Trophy && Kit) IFarmInteractable::Execute_OnFarmInteracted(Trophy,this);
-    Add(TEXT("trophy_loot"),Kit && Kit->GetCarryQuantity(TEXT("Maw_Trophy"))==1);
+    Add(TEXT("trophy_loot"),Kit && Kit->GetCarryQuantity(TEXT("Maw_Trophy"))==Packed+1);
     AAshFarmWarehouse* Warehouse=nullptr;
     if (TActorIterator<AAshFarmWarehouse> It(GetWorld()); It) Warehouse = *It;
     auto* Inventory=GetGameInstance()?GetGameInstance()->GetSubsystem<UAshFarmInventorySubsystem>():nullptr;
     const int32 Previous=Inventory ? Inventory->GetQuantity(TEXT("Maw_Trophy")) : 0;
     if(Warehouse) IFarmInteractable::Execute_OnFarmInteracted(Warehouse,this);
-    Add(TEXT("trophy_deposit"),Inventory && Inventory->GetQuantity(TEXT("Maw_Trophy"))==Previous+1);
+    Add(TEXT("trophy_deposit"),Inventory && Inventory->GetQuantity(TEXT("Maw_Trophy"))==Previous+Packed+1);
     if (bReturnToMap && Exploring()) FarmExplore();
     const FString Path=FPaths::ProjectSavedDir()/TEXT("Combat/runtime-probe.json");
     if (!IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path),true) ||

@@ -4,6 +4,7 @@
 
 #include "AshFarmInventorySubsystem.h"
 #include "BasinEcology.h"
+#include "CitySupplies.h"
 #include "CombatTypes.h"
 #include "CityInfected.h"
 #include "Components/BoxComponent.h"
@@ -384,9 +385,19 @@ bool FExpeditionProvisionUse::RunTest(const FString& Parameters)
     auto* Kit = PC->GetExpeditionLoadout();
     if (!TestNotNull(TEXT("Loadout installed"), Kit)) return false;
 
+    for (int32 I=0; I<FCitySupplyInfo::FoodSlots; ++I)
+    {
+        const FName Id=FCitySupplyInfo::Food(I).Id;
+        TestEqual(*Id.ToString(), Kit->GetCarryQuantity(Id), Id=="Water"?6:2);
+    }
+    for (const TCHAR* Seed : {TEXT("Seed_Carrot"),TEXT("Seed_Cabbage"),TEXT("Seed_Potato"),
+                             TEXT("Seed_Corn"),TEXT("Seed_Beet")})
+        TestEqual(Seed, Kit->GetCarryQuantity(Seed), 2);
+    TestEqual(TEXT("Demo collection includes one trophy"), Kit->GetCarryQuantity("Maw_Trophy"), 1);
     TestFalse(TEXT("Full gauge prevents drinking from pack"), Kit->ConsumeProvision("Water"));
     TestTrue(TEXT("A bottle can go towards watering"), Kit->SpendBottle());
     TestTrue(TEXT("B stores held portions"), Kit->TakeInHand("Food_Bread",2) && Kit->PressSlot(1));
+    TestEqual(TEXT("Collected bread stacks with starting supplies"), Kit->GetCarryQuantity("Food_Bread"), 4);
     TestEqual(TEXT("Neither storage nor watering starts an animation"), Kit->GetConsumedSerial(), 0);
     TestTrue(TEXT("A eats last held apple"), Kit->TakeInHand("Food_Apple",1) && Kit->PressSlot(0));
     TestTrue(TEXT("Consumed ID survives clearing the hand"), Kit->GetHeldItem().IsNone()

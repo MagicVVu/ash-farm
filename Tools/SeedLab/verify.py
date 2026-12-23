@@ -131,9 +131,10 @@ def exercise():
         ui.command("TestClick_Collect")
         item = "Crop_" + row
         amount = [3, 4, 3][i]
+        packed = kit.get_carry_quantity(item)
         check("yield in hand " + row, [str(kit.get_held_item()), kit.get_held_count()], [item, amount])
         check("pack " + row, kit.press_slot(1), True)
-        check("packed crop " + row, kit.get_carry_quantity(item), amount)
+        check("packed crop " + row, kit.get_carry_quantity(item), packed + amount)
         ui.command("Close")
     yield from view((-2930, 888, 143), (-3100, 985, 87))
     yield from use(desk)

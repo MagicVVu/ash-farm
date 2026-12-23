@@ -68,22 +68,24 @@ AGreylineRover::AGreylineRover()
     Hull->SetGenerateOverlapEvents(false);
     Hull->SetCanEverAffectNavigation(false);
 
-    auto AddPart = [this](FName Name)
+    auto AddPart = [this](FName Name,USceneComponent* Parent)
     {
         auto* Part = CreateDefaultSubobject<UStaticMeshComponent>(Name);
-        Part->SetupAttachment(RootComponent);
+        Part->SetupAttachment(Parent);
         Part->SetCollisionProfileName(TEXT("NoCollision"));
         Part->SetGenerateOverlapEvents(false);
         Part->SetCanEverAffectNavigation(false);
         return Part;
     };
-    Body = AddPart(TEXT("Body"));
+    Sprung = CreateDefaultSubobject<USceneComponent>(TEXT("SprungFrame"));
+    Sprung->SetupAttachment(RootComponent);
+    Body = AddPart(TEXT("Body"),Sprung);
     for (const TCHAR* Name : {TEXT("WheelFL"), TEXT("WheelFR"), TEXT("WheelRL"), TEXT("WheelRR")})
-        Wheels.Add(AddPart(Name));
+        Wheels.Add(AddPart(Name,RootComponent));
     for (int Side : {-1,1})
     {
         auto* Lamp = CreateDefaultSubobject<USpotLightComponent>(Side < 0 ? TEXT("LampL") : TEXT("LampR"));
-        Lamp->SetupAttachment(RootComponent);
+        Lamp->SetupAttachment(Sprung);
         Lamp->SetRelativeLocationAndRotation(FVector(177,Side*49,96), FRotator(-8,Side*4,0));
         Lamp->SetIntensityUnits(ELightUnits::Candelas);
         Lamp->SetIntensity(520.f);
@@ -354,6 +356,9 @@ void AGreylineRover::Park()
         Ignition = UAshFarmFoley::At(this,RoverSound::Bank(Kind).Stop,Hull->GetComponentLocation(),.65f);
     SetTouchDrive(false,2);
     Speed = Steer = 0.f;
+    Heave=HeaveSpeed=0.f;
+    GradeLag=FRotator::ZeroRotator;
+    Sprung->SetRelativeTransform(FTransform::Identity);
     Climb=LiftSpeed=Flash=Confirmation=0.f;
     Sighted.Reset();
     bTrigger=false;
@@ -412,6 +417,7 @@ bool AGreylineRover::FitTerrain(FVector& Origin, FRotator& Pose, bool bInitial)
             && !Hit.bStartPenetrating && Hit.ImpactNormal.Z >= .68;
     };
     FVector Patch[4];
+    FVector SurfaceNormal=FVector::ZeroVector;
     for (int i=0; i<4; ++i)
     {
         const FVector Scale = Kind==EGreylineDrive::Bike ? FVector(79./116.,9./85.,1)
@@ -420,6 +426,7 @@ bool AGreylineRover::FitTerrain(FVector& Origin, FRotator& Pose, bool bInitial)
         if (!bInitial) Expected.Z += Suspension[i]*GetActorUpVector().Z;
         FHitResult Hit;
         const bool bContact = ReadRoad(Expected,Hit);
+        if (bContact) SurfaceNormal+=Hit.ImpactNormal;
         if (bContact) Patch[i] = Hit.ImpactPoint;
         if (bContact && (bInitial || Expected.Z-Hit.ImpactPoint.Z<=19.)) continue;
         // At a joint between separate FBX slabs a ray can miss both triangles
@@ -488,7 +495,37 @@ bool AGreylineRover::FitTerrain(FVector& Origin, FRotator& Pose, bool bInitial)
     }
 
     for (int i=0; i<4; ++i) Suspension[i] = Compression[i];
+    if (!bInitial && !Aircraft())
+    {
+        // Subtract travel along the road itself. A constant grade contributes
+        // nothing, while crossing either edge of a kerb compresses the springs.
+        const float Rise=SurfaceNormal.Z>0. ? FVector::DotProduct(Origin-GetActorLocation(),SurfaceNormal)/SurfaceNormal.Z : 0.;
+        const float Travel=Kind==EGreylineDrive::Tank ? 1.8f : Kind==EGreylineDrive::Bike ? 2.4f : 3.2f;
+        Heave=FMath::Clamp(Heave-.76f*Rise,-Travel,Travel);
+        // Smooth axle attitude without adding any angular rebound or yaw lag.
+        const FRotator Change=(GetActorRotation()-Pose).GetNormalized();
+        const double PitchLimit=FMath::RadiansToDegrees(2./(Street?Street->HalfBase:116.));
+        GradeLag.Pitch=FMath::Clamp(GradeLag.Pitch+Change.Pitch,-PitchLimit,PitchLimit);
+        GradeLag.Roll=FMath::Clamp(GradeLag.Roll+Change.Roll,-1.,1.);
+    }
     return true;
+}
+
+void AGreylineRover::SettleRide(float Dt)
+{
+    // Integrate at the same bounded substeps as steering, including the last
+    // few frames after braking or a blocked sweep. Only the frame moves.
+    const float Rate=Kind==EGreylineDrive::Tank ? 30.f : Kind==EGreylineDrive::Bike ? 26.f : 22.f;
+    HeaveSpeed-=Rate*(Rate*Heave+1.35f*HeaveSpeed)*Dt;
+    Heave+=HeaveSpeed*Dt;
+    if (FMath::Abs(Heave)<.001f && FMath::Abs(HeaveSpeed)<.025f) Heave=HeaveSpeed=0.f;
+    GradeLag*=FMath::Exp(-Rate*Dt);
+    if (GradeLag.IsNearlyZero(.001)) GradeLag=FRotator::ZeroRotator;
+}
+
+const FTransform& AGreylineRover::CabinFrame() const
+{
+    return Sprung->GetComponentTransform();
 }
 
 void AGreylineRover::PoseWheels()
@@ -677,7 +714,16 @@ void AGreylineRover::Drive(float Dt, float Throttle, float Turn, bool bBrake)
     const float PreviousSteer = Steer;
     const float PreviousSpeed = Speed, PreviousLift = LiftSpeed;
     for (int32 StepIndex=0; StepIndex<Count; ++StepIndex)
+    {
         Step(Dt/Count, Throttle, Turn, bBrake);
+        if (!Aircraft()) SettleRide(Dt/Count);
+    }
+    if (!Aircraft())
+    {
+        const FQuat Road=GetActorQuat();
+        Sprung->SetRelativeLocationAndRotation(Road.UnrotateVector(FVector(0,0,Heave)),
+            Road.Inverse()*(GetActorRotation()+GradeLag).Quaternion());
+    }
     UpdateEngine(Dt,PreviousSpeed,PreviousLift,bBrake?0.f:Throttle,Turn,bDisabled);
     const bool bMoved = !Before.Equals(GetActorTransform());
     if (bMoved || PreviousSteer!=Steer) PoseWheels();
@@ -765,14 +811,14 @@ void AGreylineRover::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 {
     if (bCabin)
     {
-        OutResult.Location = GetActorTransform().TransformPosition(Street?Street->Eye:Armed()?FVector(0,0,Aircraft()?228:246):
+        OutResult.Location = CabinFrame().TransformPosition(Street?Street->Eye:Armed()?FVector(0,0,Aircraft()?228:246):
             Kind==EGreylineDrive::Bike?FVector(14,0,164):FVector(1,-36,150));
-        OutResult.Rotation = (GetActorQuat() * FRotator((Street?-9:Armed()?-4:-12) + LookPitch,LookYaw,0).Quaternion()).Rotator();
+        OutResult.Rotation = (CabinFrame().GetRotation() * FRotator((Street?-9:Armed()?-4:-12) + LookPitch,LookYaw,0).Quaternion()).Rotator();
         OutResult.FOV = Armed()?60.f:100.f;
         return;
     }
     const double FocusZ=Street?Street->Size.Z*.84:Armed()?285.:130.;
-    const FVector Focus = GetActorLocation() + FVector(0,0,FocusZ) + GetActorForwardVector()*75;
+    const FVector Focus = CabinFrame().TransformPosition(FVector(75,0,0)) + FVector(0,0,FocusZ);
     FRotator Look((Aircraft()?-19:Armed()?-5:-20) + LookPitch, GetActorRotation().Yaw + LookYaw, 0);
     FCollisionQueryParams Query(SCENE_QUERY_STAT(RoverCamera), false, this);
     if (Driver.IsValid()) Query.AddIgnoredActor(Driver.Get());

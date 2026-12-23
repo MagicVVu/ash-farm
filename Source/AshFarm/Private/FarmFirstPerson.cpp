@@ -33,6 +33,10 @@ namespace FieldView
     static_assert(FieldWeapons::Count==Grip && UE_ARRAY_COUNT(Parts)+Grip==Count);
     const FVector Hip[]={{39,19,-17},{39,17,-23},{42,22,-26},{40,18,-26},{42,15,-16}};
     constexpr float Zoom[]={WalkFov,64.f,56.f,61.f,70.f};
+    FTransform RestPose(double Side)
+    {
+        return FTransform(FRotator(-4,-22*Side,17*Side),FVector(35,20*Side,-23));
+    }
     float Bell(float T)
     {
         const float S=FMath::Sin(PI*FMath::Clamp(T,0.f,1.f));
@@ -388,9 +392,9 @@ void AFarmPlayerController::TickFieldView(float Dt)
             ViewParts[Index]->SetRelativeTransform(Pose);
             ViewParts[Index]->SetVisibility(true);
         };
-        Present(RestL,Hands.Left,FTransform(FRotator(15,11,-17),FVector(34,-18,-22)));
+        Present(RestL,Hands.Left,RestPose(-1));
         Present(Eating?Grip:RestR,Hands.Right,Eating ? FTransform(FRotator(-4,-16,3),FVector(42,16,-13)) :
-            FTransform(FRotator(15,-11,17),FVector(34,18,-22)));
+            RestPose(1));
         if (Eating)
         {
             CitySupplyArt::InHand(HandProvision,Gesture.Provision(),Gesture.BottleOpen());
@@ -443,9 +447,11 @@ void AFarmPlayerController::TickFieldView(float Dt)
         const float Reach=Bell(ReachTime/.49f);
         auto* Palm=ViewParts[Reach>.12f?Left:RestL].Get();
         Palm->SetVisibility(true);
-        Palm->SetRelativeLocationAndRotation(FVector(34+Reach*15,-18+Reach*8,-22+Reach*13),FRotator(15,11,-17));
+        FTransform Reaching;
+        Reaching.Blend(RestPose(-1),FTransform(FRotator(15,11,-17),FVector(49,-10,-9)),Reach);
+        Palm->SetRelativeTransform(Reaching);
         ViewParts[RestR]->SetVisibility(!Holding);
-        ViewParts[RestR]->SetRelativeLocationAndRotation(FVector(34,18,-22),FRotator(15,-11,17));
+        ViewParts[RestR]->SetRelativeTransform(RestPose(1));
         ViewParts[Grip]->SetVisibility(Holding);
         HandProvision->SetVisibility(Holding);
         if (Holding)

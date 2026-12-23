@@ -519,11 +519,18 @@ namespace FieldPack
                 P.Text(FString::Printf(TEXT("x%d"),N),X+38,374,14,N?Amber:Dim);
             }
             P.Box(302,404,474,72,Recess);
-            P.Text(TEXT("Seeds"),316,424,12,Mist);
-            P.Text(TEXT("Trophies"),762,424,12,Mist,1);
-            P.Text(FString::Printf(TEXT("Carrot   %d       Cabbage   %d"),
-                Kit.GetCarryQuantity("Seed_Carrot"),Kit.GetCarryQuantity("Seed_Cabbage")),316,454,13,Cream,0,315);
-            P.Text(FString::FromInt(Kit.GetCarryQuantity("Maw_Trophy")),762,454,13,Cream,1);
+            P.Text(TEXT("Seeds"),312,440,12,Mist);
+            constexpr const TCHAR* Seeds[]={TEXT("Seed_Carrot"),TEXT("Seed_Cabbage"),TEXT("Seed_Potato"),
+                                            TEXT("Seed_Corn"),TEXT("Seed_Beet")};
+            for (int32 I=0;I<int32(UE_ARRAY_COUNT(Seeds));++I)
+            {
+                const float X=395+65.f*I;
+                P.Text(FCitySupplyInfo::Food(FCitySupplyInfo::Rations+I).Label,X,425,11,Mist,.5f,61);
+                P.Text(FString::FromInt(Kit.GetCarryQuantity(Seeds[I])),X,454,13,Cream,.5f);
+            }
+            P.Box(692,414,1,52,Edge);
+            P.Text(TEXT("Trophies"),734,425,11,Mist,.5f,72);
+            P.Text(FString::FromInt(Kit.GetCarryQuantity("Maw_Trophy")),734,454,13,Cream,.5f);
         }
     };
 

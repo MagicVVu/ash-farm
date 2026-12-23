@@ -74,9 +74,11 @@ def exercise():
             check(name+" stowed", kit.is_holstered(), True)
         for resource, name, samples in (("Water", "Drink", 41), ("Food_Apple", "Apple", 30),
                                          ("Crop_Corn", "Corn", 36)):
+            packed = kit.get_carry_quantity(resource)
             check(name+" taken", kit.take_in_hand(resource, 1), True)
             hand("A", samples)
             check(name+" last serving", kit.get_held_count(), 0)
+            check(name+" keeps packed servings", kit.get_carry_quantity(resource), packed)
             yield from screenshot(ui, name)
             hand("Idle", 72)
         truck = pc.get_rover()

@@ -52,6 +52,7 @@ public:
     bool Dismount(bool bForce = false);
     bool Occupied() const { return Driver.IsValid(); }
     bool InCabin() const { return bCabin; }
+    const FTransform& CabinFrame() const;
     float SpeedKmh() const { return Speed * .036f; }
     void SetCabin(bool bEnable);
     void PoseCabinHands(const struct FFarmHandGesture& Gesture);
@@ -114,12 +115,15 @@ private:
     bool FindExit(FVector& Exit) const;
     void Park();
     void PoseWheels();
+    void SettleRide(float Dt);
     float CruiseSpeed() const;
     float MaxForwardSpeed() const;
     void Step(float Dt, float Throttle, float Turn, bool bBrake);
 
     UPROPERTY(Transient)
     TObjectPtr<UBoxComponent> Hull;
+    UPROPERTY(Transient)
+    TObjectPtr<USceneComponent> Sprung;
     UPROPERTY(Transient)
     TObjectPtr<UStaticMeshComponent> Body;
     UPROPERTY(Transient)
@@ -144,4 +148,6 @@ private:
     float PanHold = 0.f;
     float Spin[4]{};
     float Suspension[4]{};
+    float Heave=0.f, HeaveSpeed=0.f;
+    FRotator GradeLag=FRotator::ZeroRotator;
 };

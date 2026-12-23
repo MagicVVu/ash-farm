@@ -73,6 +73,7 @@ def exercise():
 
     pc.select_farm_actor(beds[0])
     water = pack.get_carry_quantity("Water")
+    carrots = pack.get_carry_quantity("Crop_Carrot")
     ui.command("TestClick_Irrigate")
     check("one bottle per watering", pack.get_carry_quantity("Water"), water-1)
     beds[0].set_editor_property("debug_growth_seconds", 10000)
@@ -80,7 +81,7 @@ def exercise():
     ui.command("Collect")
     check("picked carrots", [str(pack.get_held_item()), pack.get_held_count()], ["Crop_Carrot", 3])
     check("store crop", pack.press_slot(1), True)
-    check("carrots in pack", pack.get_carry_quantity("Crop_Carrot"), 3)
+    check("carrots in pack", pack.get_carry_quantity("Crop_Carrot"), carrots + 3)
     check("harvest cleared bed", beds[0].get_editor_property("current_plant") is None, True)
     check("radio selection", pc.select_farm_actor(station), True)
     check("radio opens seeds", str(ui.get_page()), "Stock")

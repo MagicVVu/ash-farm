@@ -21,6 +21,18 @@
 #include "Materials/MaterialInterface.h"
 #include "MotionControllerComponent.h"
 
+namespace
+{
+    FTransform RelaxedWrist(bool bLeft)
+    {
+        // Rest meshes pivot at the cuff. Rotate around the heel of the palm,
+        // with the sleeves running back to the sides rather than between the knees.
+        // The whole offset follows the grip's orientation, including wrist roll.
+        const FQuat Tilt = FRotator(-18.,bLeft ? 14. : -14.,0.).Quaternion();
+        return FTransform(Tilt,FVector(-3,0,-1.5) - Tilt.RotateVector(FVector(5,0,0)));
+    }
+}
+
 void UFarmVRRig::Start(AFarmPlayerController& Controller, ACharacter& Body)
 {
     PC = &Controller;
@@ -208,8 +220,8 @@ void UFarmVRRig::BuildHands()
 
     LeftHand = Item(Left, TEXT("RestL"));
     RightHand = Item(Right, TEXT("RestR"));
-    for (auto* Hand : {LeftHand.Get(), RightHand.Get()})
-        Hand->SetRelativeLocation(FVector(-8,0,0));
+    LeftHand->SetRelativeTransform(RelaxedWrist(true));
+    RightHand->SetRelativeTransform(RelaxedWrist(false));
     // Keep the gun at the grip position but use the Touch aim orientation.
     Grip = Item(Aim, TEXT("GripR"));
     Provision=Mesh(Grip,TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -299,9 +311,8 @@ void UFarmVRRig::UpdateHands(bool bLeft, bool bRight)
         Result.Blend(A,B,T);
         return Result;
     };
-    const FTransform Wrist(FVector(-8,0,0));
-    const auto LeftPose = Blend(Wrist*Left->GetComponentTransform(), Hands.Left*Head, Hands.Weight);
-    const auto RightPose = Blend(Wrist*Right->GetComponentTransform(), Hands.Right*Head, Hands.Weight);
+    const auto LeftPose = Blend(RelaxedWrist(true)*Left->GetComponentTransform(), Hands.Left*Head, Hands.Weight);
+    const auto RightPose = Blend(RelaxedWrist(false)*Right->GetComponentTransform(), Hands.Right*Head, Hands.Weight);
     const int32 Slot = bRight && Kit && !Gesture.Active() ? Motion.Visible : INDEX_NONE;
     const bool Armed = Slot != INDEX_NONE;
     const bool Eating = !Gesture.Provision().IsNone();
@@ -356,9 +367,10 @@ void UFarmVRRig::UpdateHands(bool bLeft, bool bRight)
     LeftHand->SetVisibility(bLeft && Assist<.7f);
     Support->SetVisibility(bLeft && Assist>=.7f);
     const auto Target = Blend(FTransform(FVector(Gun.SupportX,0,0)),Reload.Left,Reload.Reach);
-    const auto Palm = Blend(FTransform(FVector(8,0,0))*LeftPose,Target*Grip->GetComponentTransform(),Assist);
+    const FTransform CuffToPalm(FVector(8,0,0));
+    const auto Palm = Blend(CuffToPalm*LeftPose,Target*Grip->GetComponentTransform(),Assist);
     if (Assist>=.7f) Support->SetWorldTransform(Palm);
-    else LeftHand->SetWorldTransform(Wrist*Palm);
+    else LeftHand->SetWorldTransform(CuffToPalm.Inverse()*Palm);
     Flash->SetVisibility(Armed && Motion.Age < .046f && Weapon!=EFieldWeapon::Knife);
     if (Flash->IsVisible()) Flash->SetRelativeLocation(Gun.Muzzle);
 }

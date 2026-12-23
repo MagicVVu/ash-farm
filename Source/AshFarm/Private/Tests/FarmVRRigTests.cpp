@@ -73,6 +73,20 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
         Rig->RightHand->GetStaticMesh() && Rig->RightHand->GetStaticMesh()->GetFName()=="SM_FP_RestR");
     TestTrue(TEXT("OpenXR pose sources"),Rig->Left->MotionSource=="LeftGrip" &&
         Rig->Right->MotionSource=="RightGrip" && Rig->Aim->MotionSource=="RightAim");
+    const auto LeftRest=Rig->LeftHand->GetRelativeTransform();
+    const auto RightRest=Rig->RightHand->GetRelativeTransform();
+    TestTrue(TEXT("Relaxed knuckles hang below both grips"),
+        LeftRest.TransformPosition(FVector(9,0,0)).Z < -2. &&
+        RightRest.TransformPosition(FVector(9,0,0)).Z < -2.);
+    TestTrue(TEXT("Cuffs sit outside the palms"),LeftRest.GetLocation().Y<0 && RightRest.GetLocation().Y>0);
+    Rig->Left->SetRelativeRotation(FRotator(-24,32,-49));
+    Rig->Right->SetRelativeRotation(FRotator(23,-14,61));
+    Rig->UpdateHands(true,true);
+    TestTrue(TEXT("Wrist rotation follows each grip independently"),
+        Rig->LeftHand->GetRelativeTransform().Equals(LeftRest,.001) &&
+        Rig->RightHand->GetRelativeTransform().Equals(RightRest,.001));
+    Rig->Left->SetRelativeRotation(FRotator::ZeroRotator);
+    Rig->Right->SetRelativeRotation(FRotator::ZeroRotator);
     TestTrue(TEXT("World body hidden"),bool(Body->GetMesh()->bOwnerNoSee));
     TestFalse(TEXT("Standing VR releases movement plane"),bool(Move->bConstrainToPlane));
     Rig->Eyes->SetRelativeLocation(FVector(22,-12,166));
@@ -200,7 +214,7 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     Touch.B=true;
     Frame();
     TestTrue(TEXT("B stores remaining food"), !Kit->GetHeldCount() && Kit->IsHolstered() &&
-        Kit->GetCarryQuantity("Food_Bread")==1);
+        Kit->GetCarryQuantity("Food_Bread")==3);
     TestTrue(TEXT("Packing cancels the food pose"),!PC->Gesture.Active() && !Rig->Provision->IsVisible());
     Touch.B=false;
     const float WalkingSpeed = Move->MaxWalkSpeed;

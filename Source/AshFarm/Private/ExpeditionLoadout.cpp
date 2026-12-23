@@ -67,8 +67,18 @@ void UExpeditionLoadoutComponent::BeginPlay()
     Super::BeginPlay();
     if (auto* Player = Cast<ACharacter>(GetOwner()))
         Player->LandedDelegate.AddUniqueDynamic(this, &UExpeditionLoadoutComponent::HandleLanding);
-    // The six established plots each need one last bottle before the first harvest.
-    Carry.Add("Water",6);
+    // Keep the starter supplies on the player. The six established plots
+    // each need a bottle. Packing seeds does not advance lab research.
+    for (int32 I=0; I<FCitySupplyInfo::FoodSlots; ++I)
+    {
+        const FName Id=FCitySupplyInfo::Food(I).Id;
+        Carry.Add(Id,Id=="Water"?6:2);
+    }
+    for (const TCHAR* Seed : {TEXT("Seed_Carrot"),TEXT("Seed_Cabbage"),TEXT("Seed_Potato"),
+                             TEXT("Seed_Corn"),TEXT("Seed_Beet")})
+        Carry.Add(Seed,2);
+    // Include a display trophy without advancing the encounter or spawning a cache.
+    Carry.Add("Maw_Trophy",1);
     RecoveryPoint = GetOwner()->GetActorTransform();
     // Main replaces and translates the moving floor after BeginPlay. Wait for
     // CharacterMovement to resolve its base before recording the courtyard.

@@ -96,19 +96,19 @@ def exercise():
         return (kit.get_slot_weapon(0), kit.get_slot_weapon(1), kit.is_holstered(),
                 kit.get_ammo(), kit.get_carry_quantity("Ammo_Rocket"))
 
-    opening_water=kit.get_carry_quantity("Water")
+    opening = {item: kit.get_carry_quantity(item) for item in FOOD}
     market = nearest("Rice", "Market", 1)
     for i, room in enumerate(("Purifier", "Dorm", "Market", "Kitchen", "Market")):
         name = FOOD[i].removeprefix("Food_")
         row = nearest(name, room, 1)
-        yield from pick(row, name, lambda: kit.get_carry_quantity(FOOD[i]) == (opening_water+1 if i==0 else 1))
+        yield from pick(row, name, lambda: kit.get_carry_quantity(FOOD[i]) == opening[FOOD[i]] + 1)
     # Test the corresponding meter at its upper bound without depending on
     # how long streaming the five pickup locations took.
     for meter, item in (("thirst", "Water"), ("hunger", "Food_Apple")):
         set_reserve(meter, 100.)
         check("full " + meter + " disables slot", kit.can_consume_provision(item), False)
         check("full " + meter + " rejects serving", kit.consume_provision(item), False)
-        check("kept " + item, kit.get_carry_quantity(item), opening_water+1 if item=="Water" else 1)
+        check("kept " + item, kit.get_carry_quantity(item), opening[item] + 1)
     set_reserve("thirst", 36.)
     set_reserve("hunger", 58.)
     check("drink at full HP", kit.get_health(), 100.)
@@ -122,7 +122,7 @@ def exercise():
     # The world continues to run during the click.
     check("drink from kit", abs(kit.get_thirst() - water - 35.) < .3, True)
     check("water does not feed", abs(kit.get_hunger() - food) < .3, True)
-    check("consumes one", kit.get_carry_quantity("Water"), opening_water)
+    check("consumes one", kit.get_carry_quantity("Water"), opening["Water"])
     for i, value in enumerate((15, 20, 30, 40), 1):
         set_reserve("hunger", 30.)
         water = kit.get_thirst()
@@ -131,6 +131,11 @@ def exercise():
         check("restore " + FOOD[i], kit.get_hunger(), 30. + value)
         check("no hydration " + FOOD[i], kit.get_thirst(), water)
         check("no healing " + FOOD[i], kit.get_health(), hp)
+        check("one serving spent " + FOOD[i], kit.get_carry_quantity(FOOD[i]), opening[FOOD[i]])
+        for n in range(opening[FOOD[i]]):
+            set_reserve("hunger", 30.)
+            check(f"use starter {FOOD[i]} {n+1}", kit.consume_provision(FOOD[i]), True)
+        check("none left " + FOOD[i], kit.get_carry_quantity(FOOD[i]), 0)
         check("empty " + FOOD[i], kit.consume_provision(FOOD[i]), False)
         if i == 1:
             check("injure before other meals", kit.take_hit(65., None), True)
@@ -157,7 +162,7 @@ def exercise():
     check("upstairs stays collected", displayed(upper["xyz"]), False)
     yield from face(market)
     check("ground stays collected", displayed(market["xyz"]), False)
-    yield from pick(nearest("Water", " fire "), "FireStation", lambda: kit.get_carry_quantity("Water") == opening_water+1)
+    yield from pick(nearest("Water", " fire "), "FireStation", lambda: kit.get_carry_quantity("Water") == opening["Water"]+1)
 
     # Both the lift and the shelf are in range. E follows the item prompt
     # only while aimed at the shelf, then reverts to the lift.

@@ -189,10 +189,11 @@ def exercise():
     check("menus leave stock untouched", snapshot("closing")["items"], after["items"])
 
     # A crop taken from storage and one picked directly enter the same pack.
+    carrots = pack.get_carry_quantity("Crop_Carrot")
     click("Stock")
     click("Harvest")
     click("Pack_Crop_Carrot")
-    check("warehouse crop packed", pack.get_carry_quantity("Crop_Carrot"), 1)
+    check("warehouse crop packed", pack.get_carry_quantity("Crop_Carrot"), carrots + 1)
     check("one removed from storage", inventory.get_quantity("Crop_Carrot"), 2)
     close()
     check("return to bed", pc.select_farm_actor(bed), True)
@@ -216,7 +217,7 @@ def exercise():
     check("no summary after one portion", str(state.get_editor_property("result")), "None")
     click("PackHeld")
     check("winning crop stowed", pack.get_held_count(), 0)
-    check("two portions stowed alongside warehouse carrot", pack.get_carry_quantity("Crop_Carrot"), 3)
+    check("two portions stowed alongside warehouse carrot", pack.get_carry_quantity("Crop_Carrot"), carrots + 3)
     yield from until(lambda: str(ui.get_page()) == "Summary", "deferred summary", 6)
     check("resolved after stowing", str(state.get_editor_property("result")), "Recovered")
     yield from capture("Summary", "Summary")

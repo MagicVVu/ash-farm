@@ -93,7 +93,7 @@ void UFarmVRRig::Drive(float Dt, const FFarmTouchInput& Input, bool bFire)
         // Use the right Touch aim direction with the same turret limits and
         // muzzle obstruction checks as the desktop gunner.
         Vehicle->CalcCamera(0.f, Cab);
-        const auto Chassis = Vehicle->GetActorQuat();
+        const auto Chassis = Vehicle->CabinFrame().GetRotation();
         const FRotator Sight = Chassis.UnrotateVector(Cab.Rotation.Vector()).Rotation();
         // On grip release the previous world transform may still face aft.
         // Resolve the controller in the forward tracking space before firing.
@@ -121,8 +121,9 @@ void UFarmVRRig::Drive(float Dt, const FFarmTouchInput& Input, bool bFire)
         // Sweep from inside the vehicle so the view cannot pass through a wall.
         const auto* Hull = Vehicle->FindComponentByClass<UBoxComponent>();
         const double Rear = Hull ? Hull->GetScaledBoxExtent().X : 240.;
-        const FVector Tail = Vehicle->GetActorTransform().TransformPosition(
-            FVector(-Rear-40.,0.,Cab.Location.Z-Vehicle->GetActorLocation().Z));
+        const FTransform& Frame = Vehicle->CabinFrame();
+        const FVector Tail = Frame.TransformPosition(
+            FVector(-Rear-40.,0.,Frame.InverseTransformPosition(Cab.Location).Z));
         FCollisionQueryParams Query(SCENE_QUERY_STAT(FarmRearView),false,Vehicle);
         Query.AddIgnoredActor(Player.Get());
         FHitResult Hit;
