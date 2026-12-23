@@ -1,0 +1,97 @@
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+
+#include "FarmVRRig.h"
+#include "FarmVRPanel.h"
+#include "FarmPlayerController.h"
+#include "FarmTerminal.h"
+#include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/WidgetComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/Character.h"
+#include "HAL/IConsoleManager.h"
+#include "MotionControllerComponent.h"
+#include "Widgets/SWidget.h"
+
+// Tools/VR/verify_stations.py runs in a dedicated flat editor. Drive the real
+// 3D widget using a synthetic aim pose. Never register a simulated XR device.
+struct FFarmVRStationProbe
+{
+    static TSharedPtr<SWidget> Find(const TSharedRef<SWidget>& Root, FName Tag)
+    {
+        if (Root->GetTag() == Tag) return Root;
+        FChildren* Children = Root->GetChildren();
+        for (int32 I=0; Children && I<Children->Num(); ++I)
+            if (auto Button = Find(Children->GetChildAt(I),Tag)) return Button;
+        return {};
+    }
+
+    static void Run(const TArray<FString>& Args, UWorld* World)
+    {
+        if (!World || World->WorldType != EWorldType::PIE || Args.IsEmpty() ||
+            !FParse::Param(FCommandLine::Get(),TEXT("FarmVRProbe"))) return;
+        auto* PC = Cast<AFarmPlayerController>(World->GetFirstPlayerController());
+        auto* Body = PC ? Cast<ACharacter>(PC->GetPawn()) : nullptr;
+        if (!Body || !PC->GetLocalPlayer() || PC->IsFarmVR() || UFarmVRRig::StereoActive(*PC)) return;
+        auto* Rig = Body->FindComponentByClass<UFarmVRRig>();
+        if (Args[0]=="Start" && !Rig)
+        {
+            Rig = NewObject<UFarmVRRig>(Body);
+            Rig->Start(*PC,*Body);
+            Rig->InstallStationSigns();
+            Rig->Eyes->bLockToHmd = false;
+            Rig->Eyes->SetRelativeLocation(FVector(0,0,164));
+            Rig->bFocused = true;
+        }
+        if (!Rig || !Rig->Panel) return;
+        TGuardValue<TObjectPtr<UFarmVRRig>> Active(PC->VRRig, Rig);
+        TGuardValue<TObjectPtr<UFarmTerminal>> NoDesktopUI(PC->Terminal, nullptr);
+        if (Args[0]=="Stop") { Rig->Shutdown(); return; }
+        if (Args[0]=="Close") { Rig->SetPanel(false); return; }
+        if (Args[0]=="Inventory") { Rig->SetPanel(true); return; }
+        if (Args[0]=="Open" || (Args[0]=="Inspect" && Args.Num()==4))
+        {
+            Rig->SetPanel(false);
+            const FVector Eye = Rig->Eyes->GetComponentLocation();
+            FRotator Pointing(-8,0,0);
+            if (Args[0]=="Inspect")
+            {
+                const FVector Target(FCString::Atod(*Args[1]),FCString::Atod(*Args[2]),FCString::Atod(*Args[3]));
+                Pointing = (Target-Eye).Rotation();
+            }
+            Rig->Eyes->SetWorldRotation(FRotator(-8,Pointing.Yaw,0));
+            Rig->Aim->SetWorldLocationAndRotation(Eye+Pointing.Vector()*25.,Pointing);
+            Rig->UpdateRay(true,true,false);
+            Rig->UpdateRay(true,false,true);
+            // A viewer turns slightly to see both the clinician and the panel.
+            if (Rig->Panel->VisitingClinic()) Rig->Eyes->SetWorldRotation(FRotator(-8,17,0));
+        }
+        if (Args[0]=="Press" && Args.Num()==2 && Rig->bOpen)
+        {
+            auto Key = Find(Rig->Panel->TakeWidget(),FName(*Args[1]));
+            if (!Key)
+            {
+                UE_LOG(LogTemp,Error,TEXT("VR probe missing button %s"),*Args[1]);
+                return;
+            }
+            const FGeometry& Geometry = Key->GetCachedGeometry();
+            const FVector2D Pixel = Geometry.LocalToAbsolute(Geometry.GetLocalSize()*.5f);
+            const FVector2D Half = Rig->Screen->GetDrawSize()*.5;
+            const FVector Point = Rig->Screen->GetComponentTransform().TransformPosition(
+                FVector(0,Half.X-Pixel.X,Half.Y-Pixel.Y));
+            const FVector Eye = Rig->Eyes->GetComponentLocation();
+            const FVector Direction = (Point-Eye).GetSafeNormal();
+            Rig->Aim->SetWorldLocationAndRotation(Eye+Direction*25.,Direction.Rotation());
+            Rig->UpdateRay(true,true,false);
+            Rig->UpdateRay(true,false,true);
+            if (Rig->Panel->TravelRequested()) Rig->AdvanceTransfer(0.f);
+        }
+        if (Args[0]=="Arrive" && Rig->Panel->TravelRequested()) Rig->AdvanceTransfer(.2f);
+    }
+};
+
+static FAutoConsoleCommandWithWorldAndArgs FarmVRStationProbeCommand(
+    TEXT("AshFarm.VRProbe"),TEXT("Exercise the PCVR station panel in a dedicated -FarmVRProbe PIE test."),
+    FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&FFarmVRStationProbe::Run));
+
+#endif

@@ -157,14 +157,16 @@ struct FCitySupplyScene
 
     // Intersect the reticle with the item in its own axes. No physics body:
     // food cannot catch bullets, support the player or obstruct a doorway.
-    FDisplay* Target(AFarmPlayerController& PC,FIntVector& Key)
+    FDisplay* Target(AFarmPlayerController& PC,FIntVector& Key,const FTransform* Aim,FVector* OutContact)
     {
         const APawn* Pawn=PC.GetPawn();
         if (!Pawn || PC.GetViewTarget()!=Pawn || !PC.HasFieldControl()) return nullptr;
         FVector Eye;
         FRotator Rotation;
         PC.GetPlayerViewPoint(Eye,Rotation);
-        const FVector Dir=Rotation.Vector();
+        const FVector Camera=Eye;
+        if (Aim) Eye=Aim->GetLocation();
+        const FVector Dir=Aim ? Aim->GetRotation().GetForwardVector() : Rotation.Vector();
         double Best=PC.IsFirstPerson()?300.:650.;
         FDisplay* Result=nullptr;
         for (auto& Pair:Visible)
@@ -199,6 +201,8 @@ struct FCitySupplyScene
         // around a wall with the camera.
         const FVector Contact=Eye+Dir*Best;
         if (Blocked(Eye,Contact) || (!PC.IsFirstPerson() && Blocked(Pawn->GetPawnViewLocation(),Contact))) return nullptr;
+        if (Aim && Blocked(Camera,Contact)) return nullptr;
+        if (OutContact) *OutContact=Contact;
         return Result;
     }
 };
@@ -240,11 +244,12 @@ void UCitySupplies::Place(AActor* Floor,const FTransform& Pose,ECitySupply Kind,
     Scene->Dirty=true;
 }
 
-bool UCitySupplies::Focus(AFarmPlayerController& Player,FString& Prompt,bool Take)
+bool UCitySupplies::Focus(AFarmPlayerController& Player,FString& Prompt,bool Take,
+    const FTransform* Aim,FVector* Contact)
 {
     if (!Scene) return false;
     FIntVector Key;
-    auto* Display=Scene->Target(Player,Key);
+    auto* Display=Scene->Target(Player,Key,Aim,Contact);
     auto* Kit=Player.GetExpeditionLoadout();
     if (!Display || !Kit) return false;
     const auto& Info=FCitySupplyInfo::Get(Display->Kind);

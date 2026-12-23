@@ -88,14 +88,15 @@ def glove(left, open_hand):
     def band(mat, sections):
         sweep(mat,[(*tuple(wrist+direction*t),a,b) for t,a,b in sections],24)
 
-    # Insulated rib knit with bunched joins and a cinched canvas storm cuff.
-    band("olive",[(3,3.8,3.5),(4,4.4,4),(5,4.65,4.35),(6,4.35,4),(7,4.95,4.8),
+    # Blue-grey sleeve. Keep the original wrist centre and forearm silhouette.
+    band("dark",[(3,3.8,3.5),(4,4.4,4),(5,4.65,4.35),(6,4.35,4),(7,4.95,4.8),
                   (9,5.25,4.9),(9.7,5.05,4.75),(10.8,5.6,5),(12,5.75,5.35),
                   (13,5.32,5.2),(14,5.8,5.65),(16,6.1,5.65),(18,6,5.5),
                   (21,6.4,6),(26,6,5.7),(32,5.7,5.55),(42,6.7,6.5),(58,7.4,7)])
     band("rubber",[(-1,3.22,3.35),(-.5,3.65,3.6),(.2,3.84,3.75),
                    (3.4,3.88,3.8),(3.8,4,4.02),(4.1,3.6,3.6)])
-    band("dark",[(.25,3.84,3.8),(.42,4,3.92),(2.65,4.07,4),(2.77,3.85,3.8)])
+    band("enamel",[(.25,3.84,3.8),(.42,4,3.92),(.96,4,3.92),(1.07,3.85,3.79)])
+    band("dark",[(1.24,3.85,3.8),(1.37,4,3.92),(2.65,4.07,4),(2.77,3.85,3.8)])
     band("orange",[(2.8,3.95,3.87),(3.25,3.99,3.91)])
     for t in (4.8,5.3,5.8):
         band("rubber",[(t,4.65,4.4),(t+.25,4.62,4.36)])
@@ -104,12 +105,28 @@ def glove(left, open_hand):
         # Deliberately flatten the distal pad. The joint constrictions separate
         # the phalanges even at a grazing angle under the sights.
         radii = [1,1.04,.92,.99,.86,.92,.8,.52,.19]
-        sweep("rubber",[(x,y*side,z,a*width,a*width*.94)
-                        for (x,y,z),a in zip(path,radii)],14,(0,1,0) if open_hand else (0,0,1))
+        # Insert recessed black flex joints between enamel segments in the same
+        # closed loft. Nothing is added outside the finger or inside the grip.
+        rings, joints = [], []
+        for i, ((x,y,z),a) in enumerate(zip(path,radii)):
+            if i in (2,4):
+                p = Vector((x,y,z))
+                for j in (i-1,i,i+1):
+                    q = p.lerp(Vector(path[j]),.14)
+                    r = width * (a*.94 if i==j else a+.14*(radii[j]-a))
+                    rings.append((q.x,q.y*side,q.z,r,r*.94))
+                joints.append(len(rings)-3)
+            else:
+                rings.append((x,y*side,z,a*width,a*width*.94))
+        geo = s.groups[group]
+        start = len(geo.indices)+1  # skip the base cap
+        sweep("enamel",rings,14,(0,1,0) if open_hand else (0,0,1))
+        for k in joints:
+            geo.indices[start+14*k:start+14*(k+2)] = [geo.slots.index("rubber")]*28
     if open_hand:
         sweep("rubber",[(-2,0,0,2.7,3.25),(0,0,0,2.8,3.3),(2,0,.4,2.55,3.8),
                         (5,0,.64,2.21,4.44),(8,0,.25,1.81,4.5),(10,0,-.25,1,3.85)],22)
-        box("olive",(4.8,0,2.53),(6.1,6.9,.75),.36,(0,5,0))
+        box("enamel",(4.8,0,2.53),(6.1,6.9,.75),.36,(0,5,0))
         box("dark",(4.4,0,2.97),(3.6,3.5,.32),.15,(0,5,0))
         for i in range(3):
             box("orange",(3.65+.65*i,0,3.23-.05*i),(.34,2.1-.35*i,.17),.04,(0,5,18))
@@ -118,8 +135,8 @@ def glove(left, open_hand):
             w = (1,.99,.96,.85)[i]
             finger([(8.5+length*t, y*(1+.58*t),.35-1.42*t-1.77*t*t-(i*.11)*t)
                     for t in (0,.24,.37,.45,.65,.76,.9,.97,1)],w)
-            box("dark",(7.7,y*side,1.96),(2.65,1.84,.93),.4,(0,18,0))
-            box("olive",(10.47,y*side*1.14,.85),(1.85,1.49,.73),.32,(0,18,side*y*3))
+            box("enamel",(7.7,y*side,1.96),(2.65,1.84,.93),.4,(0,18,0))
+            box("enamel",(10.47,y*side*1.14,.85),(1.85,1.49,.73),.32,(0,18,side*y*3))
         finger([(1,-1.7,-.5),(2,-3.3,-.56),(3.6,-4.88,-1),(5,-5.7,-1.46),
                 (6,-6.49,-1.92),(7.7,-6.92,-2.36),(9,-7.2,-2.7),
                 (9.5,-7.23,-2.95),(9.8,-7.23,-3)],1.42)
@@ -127,7 +144,7 @@ def glove(left, open_hand):
         sweep("rubber",[(-7,side*3,-.5,3.23,2.72),(-5,side*3,-.4,3.67,2.53),
                          (-2.8,side*3.1,0,4.37,2.1),(.1,side*3.1,.08,4.4,1.95),
                          (1.39,side*2.77,.2,3.98,1.45),(2.33,side*2.48,.1,3.27,.83)],22)
-        box("olive",(-2,side*4.68,.22),(5.85,.89,7.25),.39)
+        box("enamel",(-2,side*4.68,.22),(5.85,.89,7.25),.39)
         for i in range(4):
             z = 3.18-2.05*i
             d = (0,.24,.12,-.33)[i]
@@ -135,8 +152,8 @@ def glove(left, open_hand):
                     (3.19+d,.9,z-.06),(3.2+d,-.38,z-.13),(2.7+d,-1.58,z-.26),
                     (1.48+d,-2.19,z-.36),(.61+d,-2.26,z-.45),(.32+d,-2.24,z-.5)],
                    (1,1,.97,.88)[i])
-            box("dark",(.59,4.51*side,z),(2.61,1.09,1.77),.44,(0,0,-13*side))
-            box("olive",(2.29,3.46*side,z),(1.74,.65,1.43),.3,(0,0,-39*side))
+            box("enamel",(.59,4.51*side,z),(2.61,1.09,1.77),.44,(0,0,-13*side))
+            box("enamel",(2.29,3.46*side,z),(1.74,.65,1.43),.3,(0,0,-39*side))
         # Thumb crosses the rear of the handle, meeting the index finger.
         finger([(-5,2,1.47),(-4.4,.51,2.63),(-3.71,-.86,3.34),
                 (-2.78,-1.91,3.63),(-1.85,-2.4,3.93),(-.58,-2.51,4.18),
@@ -369,7 +386,7 @@ def flash():
                         (4+i%4,r*cos(a),r*sin(a),.05,.05)],6)
 
 
-def build():
+def build(hands_only=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.context.scene.unit_settings.system = "METRIC"
@@ -377,11 +394,12 @@ def build():
     for left in (True,False):
         glove(left,False)
         glove(left,True)
-    rifle()
-    rocket()
-    laser()
-    knife()
-    flash()
+    if not hands_only:
+        rifle()
+        rocket()
+        laser()
+        knife()
+        flash()
     coll = collection("First person")
     mats, objects = {}, {}
     spec = dict(units="cm", axes="Unreal", groups=[],
@@ -405,10 +423,16 @@ def build():
         export_part(obj,[],OUT)
         spec["groups"].append(dict(name=name,file=name+".fbx",pivot=[0,0,0],
                                    bounds=bounds,materials=g.slots,triangles=len(mesh.loop_triangles)))
+    if hands_only:
+        original = json.loads((OUT/"layout.json").read_text(encoding="utf-8"))
+        updates = {g["name"]:g for g in spec["groups"]}
+        assert set(updates) == {"FP_GripR","FP_SupportL","FP_OpenL","FP_OpenR"}
+        original["groups"] = [updates.get(g["name"],g) for g in original["groups"]]
+        spec = original
     (OUT/"layout.json").write_text(json.dumps(spec,indent=2)+"\n",encoding="utf-8")
     print("ASHFARM_ARSENAL_BUILT",len(objects))
     return objects
 
 
 if __name__ == "__main__":
-    build()
+    build(hands_only="--hands-only" in sys.argv)

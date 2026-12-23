@@ -34,18 +34,33 @@ void UCharacterAppearanceComponent::EndPlay(const EEndPlayReason::Type EndPlayRe
 void UCharacterAppearanceComponent::ToggleMask()
 {
     bMaskVisible=!bMaskVisible;
-    ApplyMask();
+    ApplyFinishes();
 }
 
-void UCharacterAppearanceComponent::ApplyMask()
+void UCharacterAppearanceComponent::BindRider(USkeletalMeshComponent* Rider)
+{
+    SeatedMesh=Rider;
+    ApplyFinishes();
+}
+
+void UCharacterAppearanceComponent::ApplyFinishes()
 {
     if (!AppearanceMesh) return;
     const int32 Visor=AppearanceMesh->GetMaterialIndex(TEXT("Visor"));
     if (Visor==INDEX_NONE) return;
-    // We target the final slot by name. INDEX_NONE bypasses per-section LOD
-    // remapping, so every section sharing the visor material follows this switch.
-    for (int32 LOD=0; LOD<AppearanceMesh->GetNumLODs(); ++LOD)
-        AppearanceMesh->ShowMaterialSection(Visor,INDEX_NONE,bMaskVisible,LOD);
+    // Both components use the same asset. INDEX_NONE bypasses per-section
+    // remapping, so the cartridges and straps always switch together.
+    for (USkeletalMeshComponent* Mesh : {AppearanceMesh.Get(), SeatedMesh.Get()})
+    {
+        if (!Mesh) continue;
+        if (Mesh!=AppearanceMesh)
+        {
+            const int32 Jacket=AppearanceMesh->GetMaterialIndex(TEXT("Jacket"));
+            if (Jacket!=INDEX_NONE) Mesh->SetMaterial(Jacket,AppearanceMesh->GetMaterial(Jacket));
+        }
+        for (int32 LOD=0; LOD<Mesh->GetNumLODs(); ++LOD)
+            Mesh->ShowMaterialSection(Visor,INDEX_NONE,bMaskVisible,LOD);
+    }
 }
 
 bool UCharacterAppearanceComponent::SetLook(EGreylineCharacterLook NewLook)
@@ -91,7 +106,7 @@ bool UCharacterAppearanceComponent::SetLook(EGreylineCharacterLook NewLook)
             TEXT("/Game/0_/Survivor/M_Night.M_Night")))
             AppearanceMesh->SetMaterialByName(TEXT("Jacket"),Night);
     }
-    ApplyMask();
+    ApplyFinishes();
     Look=NewLook;
     return true;
 }

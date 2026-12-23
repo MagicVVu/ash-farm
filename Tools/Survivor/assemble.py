@@ -1,4 +1,4 @@
-"""Blender 4.3 background build. Export only our dressed character and its skin."""
+"""Blender 4.3 background build of the field robot on the existing player rig."""
 import json
 from pathlib import Path
 import sys
@@ -11,8 +11,8 @@ from mathutils import Vector as V, kdtree
 
 here=Path(__file__).resolve().parent
 sys.path.insert(0,str(here))
-from portrait import portrait, gloves, palette
-from tailor import dress
+from fieldwear import dress, palette
+from respirator import respirator
 
 project=here.parents[1]
 stage=project/'Saved/Survivor'
@@ -49,12 +49,94 @@ def bind(p):
     return [(j,w/total) for j,w in weights if w/total>.001]
 
 
+def fit_filter():
+    # Manny's smooth face plate is wider and projects further than the old nose.
+    # Size the filter assembly as a unit and fit the webbing to the shell.
+    centre=bones['head']+V((10.77,0,5.08))
+    shell=BVHTree.FromPolygons([swap(v.co) for v in guide.data.vertices],
+                               [p.vertices[:] for p in guide.data.polygons if p.center.z>145])
+    before=set(bpy.context.scene.objects)
+    respirator(centre,webbing_steps=5)
+    for piece in set(bpy.context.scene.objects)-before:
+        piece['visor']=True
+        strap=piece.name.startswith(('Twill head strap','Binding thread','Lower webbing'))
+        if strap:
+            pts=piece.data.vertices
+            centres=[sum((pts[i+k].co for k in range(8)),V())/8 for i in range(0,len(pts),8)]
+        for v in piece.data.vertices:
+            d=v.co-centre
+            p=centre+V((d.x*1.18,d.y*1.18,d.z-.45*max(0,-d.z-9)))
+            if strap:
+                # Project the centre line of each strap ring, keeping its thickness.
+                mid=centres[v.index//8]
+                axis=V((2,0,mid.z))
+                direction=V((mid.x-axis.x,mid.y,0)).normalized()
+                hit=shell.ray_cast(axis,direction,25)[0]
+                assert hit is not None
+                gap=.53 if piece.name.startswith('Binding thread') else .32
+                p=hit+direction*gap+(v.co-mid)
+            v.co=p
+
+
 dress(bones)
-portrait(source,bones)
-gloves(bones)
+fit_filter()
 bpy.context.view_layer.update()
 vertices,faces,weights,slots,colours,shading,uvs=[],[],[],[],[],[],[]
-base=['Jacket','Woven','Waxed','Metal','Complexion','Optic','Haircut','Visor']
+shell_mats=['MI_Manny_01_New','MI_Manny_02_New']
+base=['Jacket','Woven','Waxed','Metal',*shell_mats,'Visor']
+
+
+def exposed(p):
+    # Cut inside the collar and both cuffs. The rest of the original body
+    # would break through the sleeves at the elbows and through the belt.
+    if p.z>148 and abs(p.y)<13:
+        return True
+    if abs(p.y)<39:
+        return False
+    side='_r' if p.y>0 else '_l'
+    wrist=bones['hand'+side]
+    return (p-wrist).dot((wrist-bones['lowerarm'+side]).normalized())>-4.5
+
+
+def transfer_shell():
+    # Retain the exact source UV seams, skinning and material assignment.
+    # These are already in armature space, unlike the +X-forward tailor cuts.
+    keep={v.index for v in guide.data.vertices if exposed(swap(v.co))}
+    mapped={}
+    for face in guide.data.polygons:
+        if not all(i in keep for i in face.vertices):
+            continue
+        mat=guide.material_slots[face.material_index].name
+        assert mat in shell_mats
+        for i in face.vertices:
+            if i not in mapped:
+                v=guide.data.vertices[i]
+                mapped[i]=len(vertices)
+                p=swap(v.co)
+                # Tuck the flared shoulder seal under the collar. Leave the
+                # jaw plate and the back of the helmet at the original size.
+                if 148<p.z<158 and abs(p.y)<13 and p.x<8:
+                    tuck=min(1.,(158-p.z)/6.5)
+                    p.y*=1-.47*tuck
+                    if p.x<0:
+                        p.x*=1-.40*tuck
+                vertices.append(swap(p))
+                weights.append([(guide.vertex_groups[g.group].name,g.weight) for g in v.groups])
+        faces.append([mapped[i] for i in face.vertices])
+        slots.append(base.index(mat))
+        shading.append(face.use_smooth)
+        for loop in face.loop_indices:
+            uvs.append(tuple(guide.data.uv_layers.active.data[loop].uv))
+            colours.append((.78,.76,.68,1.))
+    assert all(base.index(name) in slots for name in shell_mats)
+    print('MANNY exposed shell',len(mapped),'vertices',len(faces),'faces')
+
+
+transfer_shell()
+# Keep the material names and UVs, not the guide's machine-local texture
+# references. UE binds the two original project material instances by name.
+for material in guide.data.materials:
+    material.name='Guide_'+material.name
 colour_table={key:tuple((int(val[i:i+2],16)/255)**2.2 for i in (0,2,4)) for key,val in palette.items()}
 for obj in sorted(bpy.context.scene.objects,key=lambda o:bool(o.get('visor'))):
     if obj.type!='MESH' or obj==guide:
@@ -72,16 +154,10 @@ for obj in sorted(bpy.context.scene.objects,key=lambda o:bool(o.get('visor'))):
         weights.extend(bind(p) for p in points)
     for f in mesh.polygons:
         name=mesh.materials[f.material_index].name
-        kind={'Jacket':'Jacket','Steel':'Metal','Brass':'Metal','Skin':'Complexion',
-              'Wax':'Waxed','Rubber':'Waxed','Leather':'Waxed','Eye':'Optic','Pupil':'Optic',
+        kind={'Jacket':'Jacket','Steel':'Metal','Brass':'Metal',
+              'Wax':'Waxed','Rubber':'Waxed','Leather':'Waxed',
               'Gunmetal':'Metal','Patina':'Metal','Signal':'Waxed','Shell':'Waxed',
-              'Carbon':'Waxed','Crease':'Complexion','Scar':'Complexion','Lid':'Complexion','Iris':'Optic','Flick':'Haircut','Hair':'Haircut','Brow':'Haircut'}.get(name,'Woven')
-        if name in ('DawnGold','MoonGold'):
-            kind='Metal'
-        if name in ('Blush','Petal','Ink','Kohl'):
-            kind='Complexion'
-        if name in ('Tourmaline','TealGem'):
-            kind='Optic'
+              'Carbon':'Waxed'}.get(name,'Woven')
         if obj.get('visor'):
             kind='Visor'
         slots.append(base.index(kind))
@@ -157,7 +233,7 @@ for polygon in mesh.polygons:
     kind=base[polygon.material_index]
     for loop in polygon.loop_indices:
         vertex=mesh.loops[loop].vertex_index
-        factor=1-occlusion[vertex]*(.11 if kind in ('Complexion','Optic') else .51)
+        factor=1-occlusion[vertex]*.51
         if kind in ('Jacket','Woven','Waxed'):
             p=mesh.vertices[vertex].co
             # Sun fading, small scale dye variation and darker grit at the hem.
@@ -200,5 +276,5 @@ if '--portrait' in sys.argv:
         cam.rotation_euler=(V(look)-V(pos)).to_track_quat('-Z','Y').to_euler()
         cam.data.lens=lens
         sc.render.resolution_x,sc.render.resolution_y=w,h
-        sc.render.filepath=str(stage/(shot+'.png'))
+        sc.render.filepath=str(stage/('Robot'+shot+'.png'))
         bpy.ops.render.render(write_still=True)

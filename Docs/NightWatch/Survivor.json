@@ -17,9 +17,20 @@
       "expected": "SK_Survivor"
     },
     {
-      "check": "same joints",
-      "actual": 89,
-      "expected": 89
+      "check": "driver",
+      "actual": "SKM_Manny_Simple",
+      "expected": "SKM_Manny_Simple"
+    },
+    {
+      "check": "matching 89-joint rigs",
+      "actual": [
+        89,
+        89
+      ],
+      "expected": [
+        89,
+        89
+      ]
     },
     {
       "check": "one body",
@@ -28,8 +39,8 @@
     },
     {
       "check": "finishes",
-      "actual": 8,
-      "expected": 8
+      "actual": 7,
+      "expected": 7
     },
     {
       "check": "bound surfaces",
@@ -38,20 +49,18 @@
         "M_Woven",
         "M_Waxed",
         "M_Metal",
-        "M_Complexion",
-        "M_Optic",
-        "M_Haircut",
-        "M_Visor"
+        "M_Visor",
+        "MI_Manny_01_New",
+        "MI_Manny_02_New"
       ],
       "expected": [
         "M_Jacket",
         "M_Woven",
         "M_Waxed",
         "M_Metal",
-        "M_Complexion",
-        "M_Optic",
-        "M_Haircut",
-        "M_Visor"
+        "M_Visor",
+        "MI_Manny_01_New",
+        "MI_Manny_02_New"
       ]
     },
     {
@@ -62,14 +71,19 @@
     {
       "check": "only visor hidden",
       "actual": [
-        7
+        6
       ],
       "expected": [
-        7
+        6
       ]
     },
     {
       "check": "head follows pose",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "neck_01 follows pose",
       "actual": true,
       "expected": true
     },
@@ -104,6 +118,11 @@
       "expected": true
     },
     {
+      "check": "index_03_r follows pose",
+      "actual": true,
+      "expected": true
+    },
+    {
       "check": "mask equipped with K",
       "actual": true,
       "expected": true
@@ -112,6 +131,17 @@
       "check": "alternate dye",
       "actual": "M_Night",
       "expected": "M_Night"
+    },
+    {
+      "check": "shell unchanged with night dye",
+      "actual": [
+        "MI_Manny_01_New",
+        "MI_Manny_02_New"
+      ],
+      "expected": [
+        "MI_Manny_01_New",
+        "MI_Manny_02_New"
+      ]
     },
     {
       "check": "mask retained after dye change",
@@ -137,6 +167,27 @@
       "check": "first person",
       "actual": true,
       "expected": true
+    },
+    {
+      "check": "first person hides full body",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "view restored",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "check": "still one visible body after switching views",
+      "actual": [
+        false,
+        true
+      ],
+      "expected": [
+        false,
+        true
+      ]
     }
   ],
   "screenshots": [
@@ -149,6 +200,7 @@
     "Detail.png",
     "Back.png",
     "Mask.png",
+    "MaskProfile.png",
     "Night.png",
     "FirstPerson.png"
   ],

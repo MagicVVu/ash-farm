@@ -2,6 +2,10 @@
 
 The equipped weapons, gloves, magazine and muzzle flash are ten static meshes. The game positions these parts relative to the camera. The open and gripping poses use separate meshes, with no skeleton or animation clips. Use the existing assets under `/Game/0_/Combat/Arsenal` for normal play.
 
+## Hand meshes
+
+The four mechanical gloves share ivory finger guards, dark articulated joints, an orange wrist band and a storm cuff. The first-person and VR rigs use the same grips. To change only the hands, append `-- --hands-only` to the Blender build and `-ArsenalHandsOnly` to the UE import command. This leaves the six weapon and effect meshes untouched.
+
 ## Rebuild the sources
 
 Run from the folder containing `AshFarm.uproject`. The mesh generator uses Blender's bundled Python and imports the existing Greyline material and geometry helpers from `Tools/M04/Warehouse`. Keep the Greyline texture files and UE materials in place. The audio generator uses only Python's standard library.

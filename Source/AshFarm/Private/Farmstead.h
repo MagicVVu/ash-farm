@@ -16,6 +16,23 @@ namespace Farmstead
         }
     };
     inline constexpr FEastBuilding East[]={{-450,5},{-2460,3},{-4540,4},{-6160,3}};
+
+    enum class EStation : uint8 { None, KeepUp, KeepDown, EastLift, Clinic };
+    struct FStation
+    {
+        EStation Kind = EStation::None;
+        const FEastBuilding* Building = nullptr;
+        int32 Floor = INDEX_NONE;
+        bool operator==(const FStation& Other) const
+        {
+            return Kind == Other.Kind && Building == Other.Building && Floor == Other.Floor;
+        }
+    };
+    enum class EClinicReply : uint8 { Invalid, Welcome, Healthy, Treated, Busy, Talk, Radio, Quiet };
+    FStation FindStation(APawn* Pawn);
+    // Both buildings and the keep use zero-based floors. Check the original stop again on activation.
+    bool Travel(APawn* Pawn, const FStation& Expected, int32 Destination);
+    EClinicReply ClinicAction(APawn* Pawn, FName Action);
     bool UseLift(APawn* Pawn);
     bool Install(UWorld* World);
     void LabWindows(AActor* Owner);

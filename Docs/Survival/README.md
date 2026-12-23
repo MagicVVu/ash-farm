@@ -7,6 +7,7 @@ Open **Main** in Unreal Engine 5.8 and press **Play**. The first light at the so
 | Control | On foot |
 | --- | --- |
 | V / F | Third person / first person. Use F in flight to swap views. Land before returning to management. |
+| K | Fit or remove the robot’s dust mask on foot. Your jacket and mask carry over to the motorcycle. |
 | WASD / Shift | Move / sprint. Sprinting lowers your sights. Aiming ends a sprint. |
 | Space / W + Space | Jump / vault a low obstacle with a clear landing. |
 | Left mouse | Fire. Hold for carbine or laser fire. With a knife, use a nearby object first or attack if clear. |

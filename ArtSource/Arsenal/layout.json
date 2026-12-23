@@ -17,18 +17,18 @@
           -24.5355
         ],
         [
-          4.3293,
-          3.5633,
+          4.33,
+          3.5642,
           5.2782
         ]
       ],
       "materials": [
-        "olive",
-        "rubber",
         "dark",
+        "rubber",
+        "enamel",
         "orange"
       ],
-      "triangles": 3772
+      "triangles": 4520
     },
     {
       "name": "FP_OpenL",
@@ -46,17 +46,17 @@
         ],
         [
           18.033,
-          8.2969,
+          8.2996,
           3.6621
         ]
       ],
       "materials": [
-        "olive",
-        "rubber",
         "dark",
+        "rubber",
+        "enamel",
         "orange"
       ],
-      "triangles": 3772
+      "triangles": 4520
     },
     {
       "name": "FP_GripR",
@@ -69,22 +69,22 @@
       "bounds": [
         [
           -67.7737,
-          -3.5633,
+          -3.5642,
           -33.9889
         ],
         [
-          4.3293,
+          4.33,
           33.3206,
           5.2782
         ]
       ],
       "materials": [
-        "olive",
-        "rubber",
         "dark",
+        "rubber",
+        "enamel",
         "orange"
       ],
-      "triangles": 3772
+      "triangles": 4520
     },
     {
       "name": "FP_OpenR",
@@ -97,7 +97,7 @@
       "bounds": [
         [
           -61.8636,
-          -8.2969,
+          -8.2996,
           -27.9345
         ],
         [
@@ -107,12 +107,12 @@
         ]
       ],
       "materials": [
-        "olive",
-        "rubber",
         "dark",
+        "rubber",
+        "enamel",
         "orange"
       ],
-      "triangles": 3772
+      "triangles": 4520
     },
     {
       "name": "FP_Rifle",

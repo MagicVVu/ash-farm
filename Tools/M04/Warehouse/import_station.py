@@ -397,7 +397,7 @@ def configure_detail_tile(mesh):
     return True
 
 
-def import_meshes(groups, materials, scenery=False, source=None, folder=None, smooth=False):
+def import_meshes(groups, materials, scenery=False, source=None, folder=None, smooth=False, reset_slots=False):
     # Legacy FBX puts each combined mesh into the verified x,-y,z coordinate system.
     ue.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
     options = ue.FbxImportUI()
@@ -408,6 +408,8 @@ def import_meshes(groups, materials, scenery=False, source=None, folder=None, sm
     options.import_animations = False
     options.import_materials = False
     options.import_textures = False
+    if reset_slots:
+        options.reset_to_fbx_on_material_conflict = True
     data = options.static_mesh_import_data
     data.combine_meshes = True
     data.convert_scene = True

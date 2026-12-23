@@ -42,10 +42,13 @@ suites = {
     "City": "M04/Warehouse/verify_look.py",
 }
 selected = os.environ.get("ASHFARM_INTEGRATION_SUITES", ",".join(suites)).split(",")
+# Opt in explicitly. The station probe needs a dedicated editor with -FarmVRProbe.
+suites.update(Sanctuary="Farmstead/verify_sanctuary.py", VRPanel="VR/verify_panel.py",
+              VRStations="VR/verify_stations.py")
 level_editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 if level_editor.is_in_play_in_editor() or not all(key in suites for key in selected):
     raise RuntimeError("Open Main with PIE stopped and check ASHFARM_INTEGRATION_SUITES")
-if any(os.environ.get("ASHFARM_"+key+"_QUIT")=="1" for key in ("LEDGER","SERPENT","LOOK","FAUNA","ROVER","ROADS","CALDERA","ARSENAL","COMBAT","TRAVERSAL","INFECTED")):
+if any(os.environ.get("ASHFARM_"+key+"_QUIT")=="1" for key in ("LEDGER","SERPENT","LOOK","FAUNA","ROVER","ROADS","CALDERA","ARSENAL","COMBAT","TRAVERSAL","INFECTED","PANEL","STATIONS")):
     raise RuntimeError("Set ASHFARM_INTEGRATION_QUIT only, not the individual suite quit flags")
 
 results = {}

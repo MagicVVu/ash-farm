@@ -25,7 +25,7 @@ public class AshFarm : ModuleRules
 			"Slate"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new[] { "SlateCore", "MeshDescription", "StaticMeshDescription" });
+		PrivateDependencyModuleNames.AddRange(new[] { "SlateCore", "MeshDescription", "StaticMeshDescription", "HeadMountedDisplay", "XRBase" });
 		RuntimeDependencies.Add("$(ProjectDir)/Content/0_/Glazing/Windows.bin", StagedFileType.UFS);
 		RuntimeDependencies.Add("$(ProjectDir)/Content/0_/Glazing/Storeys.bin", StagedFileType.UFS);
 		RuntimeDependencies.Add("$(ProjectDir)/Content/0_/Glazing/Supplies.bin", StagedFileType.UFS);

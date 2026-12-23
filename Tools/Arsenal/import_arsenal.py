@@ -1,4 +1,4 @@
-"""Run via the UE PythonScript commandlet to install the first-person meshes."""
+"""Install first-person meshes via PythonScript. Pass -ArsenalHandsOnly to update only the gloves."""
 import json
 from pathlib import Path
 import sys
@@ -12,14 +12,19 @@ SOURCE = ROOT/"ArtSource/Arsenal"
 ASSETS = "/Game/0_/Combat/Arsenal"
 
 
-def install():
+def install(hands_only=False):
     groups = json.loads((SOURCE/"layout.json").read_text(encoding="utf-8"))["groups"]
     expected = {"FP_"+key for key in ("Rifle","Rocket","Laser","Knife","Mag","Flash",
                                        "GripR","SupportL","OpenL","OpenR")}
     assert {g["name"] for g in groups} == expected
+    if hands_only:
+        hands = {"FP_GripR","FP_SupportL","FP_OpenL","FP_OpenR"}
+        groups = [g for g in groups if g["name"] in hands]
+        if len(groups) != 4 or {g["file"] for g in groups} != {name+".fbx" for name in hands}:
+            raise RuntimeError("Expected the four original glove FBX files")
     keys = {key for g in groups for key in g["materials"]}
     mats = {key:station.load(station.PACKAGE+"/Materials/M_"+key) for key in keys}
-    meshes = station.import_meshes(groups, mats, source=SOURCE, folder=ASSETS, smooth=True)
+    meshes = station.import_meshes(groups, mats, source=SOURCE, folder=ASSETS, smooth=True, reset_slots=True)
     for group in groups:
         name = group["name"]
         mesh = meshes[name]
@@ -33,4 +38,4 @@ def install():
 
 
 if __name__ == "__main__":
-    install()
+    install(hands_only=ue.SystemLibrary.parse_param(ue.SystemLibrary.get_command_line(),"ArsenalHandsOnly"))

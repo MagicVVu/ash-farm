@@ -142,6 +142,7 @@ void AFarmPlayerController::SelectGear(int32 Number)
 
 void AFarmPlayerController::ToggleJetpack()
 {
+    if (IsFarmVR()) return;
     if (IsDriving() || bBuildMode || (Terminal && !Terminal->GetPage().IsNone())) return;
     if (bJetpackActive)
     {

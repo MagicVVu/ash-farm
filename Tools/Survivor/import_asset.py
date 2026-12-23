@@ -16,12 +16,16 @@ ui.mesh_type_to_import=u.FBXImportType.FBXIT_SKELETAL_MESH
 ui.import_mesh=True
 ui.import_as_skeletal=True
 ui.import_materials=False
+# Discard the previous head's now-unused skin, hair and eye sections on reimport.
+ui.reset_to_fbx_on_material_conflict=True
 ui.import_textures=False
 ui.import_animations=False
 ui.create_physics_asset=False
-if lib.does_asset_exist(dest+'/'+name+'_Skeleton'):
+existing_rig=lib.does_asset_exist(dest+'/'+name+'_Skeleton')
+if existing_rig:
     ui.skeleton=lib.load_asset(dest+'/'+name+'_Skeleton')
 data=ui.skeletal_mesh_import_data
+data.reorder_material_to_fbx_order=True
 data.convert_scene=True
 data.convert_scene_unit=True
 data.normal_import_method=u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS
@@ -43,18 +47,17 @@ u.log('SURVIVOR '+str(mesh.get_bounds()))
 assert 82<mesh.get_bounds().box_extent.z<104
 rig=mesh.get_editor_property('skeleton')
 assert rig.get_path_name().startswith(dest+'/')
-assert lib.save_loaded_asset(rig,False)
+if not existing_rig:
+    assert lib.save_loaded_asset(rig,False)
 
 
 def shader(key,rough,metal,cloth=False):
     path=dest+'/M_'+key
     if lib.does_asset_exist(path):
-        material=lib.load_asset(path)
-        edit.delete_all_material_expressions(material)
+        return lib.load_asset(path)
     else:
         material=assets.create_asset('M_'+key,dest,u.Material,u.MaterialFactoryNew())
     material.set_editor_property('used_with_skeletal_mesh',True)
-    material.set_editor_property('two_sided',key in ('Haircut','Complexion','Optic'))
 
     def node(kind,x,y):
         return edit.create_material_expression(material,kind,x,y)
@@ -105,29 +108,30 @@ def shader(key,rough,metal,cloth=False):
     assert edit.connect_material_property(col,'',u.MaterialProperty.MP_BASE_COLOR)
     assert edit.connect_material_property(value(rough,230),'',u.MaterialProperty.MP_ROUGHNESS)
     assert edit.connect_material_property(value(metal,370),'',u.MaterialProperty.MP_METALLIC)
-    spec={'Complexion':.115,'Optic':.185,'Haircut':.275}.get(key,.32 if cloth else .4)
+    spec=.32 if cloth else .4
     assert edit.connect_material_property(value(spec,510),'',u.MaterialProperty.MP_SPECULAR)
-    # Low fill preserves the drawn iris and the dyed ends in the shadow of the fringe.
-    if key in ('Complexion','Optic','Haircut'):
-        rim=node(u.MaterialExpressionMultiply,-375,-431)
-        connect(col,'',rim,'A')
-        rim.set_editor_property('const_b',{'Complexion':.066,'Optic':.196,'Haircut':.035}[key])
-        assert edit.connect_material_property(rim,'',u.MaterialProperty.MP_EMISSIVE_COLOR)
     edit.recompile_material(material)
     assert lib.save_loaded_asset(material,False)
     return material
 
 
-finishes={'Jacket':(.825,0,True),'Woven':(.88,0,True),'Complexion':(.785,0),
-          'Visor':(.51,.24),'Metal':(.334,.65),'Waxed':(.595,.025),'Haircut':(.77,0),'Optic':(.38,0)}
+finishes={'Jacket':(.825,0,True),'Woven':(.88,0,True),
+          'Visor':(.51,.24),'Metal':(.334,.65),'Waxed':(.595,.025)}
+shell={'MI_Manny_01_New','MI_Manny_02_New'}
 slots=list(mesh.get_editor_property('materials'))
+names=[str(s.get_editor_property('imported_material_slot_name')) for s in slots]
+u.log('SURVIVOR imported slots '+repr(names))
+assert len(names)==len(set(names)) and set(names)==shell.union(finishes),names
 for slot in slots:
     key=str(slot.get_editor_property('imported_material_slot_name'))
     u.log('SURVIVOR slot '+key)
-    assert key in finishes
+    if key in shell:
+        material=lib.load_asset('/Game/Characters/Mannequins/Materials/Manny/'+key)
+    else:
+        material=shader(key,*finishes[key])
+    assert material,key
     slot.set_editor_property('material_slot_name',u.Name(key))
-    slot.set_editor_property('material_interface',shader(key,*finishes[key]))
-assert len(slots)==len(finishes)
+    slot.set_editor_property('material_interface',material)
 shader('Night',.82,0,True)
 mesh.set_editor_property('materials',slots)
 for applied in mesh.get_editor_property('materials'):

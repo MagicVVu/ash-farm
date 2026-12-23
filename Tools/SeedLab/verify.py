@@ -14,7 +14,7 @@ def exercise():
     state = unreal.GameplayStatics.get_game_state(world)
     ui = pc.get_editor_property("terminal")
     mode.speed(1)
-    yield from until(lambda: state.get_editor_property("minute") >= 361, "opening")
+    yield from until(lambda: state.get_editor_property("minute") >= 361, "opening", 180)
     pawn = unreal.GameplayStatics.get_player_pawn(world, 0)
     boom = pawn.get_component_by_class(unreal.SpringArmComponent)
     yield from input_action(pc, "FarmExploreView")
@@ -23,7 +23,22 @@ def exercise():
     check("first person", pc.is_first_person(), True)
     pawn.get_component_by_class(unreal.CharacterMovementComponent).set_movement_mode(unreal.MovementMode.MOVE_FLYING)
     state.set_editor_property("minute", 695)
-    beds = [b for b in actors(world, unreal.PlantBed) if not b.get_editor_property("current_plant")]
+    fields = sorted(actors(world, unreal.PlantBed), key=lambda b: b.get_editor_property("bed_id"))
+    beds = [b for b in fields if not b.get_editor_property("current_plant")]
+    # Main starts with all six fields planted. Harvest only the standard crops in
+    # this PIE fixture so potato, corn and beet yield and sale checks still start at zero.
+    for bed in fields:
+        if len(beds) >= 3:
+            break
+        plant = bed.get_editor_property("current_plant")
+        if not plant or str(plant.get_editor_property("crop_row")) not in ("Carrot", "Cabbage"):
+            continue
+        bed.apply_water(80)
+        bed.set_editor_property("debug_growth_seconds", 10000)
+        bed.debug_advance_growth()
+        check("prepare field " + str(bed.get_editor_property("bed_id")), bed.harvest_to_warehouse(), True)
+        beds.append(bed)
+    check("three empty research plots", len(beds) >= 3, True)
     stock = actors(world, unreal.AshFarmWarehouse)[0].get_inventory()
     # Check live offers first. A merge can leave DT_TradeItems older than the CSV,
     # causing a missing button to look like a failed sale later in the run.

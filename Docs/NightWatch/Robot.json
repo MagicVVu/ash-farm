@@ -1,0 +1,124 @@
+{
+  "character": "Manny in the Surveyor field jacket",
+  "main": "216bbab51f323e8d82638048fd5d573d25d7264d",
+  "feature": "a90c8df02efbdb8c1fe78c74bc64b797790e89b5",
+  "engine": "5.8.3-58210709+++UE5+Release-5.8",
+  "automation": {
+    "filter": "AshFarm.",
+    "passed": 63,
+    "failed": 0,
+    "log": "Saved/Logs/RobotMergeAutomation.log"
+  },
+  "scene": "Main, rendered Play In Editor",
+  "result": "PASS",
+  "checks": 1165,
+  "screenshots": 285,
+  "suites": {
+    "Arsenal": {
+      "result": "PASS",
+      "checks": 98,
+      "screenshots": 21,
+      "log": "Saved/RobotMergedRetry/Arsenal/main-pie.json"
+    },
+    "VRPanel": {
+      "result": "PASS",
+      "checks": 35,
+      "screenshots": 8,
+      "log": "Saved/RobotMerged/VRPanel/main-pie.json"
+    },
+    "VRStations": {
+      "result": "PASS",
+      "checks": 71,
+      "screenshots": 10,
+      "log": "Saved/RobotMerged/VRStations/main-pie.json"
+    },
+    "StreetFleet": {
+      "result": "PASS",
+      "checks": 134,
+      "screenshots": 35,
+      "log": "Saved/RobotMerged/StreetFleet/main-pie.json"
+    },
+    "MotorPool": {
+      "result": "PASS",
+      "checks": 56,
+      "screenshots": 23,
+      "log": "Saved/RobotMerged/MotorPool/main-pie.json"
+    },
+    "Sanctuary": {
+      "result": "PASS",
+      "checks": 64,
+      "screenshots": 25,
+      "log": "Saved/RobotMerged/Sanctuary/main-pie.json"
+    },
+    "Glazing": {
+      "result": "PASS",
+      "checks": 165,
+      "screenshots": 35,
+      "log": "Saved/RobotMerged/Glazing/main-pie.json"
+    },
+    "Supplies": {
+      "result": "PASS",
+      "checks": 135,
+      "screenshots": 15,
+      "log": "Saved/RobotMerged/Supplies/main-pie.json"
+    },
+    "Vitals": {
+      "result": "PASS",
+      "checks": 59,
+      "screenshots": 13,
+      "log": "Saved/RobotMerged/Vitals/main-pie.json"
+    },
+    "Storeys": {
+      "result": "PASS",
+      "checks": 89,
+      "screenshots": 40,
+      "log": "Saved/RobotMerged/Storeys/main-pie.json"
+    },
+    "Ledger": {
+      "result": "PASS",
+      "checks": 64,
+      "screenshots": 20,
+      "log": "Saved/RobotMerged/Ledger/main-pie.json"
+    },
+    "Survivor": {
+      "result": "PASS",
+      "checks": 30,
+      "screenshots": 12,
+      "log": "Saved/RobotMerged/Survivor/main-pie.json"
+    },
+    "Flight": {
+      "result": "PASS",
+      "checks": 42,
+      "screenshots": 11,
+      "log": "Saved/RobotMerged/Flight/main-pie.json"
+    },
+    "Traversal": {
+      "result": "PASS",
+      "checks": 46,
+      "screenshots": 9,
+      "log": "Saved/RobotMerged/Traversal/main-pie.json"
+    },
+    "Rover": {
+      "result": "PASS",
+      "checks": 77,
+      "screenshots": 8,
+      "log": "Saved/RobotMerged/Rover/main-pie.json"
+    }
+  },
+  "retest": "The initial Arsenal run timed out during cold load. The rerun waits for the Main simulation clock before the first input. All gameplay assertions remain enabled.",
+  "motorcycle_contact": {
+    "hand_l_error_cm": 0.002,
+    "hand_r_error_cm": 0.005,
+    "foot_l_error_cm": 0.0,
+    "foot_r_error_cm": 0.0
+  },
+  "flight_gear_1_to_5_and_boost_degrees": [
+    9.55,
+    21.16,
+    37.23,
+    56.88,
+    74.58,
+    79.62
+  ],
+  "scope": "VRPanel and VRStations used -FarmVRProbe with a flat viewport. No physical headset, stereo performance or audio checks."
+}

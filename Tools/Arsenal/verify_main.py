@@ -23,6 +23,11 @@ def shot(ui, name, delay=8):
 def exercise():
     check("Main",editor.get_editor_world().get_path_name(),"/Game/0_/Maps/Main.Main")
     world,pc,hud,mode=yield from start()
+    # Slate can tick during a cold load of the city before Main accepts input.
+    # Wait for the simulation clock, as in the ledger and station checks.
+    mode.speed(1)
+    state = unreal.GameplayStatics.get_game_state(world)
+    yield from until(lambda: state.get_editor_property("minute") >= 361, "estate ready", 180)
     ui=pc.get_editor_property("terminal")
     pawn=unreal.GameplayStatics.get_player_pawn(world,0)
     boom=pawn.get_component_by_class(unreal.SpringArmComponent)

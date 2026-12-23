@@ -20,17 +20,20 @@ def exercise():
     body=appearance.get_appearance_mesh()
     check('visible garment',bool(body and body.is_visible()),True)
     check('surveyor',body.get_skeletal_mesh_asset().get_name(),'SK_Survivor')
-    check('same joints',body.get_num_bones(),pawn.mesh.get_num_bones())
+    check('driver',pawn.mesh.get_skeletal_mesh_asset().get_name(),'SKM_Manny_Simple')
+    check('matching 89-joint rigs',(body.get_num_bones(),pawn.mesh.get_num_bones()),(89,89))
     check('one body',pawn.mesh.is_visible(),False)
-    slots=('Jacket','Woven','Waxed','Metal','Complexion','Optic','Haircut','Visor')
+    cloth=('Jacket','Woven','Waxed','Metal','Visor')
+    shell=('MI_Manny_01_New','MI_Manny_02_New')
+    slots=cloth+shell
     check('finishes',body.get_num_materials(),len(slots))
     check('bound surfaces',[body.get_material(body.get_material_index(s)).get_name() for s in slots],
-          ['M_'+s for s in slots])
+          ['M_'+s for s in cloth]+list(shell))
     visor=body.get_material_index('Visor')
     jacket=body.get_material_index('Jacket')
     check('unmasked on spawn',body.is_material_section_shown(visor,0),False)
     check('only visor hidden',[i for i in range(len(slots)) if not body.is_material_section_shown(i,0)],[visor])
-    for joint in ('head','hand_l','hand_r','foot_r','pelvis','spine_05','index_01_l'):
+    for joint in ('head','neck_01','hand_l','hand_r','foot_r','pelvis','spine_05','index_01_l','index_03_r'):
         delta=body.get_socket_location(joint)-pawn.mesh.get_socket_location(joint)
         check(joint+' follows pose',delta.length()<.2,True)
     pawn.set_actor_location(unreal.Vector(-7280,-110,160),False,True)
@@ -50,13 +53,15 @@ def exercise():
                                ('Face',162,-49,62,55,37),('Front',137,0,66,66,32),
                                ('Bust',226,69,52,42,39),('Profile',83,123,68,55,33),
                                ('Detail',105,-33,66,64,32),('Back',-255,105,47,19,52),
-                               ('Mask',162,-49,62,55,37),('Night',241,43,69,35,43)]:
+                               ('Mask',162,-49,62,55,37),('MaskProfile',83,123,68,55,33),
+                               ('Night',241,43,69,35,43)]:
         if label=='Mask':
             yield from input_action(pc,'FarmMaskToggle')
             check('mask equipped with K',body.is_material_section_shown(visor,0),True)
         if label=='Night':
             unreal.SystemLibrary.execute_console_command(world,'FarmCharacter SWAT',pc)
             check('alternate dye',body.get_material(jacket).get_name(),'M_Night')
+            check('shell unchanged with night dye',[body.get_material(body.get_material_index(s)).get_name() for s in shell],list(shell))
             check('mask retained after dye change',body.is_material_section_shown(visor,0),True)
             unreal.SystemLibrary.execute_console_command(world,'FarmMask',pc)
             check('mask removed by command',body.is_material_section_shown(visor,0),False)
@@ -80,7 +85,14 @@ def exercise():
     yield from input_action(pc,'FarmFirstPersonView')
     yield from until(lambda:pc.is_first_person(),'first-person input',8)
     check('first person',pc.is_first_person(),True)
+    check('first person hides full body',body.get_editor_property('first_person_primitive_type')==
+          unreal.FirstPersonPrimitiveType.WORLD_SPACE_REPRESENTATION,True)
     yield from shot(ui,'FirstPerson')
+    yield from input_action(pc,'FarmFirstPersonView')
+    yield from until(lambda:not pc.is_first_person(),'leave first person',8)
+    check('view restored',body.get_editor_property('first_person_primitive_type')==
+          unreal.FirstPersonPrimitiveType.NONE,True)
+    check('still one visible body after switching views',(pawn.mesh.is_visible(),body.is_visible()),(False,True))
     yield from stop()
 
 

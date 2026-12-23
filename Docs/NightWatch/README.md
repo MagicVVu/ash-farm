@@ -1,6 +1,6 @@
 # Greyline · Night Watch
 
-[Open the illustrated fieldbook](Fieldbook.html) · [Verification summary](Verification.json) · [Gate checks](NightWatch.json) · [Relay checks](CitySiege.json)
+[Open the illustrated fieldbook](Fieldbook.html) · [Field robot checks](Robot.json) · [Earlier verification](Verification.json) · [Gate checks](NightWatch.json) · [Relay checks](CitySiege.json)
 
 ## First patrol
 
@@ -48,12 +48,12 @@ The test moved the viewpoint 250 m from the farm for wave two. All 30 batches st
 - [Relay towers](../../Tools/CitySiege/README.md) are new three-storey structures on surveyed sites. The existing city blocks, occupied interiors and landmarks retain their original combined meshes. A titan kill yields four timber. The relay holds any overflow. Each lost floor requires two timber. A destroyed tower costs six.
 - [The motor pool](../Rover/README.md) keeps the truck inside the south gate. Outside, look west for the Mastiff tank and east for the Osprey aircraft. If a bay is obstructed the game tries nearby alternatives. Bikes spawn along streets. Use **G** to board or leave a stopped vehicle, **F** to switch views and the mouse to aim and shoot from armed vehicles. **Space** raises the aircraft, **Ctrl** lowers it and **Shift** brakes. Land before dismounting.
 - [The field guide](../Fauna/CityWildlife.md) covers six ground species and four flyers. Inspect adults and juveniles through **Fauna**. A nearby titan can alarm families and scatter flocks.
-- The [field surveyor](../../ArtSource/Survivor/README.md) wears a blue coat and a short mantle over one shoulder. Press **V** to see the silver hair and green eyes. Use **K** to put on or remove the optional respirator. It offers no protection against venom. The skinned outfit uses the original 89-joint pose. The first-person hands and seated motorcycle rider have their own models. The [character portraits](Fieldbook.html#survivor) and [four vehicles](Fieldbook.html#motor-pool) come from Main. Use **Compare at dusk** to compare the same vehicle under different lighting.
+- Press **V** to see the [field robot](../../ArtSource/Survivor/README.md) in the surveyor’s jacket, madder scarf and utility belt. Use **K** to put on or remove the optional respirator. It offers no protection against venom. The exposed mechanical hands and clothing follow the original 89-joint pose. The motorcycle rider uses the same outfit with a seated animation. The [character portraits](Fieldbook.html#survivor) and [four vehicles](Fieldbook.html#motor-pool) come from Main. Use **Compare at dusk** to compare the same vehicle under different lighting.
 - The game tracks deliveries, vehicles, defenses, relay damage and repairs for the current session. A new game starts a fresh season.
 
 ## Reading the station
 
-[Field ledger](Fieldbook.html#field-ledger) opens with the management view. The little wheat stamp matches the gold motif on the surveyor’s mantle. The skyline on the paper header follows the road between the silos and the city. The pictograms and landscape are drawn directly by Slate in [FieldLedger.h](../../Source/AshFarm/Private/FieldLedger.h). The field kit has its own weapon silhouettes in [GreylineFieldPlate.h](../../Source/AshFarm/Private/GreylineFieldPlate.h).
+[Field ledger](Fieldbook.html#field-ledger) opens with the management view. The little wheat stamp echoes the robot’s shoulder patch. The skyline on the paper header follows the road between the silos and the city. The pictograms and landscape are drawn directly by Slate in [FieldLedger.h](../../Source/AshFarm/Private/FieldLedger.h). The field kit has its own weapon silhouettes in [GreylineFieldPlate.h](../../Source/AshFarm/Private/GreylineFieldPlate.h).
 
 - Select a pump or bed to open a narrow inspector and keep the farm in view. The well reserve counts loose water. **I** opens the warehouse ledger, which counts packed water.
 - Open **Build** for materials and jobs. The tools for the night shift sit below the farm projects. **Hazards** lists coverage and repair status.
@@ -66,7 +66,7 @@ The [Ledger check](../../Tools/Integration/verify_ledger.py) selects a pump and 
 
 The small set of live indicators and direct access to gear draw on the exploration interfaces in [The Long Dark](https://www.thelongdark.com/time-capsule/tireless-menace/) and [Metro Exodus](https://news.xbox.com/en-us/2019/01/16/blue-skies-are-a-good-sign-in-metro-exodus/).
 
-The ammunition-free mount and the different engagement distances draw on [Factorio's laser turret](https://wiki.factorio.com/Laser_turret). The separate wave budget and clock cues draw on the [7 Days to Die horde controls](https://support.7daystodie.com/hc/en-us/articles/50318172509972-V3-0-Dead-Hot-Summer-Release-Note). [Epic's destruction overview](https://dev.epicgames.com/documentation/unreal-engine/destruction-overview) informed the staged failure of connected building parts. The relay uses deterministic piece animation and stepped collision so the original transforms can be restored. The [character source notes](../../ArtSource/Survivor/README.md#sources) distinguish the original face and clothing from the earlier MakeHuman dimensional guide.
+The ammunition-free mount and the different engagement distances draw on [Factorio's laser turret](https://wiki.factorio.com/Laser_turret). The separate wave budget and clock cues draw on the [7 Days to Die horde controls](https://support.7daystodie.com/hc/en-us/articles/50318172509972-V3-0-Dead-Hot-Summer-Release-Note). [Epic's destruction overview](https://dev.epicgames.com/documentation/unreal-engine/destruction-overview) informed the staged failure of connected building parts. The relay uses deterministic piece animation and stepped collision so the original transforms can be restored. The [character source notes](../../ArtSource/Survivor/README.md#sources) identify the parts from Epic’s Manny, the field clothing and the earlier human studies.
 
 ## Reproducing the play tests
 

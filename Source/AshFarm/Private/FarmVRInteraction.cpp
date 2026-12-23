@@ -1,0 +1,234 @@
+#include "FarmVRRig.h"
+#include "FarmPlayerController.h"
+#include "FarmVRPanel.h"
+#include "AshFarmWarehouse.h"
+#include "CitySupplies.h"
+#include "FarmGlazing.h"
+#include "FarmGate.h"
+#include "FarmInteractable.h"
+#include "GreylineConsole.h"
+#include "HandPump.h"
+#include "PlantBed.h"
+#include "SeedLab.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/WidgetComponent.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "MotionControllerComponent.h"
+
+namespace FarmVR
+{
+    constexpr double Reach = 450.; // Same inspection range as desktop first person.
+    bool IntactPane(UWorld* World, const FVector& From, const FVector& To, FHitResult& Hit)
+    {
+        auto* Windows = World->GetSubsystem<UFarmWindowSystem>();
+        return Windows && Windows->Intercept(From, To, Hit, true);
+    }
+
+    bool TraceFromHand(ACharacter& Player, const FVector& From, const FVector& Direction, FHitResult& Hit)
+    {
+        const FVector To = From + Direction*Reach;
+        const bool bHit = Player.GetWorld()->LineTraceSingleByChannel(Hit, From, To,
+            ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(FarmVRTarget), true, &Player));
+        if (IntactPane(Player.GetWorld(), From, To, Hit)) return false;
+        return bHit;
+    }
+}
+
+bool UFarmVRRig::CanPoint() const
+{
+    return bFocused && !bTouchingWall && !bOpen && PC && !PC->IsIncapacitated();
+}
+
+bool UFarmVRRig::IsHandClear(const FVector& Hand) const
+{
+    FHitResult Glass;
+    const FVector Eye = Eyes->GetComponentLocation();
+    return !GetWorld()->LineTraceTestByChannel(Eye, Hand, ECC_Visibility,
+        FCollisionQueryParams(SCENE_QUERY_STAT(FarmVRHand), true, Player.Get())) &&
+        !FarmVR::IntactPane(GetWorld(), Eye, Hand, Glass);
+}
+
+bool UFarmVRRig::Trace(FHitResult& Hit) const
+{
+    Hit = FHitResult();
+    if (!CanPoint() || !Aim->IsTracked() || !Right->IsTracked() || bWeaponDrawn) return false;
+    const FVector From = Aim->GetComponentLocation();
+    if (!IsHandClear(From)) return false;
+    return FarmVR::TraceFromHand(*Player, From, Aim->GetForwardVector(), Hit);
+}
+
+void UFarmVRRig::ReleasePointer()
+{
+    if (Pointer && bPressedWidget) Pointer->ReleasePointerKey(EKeys::LeftMouseButton);
+    bPressedWidget = false;
+}
+
+void UFarmVRRig::SetPanel(bool bNewOpen)
+{
+    if (!Panel || !Screen || bOpen == bNewOpen) return;
+    ReleasePointer();
+    Pointer->MoveToHit(FHitResult());
+    bOpen = bNewOpen;
+    bRequireRelease = true;
+    bWeaponDrawn = false;
+    Screen->SetVisibility(bOpen);
+    if (!bOpen)
+    {
+        if (FadeTime > 0.f && !bTouchingWall && PC->PlayerCameraManager)
+            PC->PlayerCameraManager->StopCameraFade();
+        FadeTime = 0.f;
+        Panel->ClearContext();
+        PC->SelectFarmActor(nullptr);
+        bHasTarget = false;
+        return;
+    }
+
+    Player->GetCharacterMovement()->StopMovementImmediately();
+    const FVector Eye = Eyes->GetComponentLocation();
+    // Test the footprint, including the corners. Near a wall prefer the same
+    // apparent size at shorter range, then move the panel to the clear side.
+    bool bPlaced = false;
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(FarmVRScreen), false, Player.Get());
+    // At the counter leave the medic visible beside the panel.
+    const bool bClinic = Panel->VisitingClinic();
+    for (double Angle : {bClinic ? 32. : 0., -38., bClinic ? 0. : 38., -72., 72.})
+    {
+        const FRotator Yaw(0, Eyes->GetComponentRotation().Yaw + Angle, 0);
+        for (double Scale : {1., .82, .65})
+        {
+            const FVector Center = Eye + (Yaw.Vector()*94. - FVector(0,0,15))*Scale;
+            const FRotator Facing = (Eye-Center).Rotation();
+            FHitResult Glass;
+            if (GetWorld()->LineTraceTestByChannel(Eye, Center, ECC_Visibility, Query) ||
+                FarmVR::IntactPane(GetWorld(), Eye, Center, Glass) ||
+                GetWorld()->OverlapBlockingTestByChannel(Center, Facing.Quaternion(), ECC_Visibility,
+                    FCollisionShape::MakeBox(FVector(1,40,27)*Scale), Query)) continue;
+            Screen->SetWorldLocationAndRotation(Center, Facing);
+            Screen->SetWorldScale3D(FVector(.1*Scale));
+            bPlaced = true;
+            break;
+        }
+        if (bPlaced) break;
+    }
+    if (!bPlaced)
+    {
+        SetPanel(false);
+        return;
+    }
+    Panel->RefreshPanel(PC);
+    Screen->RequestRedraw();
+    RefreshIn = .12f;
+}
+
+void UFarmVRRig::SelectTarget(const FHitResult& Hit)
+{
+    AActor* Target = Hit.GetActor();
+    if (!IsValid(Target) || !Target->GetClass()->ImplementsInterface(UFarmInteractable::StaticClass())) return;
+    if (const auto* Lab = Cast<ASeedLab>(Target); Lab && !Lab->CanUse(PC)) return;
+    if (Target->IsA<AHandPump>() || Target->IsA<APlantBed>() || Target->IsA<AAshFarmWarehouse>()
+        || Target->IsA<AFarmGate>() || Target->IsA<ASeedLab>())
+    {
+        if (Panel && PC->SelectFarmActor(Target))
+        {
+            SelectionPoint = Hit.ImpactPoint;
+            bHasTarget = true;
+            SetPanel(true);
+        }
+    }
+    else if (auto* Console = Cast<AGreylineConsole>(Target))
+    {
+        if (Console->CanUse(PC)) Console->ToggleLights();
+    }
+    else IFarmInteractable::Execute_OnFarmInteracted(Target, PC);
+}
+
+// A custom plane hit keeps the display out of gameplay collision and gun traces.
+FHitResult UFarmVRRig::PanelHit(UWidgetComponent& Display, const FVector& From, const FVector& Ray)
+{
+    const FVector Normal = Display.GetForwardVector();
+    const double Dot = FVector::DotProduct(Ray, Normal);
+    if (Dot >= -0.001) return {};
+    const double Distance = FVector::DotProduct(Display.GetComponentLocation() - From, Normal)/Dot;
+    if (Distance <= 0. || Distance > 200.) return {};
+    const FVector Point = From + Ray*Distance;
+    FVector2D Pixel;
+    if (Display.GetCurrentDrawSize().GetMin() <= 0.) return {};
+    Display.GetLocalHitLocation(Point, Pixel);
+    const FVector2D Size = Display.GetDrawSize();
+    if (Pixel.X < 0 || Pixel.Y < 0 || Pixel.X >= Size.X || Pixel.Y >= Size.Y) return {};
+    FHitResult Hit(Display.GetOwner(), &Display, Point, Normal);
+    Hit.bBlockingHit = true;
+    Hit.TraceStart = From;
+    Hit.TraceEnd = Point;
+    Hit.Distance = Distance;
+    Hit.Location = Hit.ImpactPoint = Point;
+    return Hit;
+}
+
+void UFarmVRRig::UpdateRay(bool bTracked, bool bPressed, bool bReleased)
+{
+    const bool bPoint = bTracked && !bWeaponDrawn && !bTouchingWall;
+    const FVector From = Aim->GetComponentLocation();
+    const FVector Forward = Aim->GetForwardVector();
+    FHitResult Hit;
+    if (bOpen)
+    {
+        if (bHasTarget && (!PC->GetSelectedFarmActor() ||
+            FVector::DistSquared(Eyes->GetComponentLocation(), SelectionPoint) > FMath::Square(FarmVR::Reach + 110.)))
+        {
+            SetPanel(false);
+            return;
+        }
+        if (bPoint && IsHandClear(From))
+        {
+            Hit = PanelHit(*Screen, From, Forward);
+            FHitResult Glass;
+            if (Hit.bBlockingHit && (GetWorld()->LineTraceTestByChannel(From, Hit.ImpactPoint, ECC_Visibility,
+                FCollisionQueryParams(SCENE_QUERY_STAT(FarmVRPanelOcclusion), true, Player.Get())) ||
+                FarmVR::IntactPane(GetWorld(), From, Hit.ImpactPoint, Glass)))
+                Hit = FHitResult();
+        }
+        Pointer->MoveToHit(Hit);
+        if (bReleased || !bPoint) ReleasePointer();
+        if (Hit.bBlockingHit && bPressed && !bPressedWidget)
+        {
+            bPressedWidget = true;
+            Pointer->PressPointerKey(EKeys::LeftMouseButton);
+        }
+    }
+    else if (bPoint && CanPoint() && IsHandClear(From))
+    {
+        auto* Supplies = GetWorld()->GetSubsystem<UCitySupplies>();
+        const FTransform Pose = Aim->GetComponentTransform();
+        FString Prompt;
+        FVector Contact;
+        if (Supplies && Supplies->Focus(*PC, Prompt, bPressed, &Pose, &Contact))
+        {
+            Hit.bBlockingHit = true;
+            Hit.Distance = FVector::Dist(From, Contact);
+            Hit.Location = Hit.ImpactPoint = Contact;
+        }
+        else
+        {
+            // Pads and the clinic use proximity, not a blocking farm actor.
+            const bool bHit = FarmVR::TraceFromHand(*Player, From, Forward, Hit);
+            if (bPressed && !OpenStation() && bHit)
+                SelectTarget(Hit);
+        }
+    }
+
+    Beam->SetVisibility(bPoint);
+    Tip->SetVisibility(bPoint && Hit.bBlockingHit);
+    if (!bPoint) return;
+    const double Distance = Hit.bBlockingHit ? Hit.Distance : (bOpen ? 110. : 170.);
+    Beam->SetWorldLocationAndRotation(From + Forward*(Distance*.5), Forward.Rotation());
+    Beam->SetWorldScale3D(FVector(Distance*.01, .0014, .0014));
+    if (Hit.bBlockingHit)
+    {
+        Tip->SetWorldLocation(Hit.ImpactPoint - Forward*.5);
+        Tip->SetWorldScale3D(FVector(FMath::Clamp(Distance*.00011, .011, .034)));
+    }
+}

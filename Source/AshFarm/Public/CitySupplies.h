@@ -31,7 +31,9 @@ public:
 
     // Upper floors supply their own furniture anchors, in world centimetres.
     void Place(AActor* Floor, const FTransform& Pose, ECitySupply Kind, int32 Quantity);
-    bool Focus(AFarmPlayerController& Player, FString& Prompt, bool Take=false);
+    // Desktop uses the camera. Touch supplies the tracked pointing pose and draws a tip at Contact.
+    bool Focus(AFarmPlayerController& Player, FString& Prompt, bool Take=false,
+        const FTransform* Aim=nullptr, FVector* Contact=nullptr);
 
 private:
     TSharedPtr<FCitySupplyScene> Scene;
