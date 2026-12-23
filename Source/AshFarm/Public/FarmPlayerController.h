@@ -48,7 +48,7 @@ public:
     UFUNCTION(Exec)
     void FarmExplore();
 
-    /** F enters eye-level movement and returns to the preceding farm or shoulder view. */
+    /** G enters eye-level movement and returns to the preceding farm or shoulder view. */
     UFUNCTION(Exec)
     void FarmFirstPerson();
 
@@ -200,6 +200,12 @@ private:
     float PriorScale = 1.f;
     float PriorFov = 90.f;
     float PriorWorldFov = 90.f;
+    static constexpr double EyeOffsetZ = 68.;
+    static constexpr double ShoulderOffsetZ = 96.;
+    float StepOffsetZ = 0.f;
+    float CrouchProgress = 0.f;
+    float StandingHalfHeight = 0.f;
+    float SightProgress = 0.f;
     float AimAlpha = 0.f;
     float ReachTime = 0.f;
     float HealTime = 0.f;
@@ -208,6 +214,7 @@ private:
     float StepAngle = 0.f;
     float Stride = 0.f;
     float Run = 0.f;
+    float AirLift = 0.f;
     int32 DrawnWeapon = INDEX_NONE;
     int32 ShotNumber = 0;
     FVector2D ViewLag = FVector2D::ZeroVector;
@@ -251,6 +258,11 @@ private:
     void StopJump();
     void HandleSprint();
     void ReleaseSprint();
+    void BeginCrouch();
+    void ReleaseCrouch();
+    bool StandForTravel();
+    UFUNCTION()
+    void UpdateStance(float DeltaSeconds, FVector OldLocation, FVector OldVelocity);
     void HandleDescend();
     void SelectGear(int32 Number);
     void BeginTravel();

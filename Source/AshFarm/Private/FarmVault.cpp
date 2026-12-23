@@ -31,6 +31,7 @@ bool AFarmPlayerController::SurveyWall(FVector& Landing, float& Crest) const
 {
     const auto* Visitor=Cast<ACharacter>(GetPawn());
     if (!Visitor || !CanTravel() || bJetpackActive || !WalkingMovement->IsMovingOnGround()
+        || WalkingMovement->IsCrouching() || WalkingMovement->bWantsToCrouch
         || HealTime>0.f || ReachTime>0.f || bTriggerHeld) return false;
     const auto* Kit=GetExpeditionLoadout();
     if (Kit && Kit->IsReloading()) return false;

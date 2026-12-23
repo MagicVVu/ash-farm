@@ -534,14 +534,14 @@ void AFarmEventHUD::DrawHUD()
         if (Hint=="CityRelay" || Hint=="Gate" || Hint=="CitySupply") Tip=TEXT("E    ")+PC->InteractionDetail();
         if (Hint=="Vault") Tip=TEXT("W + Space    Vault");
     }
-    else if (PC->CanEnterRover()) Tip=FString::Printf(TEXT("G   Board %s"),PC->GetRover()->Callsign());
+    else if (PC->CanEnterRover()) Tip=FString::Printf(TEXT("F   Board %s"),PC->GetRover()->Callsign());
     else if (Hot) Tip=TEXT("Overheated   /   Cooling");
     else if (Kit->IsReloading()) Tip=TEXT("Reloading");
     else if (!Blade && !Beam && !Kit->GetMagazine()) Tip=Kit->GetReserve()?TEXT("R    Reload"):TEXT("Out of ammo");
     if (!Tip.IsEmpty())
     {
         FString Button;
-        for (const TCHAR* Tag : {TEXT("E"),TEXT("G"),TEXT("R")})
+        for (const TCHAR* Tag : {TEXT("E"),TEXT("F"),TEXT("R")})
         {
             if (Tip.RemoveFromStart(FString(Tag)+TEXT(" ")))
             {

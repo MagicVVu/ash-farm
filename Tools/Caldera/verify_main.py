@@ -109,7 +109,7 @@ def exercise():
     check("no idle guardian", len(actors(world,unreal.EclipseWarden)), 0)
     unreal.SystemLibrary.execute_console_command(world, "FarmBasin", pc)
     yield from frames(8)
-    check("preview F", pc.is_first_person(), True)
+    check("preview G", pc.is_first_person(), True)
     check("preview portal", (pawn.get_actor_location()-xyz(1200,12650,640)).length()<100, True)
     meshes = [c.get_editor_property("static_mesh") for c in basin.get_components_by_class(unreal.StaticMeshComponent)]
     check("all Caldera parts present",all(meshes),True)

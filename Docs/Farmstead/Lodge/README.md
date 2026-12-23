@@ -1,6 +1,6 @@
 # 玩家住所 · 第一轮精修
 
-UE 5.8.4，Main 进入 Play。南门面向主楼，右侧第二栋木屋。V 进入探索，F 切第一人称。家具和电台仅作陈设。其他木屋沿用原布局。
+UE 5.8.4，Main 进入 Play。南门面向主楼，右侧第二栋木屋。V 进入探索，G 切第一人称。家具和电台仅作陈设。其他木屋沿用原布局。
 
 [原机位](../Interiors/Home.png) · [精修后](Home.png) · [餐桌](Desk.png) · [床铺](Bed.png) · [收音机](Window.png) · [厨房](Kitchen.png) · [入口](Entrance.png) · [夜间](Night.png)
 

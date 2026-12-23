@@ -1,6 +1,6 @@
 # Spire Viper
 
-The [Spire Viper](../../Docs/NightWatch/Fieldbook.html#spire-viper) coils around the Empire State Building in Manhattan. The west plaza opens onto the head below the first main setback. From the farm, travel towards positive X and negative Y to the south-west side of the tower. Its base is at **X 880 m, Y −408 m** in the coordinates of Main. Use **V** for third-person exploration or **F** for first person.
+The [Spire Viper](../../Docs/NightWatch/Fieldbook.html#spire-viper) coils around the Empire State Building in Manhattan. The west plaza opens onto the head below the first main setback. From the farm, travel towards positive X and negative Y to the south-west side of the tower. Its base is at **X 880 m, Y −408 m** in the coordinates of Main. Use **V** for third-person exploration or **G** for first person.
 
 ## Reading the attack
 

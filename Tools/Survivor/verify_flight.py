@@ -86,7 +86,7 @@ def exercise():
     yield from photo('Hover')
     yield from input_action(pc,'FarmFirstPersonView')
     yield from advance(.35)
-    check('F keeps the hover pose',pc.is_first_person() and pose()=='hover',True)
+    check('G keeps the hover pose',pc.is_first_person() and pose()=='hover',True)
     yield from photo('BalancingHands')
     yield from input_action(pc,'FarmFirstPersonView')
     yield from advance(3.6,'FarmBrake')

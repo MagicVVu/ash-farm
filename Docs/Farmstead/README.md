@@ -1,6 +1,6 @@
 # Greyline 农庄 · Main
 
-在 UE 5.8.4 中编译 AshFarmEditor，打开 Main 并按 Play。农庄在游戏开始时装配，编辑器静态视口仍是原地图。滚轮拉远查看布局，V 切换探索，F 切换第一人称，E 使用附近设施。启动参数 `-ClassicFarm` 可切回旧地形与旧研究室位置。
+在 UE 5.8.4 中编译 AshFarmEditor，打开 Main 并按 Play。农庄在游戏开始时装配，编辑器静态视口仍是原地图。滚轮拉远查看布局，V 切换探索，G 切换第一人称，E 使用附近设施。启动参数 `-ClassicFarm` 可切回旧地形与旧研究室位置。
 
 ![农庄全景](View.png)
 

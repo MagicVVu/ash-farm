@@ -1,6 +1,6 @@
 # Greyline flight and touchdown
 
-Press **J** to ignite the pack. **Space** climbs and **Left Ctrl** descends until the pilot touches down. **W A S D** steer. Use **1–5** or the wheel to select a cruise speed, then hold **Shift** to boost. **F** changes camera while flying. **V** is disabled until touchdown. Pressing **J** in the air cuts power and starts a free fall. Reignite before impact to arrest the fall.
+Press **J** to ignite the pack. **Space** climbs and **Left Ctrl** descends until the pilot touches down. **W A S D** steer. Use **1–5** or the wheel to select a cruise speed, then hold **Shift** to boost. **G** changes camera while flying. **V** is disabled until touchdown. Pressing **J** in the air cuts power and starts a free fall. Reignite before impact to arrest the fall.
 
 [GreylineFlight.blend](GreylineFlight.blend) contains the field robot in its survey jacket, the existing 89-joint hierarchy and 25 original actions. Select `root` in the Outliner and change the action in the Action Editor. The root is the armature object in Blender and the first joint in Unreal. The other 88 joints retain their bind transforms. The default action previews unboosted fifth gear.
 

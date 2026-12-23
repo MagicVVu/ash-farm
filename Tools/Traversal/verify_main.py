@@ -60,6 +60,23 @@ def exercise():
     yield from frames(64)
     check("first person",pc.is_first_person(),True)
     yield from stand(-5300,0)
+    camera=pawn.get_component_by_class(unreal.CameraComponent)
+    base_fov=camera.get_editor_property("field_of_view")
+    eye=lambda: boom.get_editor_property("target_offset").z
+    rest=eye()
+    samples=[]
+    for frame in hold(.95,"PanForward","Sprint"):
+        yield frame
+        samples.append((eye()-rest,camera.get_editor_property("field_of_view")-base_fov))
+    excursion=max(abs(z) for z,_ in samples)
+    widening=max(fov for _,fov in samples)
+    report["sprint"]={"eye_cm":round(excursion,3),"extra_fov":round(widening,3)}
+    check("sub-centimetre sprint motion",.05<excursion<1,True)
+    check("sprint widens view gradually",.5<widening<=3.01,True)
+    yield from hold(1.)
+    check("eye settles at rest",abs(eye()-rest)<.01,True)
+    check("normal field of view returns",abs(camera.get_editor_property("field_of_view")-base_fov)<.05,True)
+    yield from stand(-5300,0)
     takeoff=loc()
     check("flat path",pc.can_vault(),False)
     t0=clock()
@@ -127,6 +144,7 @@ def exercise():
     yield from until(walk,"landed after ordinary jump",5)
     yield from input_action(pc,"FarmExploreView")
     check("shoulder camera",pc.is_first_person(),False)
+    shoulder_height=eye()
     kit=pc.get_expedition_loadout()
     energy,food,water=kit.get_stamina(),kit.get_hunger(),kit.get_thirst()
     check("shoulder climb",pc.try_vault(),True)
@@ -135,6 +153,7 @@ def exercise():
     check("vault costs water",kit.get_thirst(),water-.3)
     yield from until(lambda:walk() and not pc.is_vaulting(),"shoulder landing",6)
     check("shoulder reaches far side",loc().x>-7010,True)
+    check("vault preserves shoulder camera height",eye(),shoulder_height)
     check("vault does not damage player",pc.get_expedition_loadout().get_health(),100.0)
     check("six beds",len(actors(world,unreal.PlantBed)),6)
     check("intact armory",len([a for a in actors(world,unreal.ExpeditionCache)

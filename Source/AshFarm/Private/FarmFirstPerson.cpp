@@ -3,6 +3,7 @@
 
 #include "Camera/CameraComponent.h"
 #include "CharacterAppearanceComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -14,6 +15,10 @@
 
 namespace FieldView
 {
+    // Keep the horizon and the weapon projection independent. All sight sockets
+    // still travel to the optical axis, regardless of the relaxed carry pose.
+    constexpr float WalkFov = 94.f;
+    constexpr float HandFov = 88.f;
     enum EPart { Knife, Rifle, Rocket, Laser, Grip, Support, Left, Right, Flash, Mag, Count };
     constexpr const TCHAR* Names[]={TEXT("Knife"),TEXT("Rifle"),TEXT("Rocket"),TEXT("Laser"),
         TEXT("GripR"),TEXT("SupportL"),TEXT("OpenL"),TEXT("OpenR"),TEXT("Flash"),TEXT("Mag")};
@@ -25,10 +30,10 @@ namespace FieldView
     };
     // Hand, sight and muzzle sockets are measured from the weapon grip in cm.
     const FMount Mounts[]={
-        {{39,18,-15},{39,18,-15},{0,0,0},0,0},
-        {{39,16,-21},{0,0,17},{65,0,10},27,1},
-        {{42,21,-24},{0,-11,16},{58,0,14},30,2.1f},
-        {{40,17,-24},{0,0,20},{61,0,11},28,.43f}
+        {{39,19,-17},{39,19,-17},{0,0,0},0,0},
+        {{39,17,-23},{0,0,17},{65,0,10},27,1},
+        {{42,22,-26},{0,-11,16},{58,0,14},30,2.1f},
+        {{40,18,-26},{0,0,20},{61,0,11},28,.43f}
     };
     float Bell(float T)
     {
@@ -205,7 +210,8 @@ void AFarmPlayerController::EnterFieldView()
     Camera->SetEnableFirstPersonFieldOfView(true);
     Camera->SetEnableFirstPersonScale(true);
     Camera->SetFirstPersonScale(.47f);
-    Camera->SetFirstPersonFieldOfView(85.f);
+    Camera->SetFieldOfView(WalkFov);
+    Camera->SetFirstPersonFieldOfView(HandFov);
     PriorLook=Camera->GetComponentRotation();
     if (auto* Kit=GetExpeditionLoadout()) ShotNumber=Kit->GetShotSerial();
     DrawnWeapon=INDEX_NONE;
@@ -235,7 +241,8 @@ void AFarmPlayerController::StowHands()
     for (const auto& Part : ViewParts)
         if (IsValid(Part) && Part->IsVisible()) Part->SetVisibility(false);
     DrawnWeapon=INDEX_NONE;
-    AimAlpha=ShotTime=Stride=Run=0.f;
+    StepOffsetZ=0.f;
+    SightProgress=AimAlpha=ShotTime=Stride=Run=AirLift=0.f;
     ViewLag=FVector2D::ZeroVector;
 }
 
@@ -267,8 +274,8 @@ void AFarmPlayerController::TickFlightHands(float Dt)
     const float Brace=Vertical<0.f ? 1.f-FMath::SmoothStep(30.f,330.f,HeightAboveGround) : 0.f;
     FlightSpeedAlpha=FMath::FInterpTo(FlightSpeedAlpha,Speed,Dt,7.f);
     FlightBrace=FMath::FInterpTo(FlightBrace,Brace,Dt,12.f);
-    ExploreCamera->SetFieldOfView(PriorWorldFov+7.f*FlightSpeedAlpha);
-    ExploreCamera->SetFirstPersonFieldOfView(85.f);
+    ExploreCamera->SetFieldOfView(WalkFov+3.f*FlightSpeedAlpha);
+    ExploreCamera->SetFirstPersonFieldOfView(HandFov);
     StepAngle=FMath::Fmod(StepAngle+(3.f+FlightSpeedAlpha*8.f)*Dt,2.f*PI);
     const float Thrust=Bell(TakeoffTime/.36f);
     for (const int32 Hand : {Left,Right})
@@ -322,7 +329,7 @@ void AFarmPlayerController::TickFieldView(float Dt)
     auto* Camera=ExploreCamera.Get();
     if (!Camera) return;
     if (bLandingOffset) Camera->ClearAdditiveOffset();
-    bLandingOffset=Kit->IsStaggered() && !IsDriving() && !bJetpackActive;
+    bLandingOffset=Kit->IsStaggered() && !bFirstPerson && !IsDriving() && !bJetpackActive;
     if (bLandingOffset)
         Camera->AddAdditiveOffset(FTransform(FRotator(-Kit->LandingKick(),0,0)),0.f);
     if (!bFirstPerson)
@@ -342,8 +349,8 @@ void AFarmPlayerController::TickFieldView(float Dt)
         || (GetHUD() && !GetHUD()->bShowHUD) || (Terminal && Terminal->GetVisibility()==ESlateVisibility::Collapsed))
     {
         StowHands();
-        Camera->SetFieldOfView(PriorWorldFov);
-        Camera->SetFirstPersonFieldOfView(85.f);
+        Camera->SetFieldOfView(WalkFov);
+        Camera->SetFirstPersonFieldOfView(HandFov);
         return;
     }
     if (bJetpackActive)
@@ -354,8 +361,8 @@ void AFarmPlayerController::TickFieldView(float Dt)
     if (IsVaulting())
     {
         if (DrawnWeapon!=INDEX_NONE) StowHands();
-        Camera->SetFieldOfView(PriorWorldFov);
-        Camera->SetFirstPersonFieldOfView(85.f);
+        Camera->SetFieldOfView(WalkFov);
+        Camera->SetFirstPersonFieldOfView(HandFov);
         for (const int32 Hand : {Left,Right})
         {
             const float Side=Hand==Left ? -1.f : 1.f;
@@ -383,33 +390,49 @@ void AFarmPlayerController::TickFieldView(float Dt)
     const float Age=.44f-ShotTime;
     const bool Blade=Slot==Knife;
     const bool Aim=bAiming && !Blade && !Kit->IsReloading() && HealTime<=0.f && ReachTime<=0.f && DrawTime<=.08f;
-    AimAlpha=FMath::FInterpTo(AimAlpha,Aim?1.f:0.f,Dt,16.f);
-    Camera->SetFieldOfView(FMath::Lerp(PriorWorldFov,Slot==Rocket?56.f:64.f,AimAlpha));
-    Camera->SetFirstPersonFieldOfView(FMath::Lerp(85.f,72.f,AimAlpha));
+    SightProgress=FMath::Clamp(SightProgress+(Aim ? Dt/.22f : -Dt/.18f),0.f,1.f);
+    AimAlpha=FMath::SmoothStep(0.f,1.f,SightProgress);
+    const float Free=1.f-AimAlpha;
+
+    // Turn rate in degrees/sec keeps the same hand inertia across frame rates.
+    // Mouse input drives the camera directly, only the carried item trails it.
     const FRotator Look=Camera->GetComponentRotation();
     const FRotator Delta=(Look-PriorLook).GetNormalized();
     PriorLook=Look;
-    ViewLag=FMath::Vector2DInterpTo(ViewLag,FVector2D(FMath::Clamp(Delta.Yaw,-3.,3.),
-        FMath::Clamp(Delta.Pitch,-3.,3.)),Dt,12.f);
-    const float Speed=GetPawn()->GetVelocity().Size2D();
-    Stride=FMath::FInterpTo(Stride,FMath::Min(Speed/300.f,1.f),Dt,9.f);
-    Run=FMath::FInterpTo(Run,bSprinting?Stride:0.f,Dt,8.f);
-    StepAngle=FMath::Fmod(StepAngle+(1.6f+Stride*7.f+Run*4.f)*Dt,2.f*PI);
-    const float Swing=FMath::Sin(StepAngle)*(.17f+Stride*.72f+Run*.6f);
-    const float Lift=FMath::Cos(2.f*StepAngle)*(.12f+Stride*.48f);
+    const FVector2D TurnRate=FVector2D(Delta.Yaw,Delta.Pitch)/FMath::Max(Dt,.001f);
+    const FVector2D Turn=(TurnRate/180.).GetClampedToMaxSize(1.);
+    const float Response=1.f-FMath::Exp(-12.f*Dt);
+    ViewLag=FMath::Lerp(ViewLag,Turn,Response);
+    const FVector Velocity=GetPawn()->GetVelocity();
+    const bool Grounded=WalkingMovement.IsValid() && WalkingMovement->IsMovingOnGround();
+    const float Speed=Grounded ? float(Velocity.Size2D()) : 0.f;
+    Stride=FMath::Lerp(Stride,FMath::Min(Speed/320.f,1.f),Response);
+    Run=FMath::Lerp(Run,bSprinting ? FMath::SmoothStep(320.f,900.f,Speed) : 0.f,1.f-FMath::Exp(-7.f*Dt));
+    AirLift=FMath::Lerp(AirLift,Grounded ? 0.f : FMath::Clamp(float(-Velocity.Z/500.),-1.f,1.f),Response);
+    StepAngle=FMath::Fmod(StepAngle+(1.55f+Stride*5.4f+Run*3.6f)*Dt,2.f*PI);
+    const float Sway=FMath::Sin(StepAngle);
+    const float Step=FMath::Cos(2.f*StepAngle)*Stride;
+    const float Swing=Sway*(.11f+Stride*.53f+Run*.46f);
+    const float Lift=Sway*.14f*(1.f-Stride)+Step*(.36f+Run*.21f)+AirLift*1.7f;
+
+    // Move the eye and both hands together by less than a centimetre per step.
+    // Absorb a hard landing vertically so the player's aim never pitches away.
+    StepOffsetZ=-Free*(Step*(.32f+Run*.26f)+Kit->LandingKick()*1.4f);
+    Camera->SetFieldOfView(FMath::Lerp(WalkFov+Run*3.f,Slot==Rocket?56.f:64.f,AimAlpha));
+    Camera->SetFirstPersonFieldOfView(FMath::Lerp(HandFov,72.f,AimAlpha));
     const float Draw=FMath::Square(DrawTime/.32f);
     const float Reach=Bell(ReachTime/.49f);
     const float Healing=Bell(HealTime/.95f);
     const float Reload=Kit->GetReloadProgress();
     const float Tilt=Bell(Reload);
-    const float Kick=FMath::Exp(-Age*17.f)*Mount.Kick;
+    const float Kick=ShotTime>0.f ? FMath::Exp(-Age*17.f)*Mount.Kick : 0.f;
     const float Slash=Blade ? Bell(FMath::Pow(Age/.44f,.67f)) : 0.f;
-    const float Free=1.f-AimAlpha;
     FVector Pos=FMath::Lerp(Mount.Hip,FVector(34,-Mount.Sight.Y,-Mount.Sight.Z),AimAlpha);
-    Pos+=FVector(-Kick*2.7+Slash*16.,(Swing-ViewLag.X*.52+Run*3.)*Free+Reach*6.-Slash*24.,
-        (Lift-ViewLag.Y*.44-Run*3.)*Free-Draw*24.-Reach*12.-Healing*30.+Tilt*3.+Slash*5.);
-    FRotator Rot((Blade?-28. : 2.)*Free+Kick*3.1-Run*Free*10.-Draw*22.-Slash*39.+Tilt*10.,
-        (Blade?-26. : -6.)*Free-Slash*28.-Tilt*15., (Blade?2. : 1.)*Free+Tilt*33.+Slash*61.-Draw*22.);
+    Pos+=FVector(-Kick*2.7+Slash*16.,(Swing-ViewLag.X*1.25+Run*2.)*Free+Reach*6.-Slash*24.,
+        (Lift-ViewLag.Y-Run*2.)*Free-Draw*24.-Reach*12.-Healing*30.+Tilt*3.+Slash*5.);
+    FRotator Rot((Blade?-38. : 2.)*Free+Kick*3.1-Run*Free*8.-Draw*22.-Slash*39.+Tilt*10.,
+        (Blade?-22. : -6.)*Free-Slash*28.-Tilt*15.,
+        ((Blade?2. : 1.)+ViewLag.X*2.+Swing*1.2)*Free+Tilt*33.+Slash*61.-Draw*22.);
     const FTransform GripPose(Rot,Pos);
     bool Show[Count]{};
     auto Pose=[this,&Show](int32 I,const FTransform& Transform)
@@ -429,7 +452,8 @@ void AFarmPlayerController::TickFieldView(float Dt)
     {
         const float Open=FMath::Max(Reach,Healing);
         Pose(Left,FTransform(FRotator(14.*Reach,17.+19.*Healing,-24.*Open),
-            FVector(35.+Reach*14.,-19.+Reach*10.+Healing*8.-Swing,-17.+Reach*9.+Healing*7.+Lift-Draw*14.)));
+            FVector(35.+Reach*14.,-19.+Reach*10.+Healing*8.-Swing-ViewLag.X,
+                -16.+Reach*8.+Healing*6.+Lift-ViewLag.Y-Draw*14.)));
         if (HealTime>0.f)
             Pose(Right,FTransform(FRotator(-6,-45,37),FVector(37.,17.-Healing*14.,-33.+Healing*21.)));
     }

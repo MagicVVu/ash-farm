@@ -6,14 +6,17 @@ Open **Main** in Unreal Engine 5.8 and press **Play**. The first light at the so
 
 | Control | On foot |
 | --- | --- |
-| V / F | Third person / first person. Use F in flight to swap views. Land before returning to management. |
+| V / G | Third person / first person. Use G to switch views in flight or in a vehicle. Land before returning to management. |
 | K | Fit or remove the robot’s dust mask on foot. Your jacket and mask carry over to the motorcycle. |
 | WASD / Shift | Move / sprint. Sprinting lowers your sights. Aiming ends a sprint. |
+| Hold Ctrl | Crouch or move slowly in either walking view. Release to stand. Under a low ceiling, walk clear to stand automatically. |
 | Space / W + Space | Jump / vault a low obstacle with a clear landing. |
 | Left mouse | Fire. Hold for carbine or laser fire. With a knife, use a nearby object first or attack if clear. |
 | Right mouse | Tap to aim. Tap again to lower the weapon. In a panel or build preview it cancels instead. |
 | E | Inspect, collect supplies, operate a door or device, salvage a sentry or counter in the Old Basin. |
-| G | Board a nearby vehicle or leave it at rest. Release the fire button and press again to fire from a vehicle. |
+| F | Board a nearby vehicle or leave it at rest. Release the fire button and press again to fire from a vehicle. |
+| B | Open or close the warehouse inventory. |
+| I | Preview a shelter. Left click to build or right click to cancel. |
 | 1–4 / wheel | Select a weapon / cycle available weapons. |
 | R / H | Reload / use a medkit. Both lower the weapon. |
 | Middle mouse | Open the field kit. Use its buttons or the number keys, R and H. |

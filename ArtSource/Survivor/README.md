@@ -1,6 +1,6 @@
 # Greyline field robot
 
-Press **V** for the shoulder camera, **F** for first person, **J** for the jetpack and **G** to mount or dismount. **K** toggles the twin-filter mask while on foot. It is cosmetic. In a development build, `FarmCharacter SWAT` selects the night jacket and `FarmCharacter Astronaut` restores the field jacket. The two commands keep their historical names. Both use the same robot and preserve the mask.
+Press **V** for the shoulder camera, **G** for first person, **J** for the jetpack and **F** to mount or dismount. **K** toggles the twin-filter mask while on foot. It is cosmetic. In a development build, `FarmCharacter SWAT` selects the night jacket and `FarmCharacter Astronaut` restores the field jacket. The two commands keep their historical names. Both use the same robot and preserve the mask.
 
 [Fieldbook in Main](../../Docs/NightWatch/Fieldbook.html#survivor) · [Flight actions](Flight/README.md) · [First-person equipment](../../Tools/Arsenal/README.md)
 
@@ -9,6 +9,8 @@ Press **V** for the shoulder camera, **F** for first person, **J** for the jetpa
 The faceplate, neck, hands, shell UVs, material instances and underlying rig come from Epic’s Unreal Engine Manny (`SKM_Manny_Simple`) already in this project. They are subject to the applicable Unreal Engine content terms. The [field clothes](../../Tools/Survivor/fieldwear.py) restore the surveyor’s radio, leather sling, work jacket, madder scarf, belt pouches, canteen, reinforced trousers and boots. The project’s linen material supplies the weave. The [twin filter](../../Tools/Survivor/respirator.py) follows the rigid head joint. Its straps are fitted to the shell in Blender.
 
 ## Runtime
+
+Hold **Ctrl** on foot to crouch. The original character plays [idle](Crouch/A_CrouchIdle.fbx) and [walk](Crouch/A_CrouchWalk.fbx) loops through `DefaultSlot`. The walk cycle covers 20 frames at 30 fps and matches 155 cm/s at normal playback speed. To rebuild, run [animate.py](../../Tools/Survivor/Crouch/animate.py) in Blender, then [import_crouch.py](../../Tools/Survivor/Crouch/import_crouch.py) in the editor. The [Crouch check](../../Tools/Traversal/verify_crouch.py) compares both cameras and tests headroom in Main.
 
 The character blueprint drives the original 89 joints. [SK_Survivor](SK_Survivor.fbx) combines the exposed parts of Manny and the clothes in a single skinned mesh. The cuts sit inside the collar and cuffs. Only the dressed mesh is visible. Its seven material slots are Jacket, Woven, Waxed, Metal, MI_Manny_01_New, MI_Manny_02_New and Visor. The two shell slots use the original project materials. The mask is excluded from baked contact shadows. Dye and mask controls operate by slot name.
 

@@ -183,7 +183,7 @@ void AFarmPlayerController::SetupInputComponent()
     PanRightAction = AddAction(TEXT("FarmPanRight"), EKeys::D);
     ZoomInAction = AddAction(TEXT("FarmZoomIn"), EKeys::MouseScrollUp);
     ZoomOutAction = AddAction(TEXT("FarmZoomOut"), EKeys::MouseScrollDown);
-    BuildAction = AddAction(TEXT("FarmBuild"), EKeys::B);
+    BuildAction = AddAction(TEXT("FarmBuild"), EKeys::I);
     UpgradeAction = AddAction(TEXT("FarmUpgrade"), EKeys::U);
     CancelBuildAction = AddAction(TEXT("FarmCancelBuild"), EKeys::Escape);
     ExploreAction = AddAction(TEXT("FarmExploreView"), EKeys::V);
@@ -213,10 +213,10 @@ void AFarmPlayerController::SetupInputComponent()
     Input->BindAction(UpgradeAction, ETriggerEvent::Started, this, &AFarmPlayerController::HandleUpgrade);
     Input->BindAction(CancelBuildAction, ETriggerEvent::Started, this, &AFarmPlayerController::HandleCancelBuild);
     Input->BindAction(ExploreAction, ETriggerEvent::Started, this, &AFarmPlayerController::FarmExplore);
-    Input->BindAction(AddAction(TEXT("FarmFirstPersonView"), EKeys::F), ETriggerEvent::Started, this, &AFarmPlayerController::FarmFirstPerson);
+    Input->BindAction(AddAction(TEXT("FarmFirstPersonView"), EKeys::G), ETriggerEvent::Started, this, &AFarmPlayerController::FarmFirstPerson);
     Input->BindAction(AddAction(TEXT("FarmMaskToggle"), EKeys::K), ETriggerEvent::Started, this, &AFarmPlayerController::FarmMask);
-    Input->BindAction(AddAction(TEXT("FarmInventory"), EKeys::I), ETriggerEvent::Started, this, &AFarmPlayerController::OpenInventory);
-    Input->BindAction(AddAction(TEXT("FarmRover"), EKeys::G), ETriggerEvent::Started, this, &AFarmPlayerController::ToggleRover);
+    Input->BindAction(AddAction(TEXT("FarmInventory"), EKeys::B), ETriggerEvent::Started, this, &AFarmPlayerController::OpenInventory);
+    Input->BindAction(AddAction(TEXT("FarmRover"), EKeys::F), ETriggerEvent::Started, this, &AFarmPlayerController::ToggleRover);
     auto* Space = AddAction(TEXT("FarmBrake"), EKeys::SpaceBar);
     Input->BindAction(Space, ETriggerEvent::Started, this, &AFarmPlayerController::HandleJump);
     Input->BindAction(Space, ETriggerEvent::Triggered, this, &AFarmPlayerController::HandleSpace);
@@ -224,7 +224,14 @@ void AFarmPlayerController::SetupInputComponent()
     Input->BindAction(Space, ETriggerEvent::Canceled, this, &AFarmPlayerController::StopJump);
     Input->BindAction(Sprint, ETriggerEvent::Triggered, this, &AFarmPlayerController::HandleSprint);
     Input->BindAction(AddAction(TEXT("FarmJetpack"), EKeys::J), ETriggerEvent::Started, this, &AFarmPlayerController::ToggleJetpack);
-    Input->BindAction(AddAction(TEXT("FarmDescend"), EKeys::LeftControl), ETriggerEvent::Triggered, this, &AFarmPlayerController::HandleDescend);
+    // A landing with Ctrl still held must not start a crouch. Only a fresh
+    // press on foot starts one, while continuous input still controls descent.
+    auto* Control = AddAction(TEXT("FarmDescend"), EKeys::LeftControl);
+    FarmMapping->MapKey(Control, EKeys::RightControl);
+    Input->BindAction(Control, ETriggerEvent::Started, this, &AFarmPlayerController::BeginCrouch);
+    Input->BindAction(Control, ETriggerEvent::Triggered, this, &AFarmPlayerController::HandleDescend);
+    for (auto Event : {ETriggerEvent::Completed, ETriggerEvent::Canceled})
+        Input->BindAction(Control, Event, this, &AFarmPlayerController::ReleaseCrouch);
     int32 Number = 1;
     for (const FKey& Key : {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five})
     {
@@ -794,6 +801,7 @@ AGreylineRover* AFarmPlayerController::BoardableVehicle() const
 
 void AFarmPlayerController::PrepareForKnockdown()
 {
+    ReleaseCrouch();
     // Hunger and thirst can incapacitate a player even while piloting or
     // looking at a terminal. Release camera and movement before extraction.
     CloseKit();
@@ -836,9 +844,10 @@ void AFarmPlayerController::ToggleRover()
     else
     {
         auto* Nearby=AGreylineRover::Nearby(Cast<ACharacter>(GetPawn()));
+        if (Nearby && !StandForTravel()) return;
         if (!Nearby || !Nearby->Board(Cast<ACharacter>(GetPawn()), bFirstPerson))
         {
-            if (Terminal) Terminal->Notify(TEXT("Move beside a vehicle and press G"));
+            if (Terminal) Terminal->Notify(TEXT("Move beside a vehicle and press F"));
             return;
         }
         Rover=Nearby;
@@ -849,8 +858,8 @@ void AFarmPlayerController::ToggleRover()
         AimHint = NAME_None;
         ClearSelection();
         SetViewTarget(Rover.Get());
-        if (Terminal) Terminal->Notify(Rover->Armed() ? TEXT("Mouse to aim   /   LMB to fire   /   F for gun sight")
-            : TEXT("MMB drag to look   /   Wheel to zoom   /   G to exit"));
+        if (Terminal) Terminal->Notify(Rover->Armed() ? TEXT("Mouse to aim   /   LMB to fire   /   G for gun sight")
+            : TEXT("MMB drag to look   /   Wheel to zoom   /   F to exit"));
     }
     DriveInput = FVector2D::ZeroVector;
     bBrakeRequested = false;
@@ -943,7 +952,7 @@ void AFarmPlayerController::FarmExplore()
             if (Terminal) Terminal->Notify(TEXT("Hold Ctrl to land before switching to the farm view"));
             return;
         }
-        RestoreFarmView();
+        if (StandForTravel()) RestoreFarmView();
         return;
     }
     USpringArmComponent* Boom = GetPawn() ? GetPawn()->FindComponentByClass<USpringArmComponent>() : nullptr;
@@ -978,7 +987,7 @@ void AFarmPlayerController::SetShoulderView(float Distance)
     {
         Boom->bDoCollisionTest = true;
         Boom->TargetArmLength = Distance;
-        Boom->TargetOffset = FVector(0., 0., 96.);
+        Boom->TargetOffset = FVector(0., 0., ShoulderOffsetZ);
         Boom->SocketOffset = FVector(0., 44., 0.);
         FRotator Look = Boom->GetComponentRotation();
         Look.Pitch = FMath::Clamp(Look.Pitch, -72., 57.);
@@ -1045,7 +1054,7 @@ void AFarmPlayerController::FarmFirstPerson()
     if (bFirstPerson)
     {
         if (bReturnToShoulder || bJetpackActive) FarmExplore();
-        else RestoreFarmView();
+        else if (StandForTravel()) RestoreFarmView();
         return;
     }
     APawn* Visitor = GetPawn();
@@ -1065,8 +1074,8 @@ void AFarmPlayerController::FarmFirstPerson()
     Boom->bDoCollisionTest = false;
     Boom->TargetArmLength = 0.f;
     // The pawn's 96 cm half-height capsule protects the camera at 1.64 m.
-    // World-space offset keeps the eye still while the walk animation cycles.
-    Boom->TargetOffset = FVector(0., 0., 68.);
+    // UpdateStance blends the eye height independently of the walk animation.
+    Boom->TargetOffset = FVector(0., 0., EyeOffsetZ);
     Boom->SocketOffset = FVector::ZeroVector;
     if (!bReturnToShoulder)
         Boom->SetWorldRotation(FRotator(-5., Visitor->GetActorRotation().Yaw, 0.));
@@ -1110,6 +1119,7 @@ void AFarmPlayerController::SyncFirstPersonInput()
     const bool bPage = Terminal && !Terminal->GetPage().IsNone();
     if (bKitMenu || bPage)
     {
+        ReleaseCrouch();
         bMovingToDestination = false;
         StopFire();
         bVehicleShot = false;

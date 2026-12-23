@@ -168,9 +168,9 @@ def route(world, pc, model, car, data):
         verify("rear door reachable", pc.can_enter_rover() and pc.get_rover() == car)
         data["rear_door_cm"] = position(pawn)
         yield from input_action(pc, "FarmRover")
-        verify("G boards at rear door", pc.is_driving() and pc.get_rover() == car)
+        verify("F boards at rear door", pc.is_driving() and pc.get_rover() == car)
         yield from input_action(pc, "FarmRover")
-        verify("G exits parked bus", not pc.is_driving())
+        verify("F exits parked bus", not pc.is_driving())
         data["rear_exit_cm"] = position(pawn)
         offset = pawn.get_actor_location() - origin
         verify("exits on pavement side", offset.x*right.x + offset.y*right.y > 122)
@@ -184,13 +184,13 @@ def route(world, pc, model, car, data):
     data["door_cm"] = position(pawn)
     yield from photo("Door")
     yield from input_action(pc, "FarmRover")
-    verify("G boards chosen car", pc.is_driving() and pc.get_rover() == car and pc.get_view_target() == car)
+    verify("F boards chosen car", pc.is_driving() and pc.get_rover() == car and pc.get_view_target() == car)
     verify("driver collision disabled", not pawn.get_actor_enable_collision())
     verify("headlights on", all(c.is_visible() for c in lamps))
     verify("cab camera", pc.is_first_person())
     yield from photo("Cab")
     yield from input_action(pc, "FarmFirstPersonView")
-    verify("F chase view", not pc.is_first_person())
+    verify("G chase view", not pc.is_first_person())
     yield from photo("Chase")
 
     # Pull away from the kerb. A right turn in reverse must decrease yaw
@@ -225,7 +225,7 @@ def route(world, pc, model, car, data):
     verify("reverse stop", pc.get_rover_speed_kmh() == 0.)
     yield from input_action(pc, "FarmRover")
     yield from frames(9)
-    verify("G exits", not pc.is_driving() and pc.is_first_person() and pc.get_view_target() == pawn)
+    verify("F exits", not pc.is_driving() and pc.is_first_person() and pc.get_view_target() == pawn)
     verify("safe exit", pawn.get_actor_enable_collision() and
            move.get_editor_property("movement_mode") == unreal.MovementMode.MOVE_WALKING)
     verify("parked lights", not any(c.is_visible() for c in lamps))

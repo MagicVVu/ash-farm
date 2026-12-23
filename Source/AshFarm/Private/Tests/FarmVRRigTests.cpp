@@ -85,9 +85,9 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Mesh visibility restored"),Body->GetMesh()->bOwnerNoSee==OwnerHidden);
     TestNull(TEXT("Hands removed"),Body->FindComponentByClass<UMotionControllerComponent>());
     PC->FarmFirstPerson();
-    TestTrue(TEXT("Desktop F still works"),PC->IsFirstPerson() && !PC->IsFarmVR());
+    TestTrue(TEXT("Desktop G still works"),PC->IsFirstPerson() && !PC->IsFarmVR());
     PC->FarmFirstPerson();
-    TestFalse(TEXT("Desktop F returns to management"),PC->Exploring());
+    TestFalse(TEXT("Desktop G returns to management"),PC->Exploring());
     return true;
 }
 #endif

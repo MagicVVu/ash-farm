@@ -76,7 +76,7 @@ def exercise():
     check("original beds",len(beds),6)
     check("original opening capacity",stock.get_capacity(),100)
     yield from input_action(pc,"FarmFirstPersonView")
-    check("F enters",pc.is_first_person(),True)
+    check("G enters first person",pc.is_first_person(),True)
     def stand(p,aim):
         pawn.set_actor_location(pos(p)+unreal.Vector(0,0,99),False,True)
         look=unreal.MathLibrary.find_look_at_rotation(pos(p)+unreal.Vector(0,0,166),pos(aim))

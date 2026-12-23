@@ -35,7 +35,7 @@ bool AFarmPlayerController::TryStartVR()
     if (!Body || !UFarmVRRig::StereoActive(*this)) return false;
     bAwaitingStereo = false;
     if (IsFarmVR()) return true;
-    if (IsDriving() || IsVaulting() || bJetpackActive) return false;
+    if (IsDriving() || IsVaulting() || bJetpackActive || !StandForTravel()) return false;
     CloseKit();
     StopFire();
     StopAim();

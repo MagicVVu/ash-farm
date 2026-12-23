@@ -93,7 +93,7 @@ def build_in_viewport(world, pc, inventory):
                 if inventory.get_quantity("Wood") == 8:
                     report["shelter_target_cm"] = [x, y, 0]
                     return
-    raise AssertionError("B and left click did not build a Shelter in the viewport")
+    raise AssertionError("I and left click did not build a Shelter in the viewport")
 
 
 def capture_hud(world, controller):

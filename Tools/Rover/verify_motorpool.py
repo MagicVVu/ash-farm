@@ -87,7 +87,7 @@ def exercise():
             unreal.SystemLibrary.execute_console_command(world,"FarmCharacter SWAT",pc)
             yield from input_action(pc,"FarmMaskToggle")
         if model=="Tank":
-            # Keep LMB down across the G edge. The next seated trigger pull
+            # Keep LMB down while pressing F to board. The next seated trigger pull
             # must be the first event that can fire the mounted gun.
             sub,=[s for s in unreal.ObjectIterator(unreal.EnhancedInputLocalPlayerSubsystem)
                   if isinstance(s.get_outer(),unreal.LocalPlayer)]

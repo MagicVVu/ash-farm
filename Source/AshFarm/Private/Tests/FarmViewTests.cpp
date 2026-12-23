@@ -35,7 +35,7 @@ bool FFarmViewRoundTrip::RunTest(const FString& Parameters)
     const auto OriginalBody = Visitor->GetMesh()->FirstPersonPrimitiveType;
 
     PC->FarmFirstPerson();
-    TestTrue(TEXT("F enters first person directly"), PC->IsFirstPerson() && PC->Exploring());
+    TestTrue(TEXT("G enters first person directly"), PC->IsFirstPerson() && PC->Exploring());
     TestFalse(TEXT("Mouse controls look"), PC->bShowMouseCursor);
     TestTrue(TEXT("Eye inside player capsule"), Arm->TargetArmLength == 0.f &&
         Arm->SocketOffset.IsZero() && Arm->TargetOffset.Equals(FVector(0, 0, 68)));
@@ -62,7 +62,7 @@ bool FFarmViewRoundTrip::RunTest(const FString& Parameters)
     TestFalse(TEXT("Distant control out of reach"), PC->TraceFarmActor(Hit));
 
     PC->FarmFirstPerson();
-    TestTrue(TEXT("F returns to management"), !PC->IsFirstPerson() && !PC->Exploring() && PC->bShowMouseCursor);
+    TestTrue(TEXT("G returns to management"), !PC->IsFirstPerson() && !PC->Exploring() && PC->bShowMouseCursor);
     TestTrue(TEXT("Restore overhead transform"), Original.Equals(Arm->GetRelativeTransform()));
     TestEqual(TEXT("Restore overhead zoom"), Arm->TargetArmLength, Distance);
     TestEqual(TEXT("Restore FOV"), Camera->FieldOfView, Fov);
@@ -74,7 +74,7 @@ bool FFarmViewRoundTrip::RunTest(const FString& Parameters)
     PC->FarmFirstPerson();
     Arm->SetWorldRotation(FRotator(-20., 73., 0.));
     PC->FarmFirstPerson();
-    TestTrue(TEXT("F resumes previous shoulder view"), !PC->IsFirstPerson() && PC->Exploring());
+    TestTrue(TEXT("G resumes previous shoulder view"), !PC->IsFirstPerson() && PC->Exploring());
     TestEqual(TEXT("Keep custom shoulder zoom"), Arm->TargetArmLength, 225.f);
     TestTrue(TEXT("Retain view direction"), Arm->GetComponentRotation().Equals(FRotator(-20., 73., 0.)));
     PC->FarmFirstPerson();

@@ -44,6 +44,11 @@ def exercise():
         yield from until(lambda:clock()>=end,"advance simulation")
     sub,=[s for s in unreal.ObjectIterator(unreal.EnhancedInputLocalPlayerSubsystem)
           if isinstance(s.get_outer(),unreal.LocalPlayer)]
+    for key_name, action_name in (("F", "FarmRover"), ("G", "FarmFirstPersonView"),
+                                  ("B", "FarmInventory"), ("I", "FarmBuild")):
+        action = unreal.find_object(pc, action_name)
+        keys = [k.export_text() for k in sub.query_keys_mapped_to_action(action)]
+        check(key_name + " maps to " + action_name, keys, [key_name])
 
     def hold(action,seconds):
         end=clock()+seconds
@@ -62,6 +67,7 @@ def exercise():
     origin=pawn.get_actor_location()
     report["start"]=str(origin)
     check("eye camera",pc.is_first_person(),True)
+    check("walking field of view",camera.get_editor_property("field_of_view"),94.0)
     parts={c.get_name().replace("SM_FP_",""):c for c in pawn.get_components_by_class(unreal.StaticMeshComponent)
            if c.get_name().startswith("SM_FP_")}
     check("reusable parts",len(parts),10)
@@ -114,7 +120,20 @@ def exercise():
     yield from key("Context")
     yield from wait(.45)
     check("RMB remains sighted after release",pc.is_aiming() and camera.get_editor_property("field_of_view")<72,True)
+    # The carbine sight is 17 cm above the grip. Neither a turn nor a step
+    # should offset its optical axis once the aim transition is complete.
+    def sight_centered():
+        grip=parts["Rifle"].get_editor_property("relative_location")
+        rotation=parts["Rifle"].get_editor_property("relative_rotation")
+        return (abs(grip.y)<.01 and abs(grip.z+17)<.01 and
+                max(abs(rotation.pitch),abs(rotation.yaw),abs(rotation.roll))<.01 and
+                abs(boom.get_editor_property("target_offset").z-68)<.01)
+    check("carbine sight centered",sight_centered(),True)
     yield from shot(ui,"Sight",0)
+    face(4,17)
+    yield from hold("PanRight",.2)
+    check("sight stable while turning and strafing",sight_centered(),True)
+    face(-2,3)
     yield from key("Context")
     yield from wait(.4)
     check("second click leaves sights",not pc.is_aiming() and camera.get_editor_property("field_of_view")>88,True)
@@ -196,6 +215,7 @@ def exercise():
     check("consume one medkit",kit.get_medkits(),prior-1)
     yield from wait(1.05)
     yield from key("Inventory")
+    check("B opens stock",str(ui.get_page()),"Stock")
     serial=kit.get_shot_serial()
     yield from key("Select")
     yield from shot(ui,"Stock")
@@ -364,7 +384,7 @@ def exercise():
     yield from key("Interact")
     check("LMB, RMB and E cannot board",pc.is_driving(),False)
     yield from key("Rover")
-    check("G boards and cancels aim",pc.is_driving() and not pc.is_aiming(),True)
+    check("F boards and cancels aim",pc.is_driving() and not pc.is_aiming(),True)
     yield from stop()
 
 

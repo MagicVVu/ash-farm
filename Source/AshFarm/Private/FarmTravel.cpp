@@ -1,5 +1,6 @@
 #include "FarmPlayerController.h"
 
+#include "CharacterAppearanceComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "FarmTerminal.h"
@@ -29,6 +30,11 @@ void AFarmPlayerController::BeginTravel()
     if (!Visitor) return;
     WalkingMovement = Visitor->GetCharacterMovement();
     SavedWalkSpeed = WalkingMovement->MaxWalkSpeed;
+    StandingHalfHeight = Visitor->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    WalkingMovement->GetNavAgentPropertiesRef().bCanCrouch = true;
+    WalkingMovement->SetCrouchedHalfHeight(65.f);
+    WalkingMovement->MaxWalkSpeedCrouched = 155.f;
+    Visitor->OnCharacterMovementUpdated.AddUniqueDynamic(this, &AFarmPlayerController::UpdateStance);
     // The top-down template enables a plane constraint. Release it for the
     // whole excursion so ordinary jumps and unpowered descents stay physical.
     bSavedConstrainToPlane = WalkingMovement->bConstrainToPlane || PendingPlaneRestore==WalkingMovement;
@@ -59,6 +65,13 @@ void AFarmPlayerController::EndTravel()
     StopJump();
     if (WalkingMovement.IsValid())
     {
+        if (auto* Visitor = Cast<ACharacter>(WalkingMovement->GetOwner()))
+        {
+            Visitor->OnCharacterMovementUpdated.RemoveDynamic(this, &AFarmPlayerController::UpdateStance);
+            Visitor->UnCrouch();
+            if (auto* Appearance=Visitor->FindComponentByClass<UCharacterAppearanceComponent>())
+                Appearance->SetCrouchPose(false,0.f);
+        }
         WalkingMovement->MaxWalkSpeed = SavedWalkSpeed;
         // Returning to overhead during an unpowered fall must not suspend gravity.
         if (bSavedConstrainToPlane && WalkingMovement->IsFalling())
@@ -66,6 +79,7 @@ void AFarmPlayerController::EndTravel()
         else WalkingMovement->SetPlaneConstraintEnabled(bSavedConstrainToPlane);
     }
     WalkingMovement.Reset();
+    CrouchProgress = StepOffsetZ = 0.f;
     bStaggered = false;
     bSprinting = bSprintRequested = bAscendRequested = bDescendRequested = false;
 }
@@ -73,6 +87,7 @@ void AFarmPlayerController::EndTravel()
 void AFarmPlayerController::HandleJump()
 {
     if (!CanTravel() || bJetpackActive || !WalkingMovement->IsMovingOnGround()) return;
+    if (WalkingMovement->IsCrouching() || WalkingMovement->bWantsToCrouch) return;
     bMovingToDestination = false;
     const FVector Forward=ExploreArm->GetForwardVector().GetSafeNormal2D();
     if ((IsInputKeyDown(EKeys::W) || FVector::DotProduct(GetPawn()->GetLastMovementInputVector(),Forward)>.4) && TryVault())
@@ -99,6 +114,7 @@ void AFarmPlayerController::HandleSpace()
 void AFarmPlayerController::HandleSprint()
 {
     if (bSprintBlocked || !CanTravel()) return;
+    if (WalkingMovement->IsCrouching() || WalkingMovement->bWantsToCrouch) return;
     if (!bJetpackActive)
         if (const auto* Kit = GetExpeditionLoadout(); Kit && Kit->IsExhausted()) return;
     StopAim();
@@ -109,6 +125,53 @@ void AFarmPlayerController::ReleaseSprint()
 {
     bSprintBlocked = false;
     bSprintRequested = false;
+}
+
+void AFarmPlayerController::BeginCrouch()
+{
+    if (!CanTravel() || bJetpackActive || !WalkingMovement->IsMovingOnGround()) return;
+    auto* Visitor = CastChecked<ACharacter>(GetPawn());
+    bMovingToDestination = bSprinting = bSprintRequested = false;
+    ApplyTravelView();
+    Visitor->Crouch();
+}
+
+void AFarmPlayerController::ReleaseCrouch()
+{
+    // CharacterMovement retries the standing capsule each frame under a low roof.
+    if (WalkingMovement.IsValid() && WalkingMovement->bWantsToCrouch)
+        CastChecked<ACharacter>(WalkingMovement->GetOwner())->UnCrouch();
+}
+
+bool AFarmPlayerController::StandForTravel()
+{
+    ReleaseCrouch();
+    if (!WalkingMovement.IsValid() || !WalkingMovement->IsCrouching()) return true;
+    // Boarding and takeoff change movement mode immediately. Test clearance
+    // before disabling walking or restoring the farm's plane constraint.
+    WalkingMovement->UnCrouch();
+    if (!WalkingMovement->IsCrouching()) return true;
+    if (Terminal) Terminal->Notify(TEXT("Move into the open to stand up"));
+    return false;
+}
+
+void AFarmPlayerController::UpdateStance(float DeltaSeconds, FVector, FVector)
+{
+    if (!WalkingMovement.IsValid() || !ExploreArm.IsValid() || IsDriving()) return;
+    auto* Visitor = CastChecked<ACharacter>(WalkingMovement->GetOwner());
+    const bool Crouched = WalkingMovement->IsCrouching();
+    if (Crouched || CrouchProgress>0.f)
+    {
+        if (auto* Appearance=Visitor->FindComponentByClass<UCharacterAppearanceComponent>())
+            Appearance->SetCrouchPose(Crouched,float(Visitor->GetVelocity().Size2D()));
+    }
+    // The capsule changes height in a single movement update. Cancel that
+    // displacement before blending the eye from 164 cm to 110 cm above ground.
+    const float Dt=DeltaSeconds/FMath::Max(.01f,UGameplayStatics::GetGlobalTimeDilation(this));
+    CrouchProgress=FMath::Clamp(CrouchProgress+(Crouched ? 1.f : -1.f)*Dt/.21f,0.f,1.f);
+    const float Shift=StandingHalfHeight-Visitor->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    const double Base=bFirstPerson ? EyeOffsetZ+StepOffsetZ : ShoulderOffsetZ;
+    ExploreArm->TargetOffset.Z=Base+Shift-54.f*FMath::SmoothStep(0.f,1.f,CrouchProgress);
 }
 
 void AFarmPlayerController::HandleDescend()
@@ -154,6 +217,7 @@ void AFarmPlayerController::ToggleJetpack()
     if (!Visitor || !CanTravel()) return;
     auto* Move = WalkingMovement.Get();
     if (!Move->IsMovingOnGround() && !Move->IsFalling()) return;
+    if (!StandForTravel()) return;
 
     if (!Jetpack.IsValid()) Jetpack = AGreylineJetpack::Install(Visitor);
     if (!Jetpack.IsValid()) return;
@@ -207,6 +271,7 @@ void AFarmPlayerController::UpdateTravel(float DeltaSeconds)
     const auto* Kit = GetExpeditionLoadout();
     const bool bLanding = !bJetpackActive && Kit && Kit->IsStaggered();
     const bool bFast = bControl && bSprintRequested && !bAiming && !bLanding &&
+        !WalkingMovement->IsCrouching() && !WalkingMovement->bWantsToCrouch &&
         (bJetpackActive || !Kit || !Kit->IsExhausted());
     if (bFast!=bSprinting || bLanding!=bStaggered)
     {

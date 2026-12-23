@@ -329,9 +329,9 @@ FReply UFarmTerminal::NativeOnPreviewMouseButtonDown(const FGeometry& G,const FP
 
 FReply UFarmTerminal::NativeOnPreviewKeyDown(const FGeometry& G,const FKeyEvent& E)
 {
-    if (E.GetKey()==EKeys::Escape || (Page=="Stock" && E.GetKey()==EKeys::I))
+    if (E.GetKey()==EKeys::Escape || (Page=="Stock" && E.GetKey()==EKeys::B))
     {
-        Command("Close");
+        if (!E.IsRepeat()) Command("Close");
         return FReply::Handled();
     }
     return Super::NativeOnPreviewKeyDown(G,E);
@@ -922,7 +922,7 @@ void UFarmTerminal::Refresh()
             auto Face=SNew(SHorizontalBox);
             Row(Face,Greyline::Mark(Action,25,Highlight?Ink:Amber));
             Row(Face,Stamp(Title,Highlight?Ink:Cream,12));
-            if (Action=="Stock") Row(Face,Plate(Stamp(TEXT(" I"),Mist,10),Umber,3));
+            if (Action=="Stock") Row(Face,Plate(Stamp(TEXT(" B"),Mist,10),Umber,3));
             Row(Bar,ActionKey(Face,Action,Highlight?Amber:Recess,FMargin(12,10)));
         };
         Tab("Stock",TEXT("Stock")); Tab("Build",TEXT("Build")); Tab("Crew",TEXT("Crew")); Tab("Trade",TEXT("Trade"));
@@ -996,9 +996,9 @@ void UFarmTerminal::Refresh()
             return FText::FromString(FString::Printf(TEXT("  %s   %02d km/h"),Kmh<-.5f?TEXT("R"):Kmh>.5f?TEXT("D"):TEXT("P"),FMath::RoundToInt(FMath::Abs(Kmh))));
         }));
         Row(Bar,SNew(SBox).Padding(FMargin(0,0,12,0))[Speed]);
-        Row(Bar,Label(Vehicle->Aircraft()?TEXT("   WASD Fly    Space Up    Ctrl Down    Shift Brake    LMB Fire    F View    G Exit  ")
-            :Vehicle->Armed()?TEXT("   WASD Drive   Space Brake   Mouse Aim   LMB Fire   F View   G Exit  ")
-            :TEXT("     WASD Drive    Space Brake    F View    G Exit at rest  "),14,Mist));
+        Row(Bar,Label(Vehicle->Aircraft()?TEXT("   WASD Fly    Space Up    Ctrl Down    Shift Brake    LMB Fire    G View    F Exit  ")
+            :Vehicle->Armed()?TEXT("   WASD Drive   Space Brake   Mouse Aim   LMB Fire   G View   F Exit  ")
+            :TEXT("     WASD Drive    Space Brake    G View    F Exit at rest  "),14,Mist));
         Put(HAlign_Center,VAlign_Bottom,FMargin(0,0,0,24),Plate(Bar,Ink,8));
     }
     else if (Page.IsNone() && PC->IsJetpackActive())
@@ -1028,7 +1028,7 @@ void UFarmTerminal::Refresh()
     else if (Page.IsNone() && !PC->IsFirstPerson() && PC->CanEnterRover())
     {
         Put(HAlign_Center,VAlign_Bottom,FMargin(0,0,0,PC->Exploring()?28:100),
-            Plate(Label(FString::Printf(TEXT("G    Board %s"),PC->GetRover()->Callsign()),16,Amber),Ink,11));
+            Plate(Label(FString::Printf(TEXT("F    Board %s"),PC->GetRover()->Callsign()),16,Amber),Ink,11));
     }
     if (Page.IsNone() && !PC->IsDriving() && PC->IsJetpackActive() && PC->IsFirstPerson())
     {
@@ -1342,15 +1342,16 @@ void UFarmTerminal::Refresh()
         Chapter(TEXT("Farm controls"));
         CommandRow(TEXT("Left click"),TEXT("Select a bed, well or building"));
         CommandRow(TEXT("Right click  /  E"),TEXT("Use the selected object"));
-        CommandRow(TEXT("I     B     U"),TEXT("Open stock, place a shelter or fit a greenhouse"));
+        CommandRow(TEXT("B     I     U"),TEXT("Open stock, place a shelter or fit a greenhouse"));
         CommandRow(TEXT("T     Right click"),TEXT("Switch sentry type or cancel placement"));
         CommandRow(TEXT("Esc  /  Right click"),TEXT("Close the panel or cancel"));
         Add(Label(TEXT("Draw water at the northeast well, then select a bed to irrigate it."),14,Mist));
         Add(Label(TEXT("Trade restocks at midnight. Check Hazards for damage and repairs."),14,Mist));
         Chapter(TEXT("On foot"));
-        CommandRow(TEXT("V     F"),TEXT("Enter exploration or switch camera"));
+        CommandRow(TEXT("V     G"),TEXT("Enter exploration or switch camera"));
         CommandRow(TEXT("K"),TEXT("Put on or remove the half mask"));
         CommandRow(TEXT("WASD     Shift"),TEXT("Walk or sprint"));
+        CommandRow(TEXT("Hold Ctrl"),TEXT("Crouch. Release to stand when clear."));
         CommandRow(TEXT("Space     W + Space"),TEXT("Jump or vault a low wall"));
         CommandRow(TEXT("Left click"),TEXT("Fire to break glass. Knife: interact or strike."));
         CommandRow(TEXT("Right click"),TEXT("Toggle sights. Sprint to lower your weapon."));
@@ -1361,11 +1362,11 @@ void UFarmTerminal::Refresh()
         Chapter(TEXT("Food and water"));
         Add(Label(TEXT("Walking uses supplies. Sprinting uses more. Slow down to catch your breath."),14,Mist));
         Add(Label(TEXT("At 25 or less, stamina drops and recovers more slowly. At 10 or less, you lose HP."),14,Mist));
-        Add(Label(TEXT("Press I and choose Pack 1 under Food or Water to carry a serving."),14,Mist));
+        Add(Label(TEXT("Press B and choose Pack 1 under Food or Water to carry a serving."),14,Mist));
         Chapter(TEXT("Road and air"));
         Add(Label(TEXT("Look for intact taxis, police cars, family cars, buses and vans along the kerb."),14,Mist));
-        Add(Label(TEXT("Approach a door for the G prompt. Burned wrecks are beyond repair."),14,Mist));
-        CommandRow(TEXT("G     F"),TEXT("Board or exit at rest. Switch driving view."));
+        Add(Label(TEXT("Approach a door for the F prompt. Burned wrecks are beyond repair."),14,Mist));
+        CommandRow(TEXT("F     G"),TEXT("Board or exit at rest. Switch driving view."));
         CommandRow(TEXT("WASD     Space"),TEXT("Drive and steer. Brake on the ground."));
         CommandRow(TEXT("Left click"),TEXT("Fire the tank or aircraft weapon"));
         CommandRow(TEXT("Space    Ctrl    Shift"),TEXT("Aircraft climb, descend and brake"));

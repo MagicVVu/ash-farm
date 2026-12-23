@@ -1,6 +1,6 @@
 # 灰线保全站 04 · 基地室内实机验收
 
-UE 5.8.4，Win64 Development Editor，Main。建筑由 Farmstead 在开局装配，需进入 Play 才能看见。用 V 进入探索，F 切换第一人称，WASD 移动。门洞常开，直接步行通过。E 沿用原设施交互。
+UE 5.8.4，Win64 Development Editor，Main。建筑由 Farmstead 在开局装配，需进入 Play 才能看见。用 V 进入探索，G 切换第一人称，WASD 移动。门洞常开，直接步行通过。E 沿用原设施交互。
 
 ![沿南门望向北侧主楼](Approach.png)
 

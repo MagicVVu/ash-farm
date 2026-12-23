@@ -44,7 +44,7 @@ bool FGreylineMotorPoolTest::RunTest(const FString& Parameters)
         Pilot->SetActorLocation(Vehicle->GetActorLocation()+FVector(0,Side,97),false,nullptr,ETeleportType::TeleportPhysics);
         Pilot->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
         PC->ToggleRover();
-        return TestTrue(TEXT("G boards nearest clear vehicle"),PC->IsDriving() && PC->GetRover()==Vehicle);
+        return TestTrue(TEXT("F boards nearest clear vehicle"),PC->IsDriving() && PC->GetRover()==Vehicle);
     };
     auto Run=[](AGreylineRover* Vehicle,int Frames,float Forward,float Turn,bool Brake)
     {

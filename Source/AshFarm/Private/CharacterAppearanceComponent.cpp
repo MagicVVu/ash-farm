@@ -1,5 +1,8 @@
 #include "CharacterAppearanceComponent.h"
 
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "Animation/AnimSequence.h"
 #include "Components/AudioComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -18,9 +21,35 @@ void UCharacterAppearanceComponent::BeginPlay()
     SetLook(Look);
     if (ACharacter* Character=Cast<ACharacter>(GetOwner()))
     {
+        CrouchIdle=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/0_/Survivor/Crouch/A_CrouchIdle.A_CrouchIdle"));
+        CrouchWalk=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/0_/Survivor/Crouch/A_CrouchWalk.A_CrouchWalk"));
         LoadFlightLibrary();
         Character->LandedDelegate.AddUniqueDynamic(this, &UCharacterAppearanceComponent::OnFootContact);
     }
+}
+
+void UCharacterAppearanceComponent::SetCrouchPose(bool bCrouched, float GroundSpeed)
+{
+    auto* Driver=CastChecked<ACharacter>(GetOwner())->GetMesh();
+    auto* Anim=Driver ? Driver->GetAnimInstance() : nullptr;
+    if (!Anim) return;
+    if (!bCrouched)
+    {
+        if (CrouchMontage) Anim->Montage_Stop(.20f,CrouchMontage);
+        CrouchMontage=nullptr;
+        return;
+    }
+    // Small changes in speed near a wall should not restart the walk cycle.
+    const bool Moving=GroundSpeed>(bCrouchMoving ? 8.f : 20.f);
+    UAnimSequence* Clip=Moving ? CrouchWalk.Get() : CrouchIdle.Get();
+    if (!Clip) return;
+    const float Rate=Moving ? FMath::Clamp(GroundSpeed/155.f,.3f,1.25f) : 1.f;
+    if (!CrouchMontage || bCrouchMoving!=Moving || !Anim->Montage_IsPlaying(CrouchMontage))
+    {
+        bCrouchMoving=Moving;
+        CrouchMontage=Anim->PlaySlotAnimationAsDynamicMontage(Clip,TEXT("DefaultSlot"),.16f,.18f,Rate,10000);
+    }
+    else Anim->Montage_SetPlayRate(CrouchMontage,Rate);
 }
 
 void UCharacterAppearanceComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)

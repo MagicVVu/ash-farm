@@ -11,8 +11,9 @@
 | 视角 | 画面目标 | 实机基准 |
 | --- | --- | --- |
 | 清晨开局 | 长影划过地面，木框和土壤明度有别，幼苗保留绿色 | [种植床](Docs/Look/Farm.png) · [肩后](Docs/Look/Walk.png) |
-| 徒步第一人称 | 右手握柄、左手托枪，袖口延伸到画框外。准星落在瞄具通孔中心，交互时能看见目标和伸出的手，通知留在生命条上方 | [补给箱](Docs/Arsenal/Armory.png) · [持枪](Docs/Arsenal/Rifle.png) · [瞄准](Docs/Arsenal/Sight.png) · [装备](Docs/Arsenal/Kit.png) |
+| 徒步第一人称 | 右手握柄、左手托枪，袖口延伸到画框外。开镜后停用步伐起伏，横移时准星保持在瞄具通孔中心。交互时能看见目标和伸出的手，通知留在生命条上方 | [补给箱](Docs/Arsenal/Armory.png) · [持枪](Docs/Arsenal/Rifle.png) · [瞄准](Docs/Arsenal/Sight.png) · [装备](Docs/Arsenal/Kit.png) |
 | 纽约街道 | 高架阴影中保留眼睛、肩部和头盔的轮廓。上方提示攻击方式，准星附近显示目标距离和剩余生命 | [撕咬](Docs/Streets/Walker.png) · [重击](Docs/Streets/Brute.png) |
+| 田间主路蹲伏 | 徒步按住 Ctrl 后视线平稳降低，瞄准方向不变。肩后检查屈膝和鞋底接地，低顶下松开按键时保持蹲姿 | [站立](Docs/Streets/FirstStanding.png) · [蹲下](Docs/Streets/FirstCrouched.png) · [肩后](Docs/Streets/ShoulderCrouched.png) · [蹲走](Docs/Streets/CrouchWalk.png) |
 | 南门货场 | 矮墙近侧显示翻越提示，动作中收起武器、双手伸到画面下方，落地后恢复持握 | [翻越提示](Docs/Streets/Approach.png) · [移动与街区测试](Docs/Streets/README.md) |
 | 灰线生活区 | 从田埂看见 04 塔与管廊，从主院看见横向工作灯和住宅入口。夜间保留从城门到仓库的连续暖光 | [田埂](Docs/Streets/Lane.png) · [主院](Docs/Streets/Mill.png) · [日落](Docs/Streets/Afterglow.png) · [入夜](Docs/Streets/Lamps.png) · [南门夜景](Docs/Streets/Night.png) |
 | 徒步晴天 | 灰蓝高空过渡到浅杏地平线，星环有纹理，桥墩后方的山脊逐层变浅 | [折光门](Docs/Look/Gate.png) |
@@ -215,7 +216,7 @@ root = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir(
 exec((root / "Tools/M04/Warehouse/verify_look.py").read_text(encoding="utf-8"))
 ```
 
-按实际改动补查 `V` 徒步、`F` 第一人称、持枪左键射击、右键单击切镜、`E` 交互、`G` 上下车和终端悬停、选中、告警状态。用 [Arsenal 实机检查](Tools/Arsenal/verify_main.py) 检查开箱、开镜、换弹、治疗和返场。切换载具、飞行和装备面板时核对武器收起、双手平衡动作与输入恢复。交接时写明验证过的场景，区分实机结果与尚未验证的部分。
+按实际改动补查 `V` 徒步、`G` 第一人称、持枪左键射击、右键单击切镜、`E` 交互、`F` 上下车、`G` 切换驾驶舱视角、`B` 开关库存、`I` 预览避难屋和终端悬停、选中、告警状态。用 [Arsenal 实机检查](Tools/Arsenal/verify_main.py) 检查开箱、开镜、换弹、治疗和返场。切换载具、飞行和装备面板时核对武器收起、双手平衡动作与输入恢复。交接时写明验证过的场景，区分实机结果与尚未验证的部分。
 
 南门矮墙和生活区用 [Traversal](Tools/Traversal/verify_main.py) 检查跳跃、翻越、手部动作和日夜交替。日月同时发光时，强度较高的一方优先影响玻璃、水面和体积雾，日月在天空中的索引仍为 0、1。用 [Infected](Tools/Infected/verify_main.py) 检查城区敌人、掩体和受击预警。
 

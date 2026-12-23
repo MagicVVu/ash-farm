@@ -25,6 +25,7 @@ suites = {
     "CityWildlife": "Fauna/verify_city_wildlife.py",
     "Infected": "Infected/verify_main.py",
     "Traversal": "Traversal/verify_main.py",
+    "Crouch": "Traversal/verify_crouch.py",
     "Arsenal": "Arsenal/verify_main.py",
     "Glazing": "M04/Warehouse/verify_glazing.py",
     "Storeys": "M04/Warehouse/verify_storeys.py",
