@@ -200,6 +200,8 @@ def _lockers(p, mat):
     p.fitted(mat, 0,0, 3.24,.67,2.24)
     for i in range(5):
         x = .63*(i-2)
+        if hasattr(p.d, "storage"):
+            p.d.storage(p.at(x, -.71, 1.12), -90*p.side, "Locker")
         p.panel("ink", x-.29,-.681,1.12, .017,2.09)
         p.panel("brass", x+.17,-.69,1.17, .068,.18)
         for z in (1.86,1.94,2.02):
@@ -216,8 +218,15 @@ def _dorm(p, q):
     q.box("wood", 0,-2.48,1.04, 1.15,.07,.09)
 
 
+# Centres of the three fronts modelled in ny_room_detail._lounge.
+TV_DRAWERS = (-1.041, 0., 1.041)
+
+
 def _lounge(p, q):
     p.fitted("wood", 0,0, 3.27,.69,.58)
+    if hasattr(p.d, "storage"):
+        for x in TV_DRAWERS:
+            p.d.storage(p.at(x, -.81, .326), -90*p.side, "TV")
     p.box("dark", 0,-.38,1.23, 2.21,.39,1.3)
     p.panel("ink", 0,-.589,1.23, 2.02,1.1)
     for i in range(6):
@@ -358,6 +367,8 @@ def furnish(d, style, x, y, w, h, detail=None):
     for y0 in (-.21,-2.17):
         home.box("rust", 0,y0,.083, 1.06,.12,.166)
     home.fitted("wood", 1.16,0, .77,.79,.69)
+    if hasattr(d, "storage"):
+        d.storage(home.at(1.16, -.83, .427), -90*home.side, "Bedside")
     home.box("dark", 1.16,-.38,.88, .086,.086,.38)
     home.box("warm", 1.16,-.38,1.15, .31,.3,.21)
     home.panel("wood", -.1,-.01,1.09, 1.53,.97)

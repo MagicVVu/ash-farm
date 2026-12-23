@@ -18,5 +18,6 @@ using FPlace=TFunctionRef<void(const char*,double,double,double,double,double,do
 // Quantity, base centre and facing in the same room coordinates as the furniture.
 using FSupply=TFunctionRef<void(ECitySupply,int32,FVector,double)>;
 
-void Dress(const FRoom& Room,FPlace Box,FSupply Supply);
+using FStorage=TFunctionRef<void(FVector,double,FVector2D,bool,ECitySupply,int32)>;
+void Dress(const FRoom& Room,FPlace Box,FSupply Supply,FStorage Storage);
 }

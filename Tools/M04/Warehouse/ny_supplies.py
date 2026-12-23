@@ -2,6 +2,8 @@
 
 Supplies.bin contains AFD1, the little-endian record count, then one RECORD
 per pickup. The point is the bottom centre (of the crate when supported).
+Furniture.bin uses AFF1 and the same layout, with the closed panel centre
+and a final PANELS index. Empty compartments have a quantity of zero.
 Local +Y runs along the counter and the item's front faces local -X.
 """
 import argparse
@@ -22,9 +24,11 @@ from station_geometry import Station
 
 ROOT = Path(__file__).resolve().parents[3]
 OUTPUT = ROOT / "Content/0_/Glazing/Supplies.bin"
+FURNITURE = OUTPUT.with_name("Furniture.bin")
 RECORD = Struct("<4fBBH")
 WATER, CRACKERS, APPLE, BREAD, RICE, RIFLE, AMMO, LASER, MEDKIT = range(9)
 NAMES = ("Water", "Crackers", "Apple", "Bread", "Rice", "Rifle", "Ammo556", "Laser", "Medkit")
+PANELS = ("Bedside", "Locker", "TV", "Press", "Trolley")
 
 
 class _Survey(ny_access._Surveyor):
@@ -33,18 +37,62 @@ class _Survey(ny_access._Surveyor):
     room = None
     style = None
 
-    def add(self, kind, point, angle=0, *, crate=False, step=1.15, count=None):
+    def anchor(self, point, angle, step):
         east, north, height = ny_plan.world(*self.point(point))
         # Swapping author XY into UE XY also reverses the yaw.
         yaw = (180-self.yaw-angle) % 360 - 180
         t = radians(yaw)
+        return dict(name=self.room, xyz=(north, east, height), yaw=yaw,
+                    feet=(north-step*100*cos(t), east-step*100*sin(t), self.floor*100))
+
+    def add(self, kind, point, angle=0, *, crate=False, step=1.15, count=None):
+        anchor = self.anchor(point, angle, step)
+        north, east, height = anchor["xyz"]
         if count is None:
             count = self.rng.choice((12, 18, 24)) if kind == AMMO else 1
         self.s.items.append(dict(
-            name=self.room, kind=NAMES[kind], count=count, support=int(crate),
-            xyz=(north, east, height), yaw=yaw,
-            feet=(north-step*100*cos(t), east-step*100*sin(t), self.floor*100),
+            **anchor, kind=NAMES[kind], count=count, support=int(crate),
             aim=(north, east, height+(56 if crate else 0)+(12, 3, 5, 5, 11, 4, 6, 5, 5)[kind])))
+
+    def storage(self, point, angle, panel):
+        if self.s.furniture is None:
+            return
+        # Use the closed face for stable loot, independent of loose pickups and
+        # the order in which neighbouring doors were drawn. Keep tall jars out
+        # of drawers, and leave space to stand behind the low radio counter.
+        locker = panel == "Locker"
+        if locker:
+            step = 2.05 if self.style == "Radio" and not angle else 1.15
+        else:
+            step = .54 if panel == "Press" else .76  # Look over the extended front.
+        anchor = self.anchor(point, angle, step)
+        x, y, z = anchor["xyz"]
+        seed = round(x)*1000003 + round(y)
+        if panel in ("Press", "Trolley"):
+            seed = seed*1009 + round(z)  # Separate the vertically stacked drawers.
+        rng = Random(seed)
+        goods = [CRACKERS, APPLE, BREAD]
+        if locker:
+            goods.extend((RICE, WATER, AMMO, MEDKIT))
+        if self.style == "Radio":
+            goods.extend((AMMO, AMMO, MEDKIT))
+        elif self.style == "Pharmacy":
+            goods.extend((MEDKIT, MEDKIT))
+        elif self.style == "Dorm":
+            goods.extend((CRACKERS, MEDKIT))
+        elif panel == "Trolley":
+            goods = [MEDKIT, MEDKIT, CRACKERS]
+        kind = rng.choice(goods)
+        count = 12 if kind == AMMO else 1
+        # Only the lower four rows of the type cases can be seen into on foot.
+        if panel == "Press" and (z > 130 or rng.randrange(4) != 0):
+            count = 0
+        elif locker and rng.randrange(5) == 0:
+            count = 0
+        elif panel == "Trolley" and rng.randrange(3) == 0:
+            count = 0
+        self.s.furniture.append(dict(**anchor, aim=anchor["xyz"], kind=NAMES[kind],
+                                     count=count, panel=PANELS.index(panel)))
 
     def entry(self, kind, *points):
         x, y, self.floor = points[-2]
@@ -187,6 +235,11 @@ class _Survey(ny_access._Surveyor):
             put(WATER, -1.92, 8.02)
             put(WATER, .09, 8.16)
             put(MEDKIT, -1.54, 8.02)
+            # Aisle carts from ny_service_detail._ward. All hospital parcels
+            # use the same scale, with the front just beyond the pulls.
+            for side in (-1, 1):
+                for i in range(3):
+                    self.storage(lot.at((4.66*side, 2.39-.419, .339+.276*i)), 0, "Trolley")
         elif kind == "school":
             put(APPLE, -4.28, -.55, .905, 180, step=.96)
             put(CRACKERS, 2.51, 5.28, .905, 180)
@@ -235,9 +288,10 @@ class _Survey(ny_access._Surveyor):
             put(WATER, 16.48, -5.93, .625, 180)
 
 
-def schedule():
+def schedule(furniture=None):
     scene = Station()
     scene.items, scene.rooms = [], []
+    scene.furniture = furniture
     cells, scene.parcels = ny_plan.lots()
     lost_city.buildings(scene, cells, scene.parcels, _Survey)
     # lost_city.approach uses the standard District for the two quarantine
@@ -250,12 +304,13 @@ def schedule():
     missing = set(scene.rooms) - stocked
     assert all(" camp " in n for n in missing), sorted(missing)
     # Runtime collection keys use centimetre precision.
-    assert len({tuple(map(round, row["xyz"])) for row in scene.items}) == len(scene.items)
+    anchors = scene.items + (furniture or [])
+    assert len({tuple(map(round, row["xyz"])) for row in anchors}) == len(anchors)
     print(len(stocked), "stocked rooms,", len(missing), "torn tents")
     return scene.items
 
 
-def verify(rows):
+def verify(rows, furniture):
     """Check furniture support and clearance against the actual authored faces."""
     import ny_architecture
     import ny_erosion
@@ -264,6 +319,15 @@ def verify(rows):
     homes = Counter(row["name"] for row in rows if row["name"].split()[-1] in SHOPS)
     assert homes and min(homes.values()) >= 3, homes.most_common()[-5:]
     assert all(1 <= row["count"] <= 255 for row in rows)
+    drawers, banks, consoles, press, carts = (
+        Counter(row["name"] for row in furniture if row["panel"] == i) for i in range(len(PANELS)))
+    assert set(drawers) == set(homes) and set(drawers.values()) == {1}
+    assert banks and all(n in (5, 10) for n in banks.values())
+    assert all(banks[name] >= 5 for name in homes if name.endswith((" Radio", " Dorm")))
+    assert consoles == Counter({name: 3 for name in homes if name.endswith(" Lounge")})
+    assert press and set(press.values()) == {54}
+    assert set(carts) == {row["name"] for row in rows if " hospital " in row["name"]}
+    assert set(carts.values()) == {6}
 
     # Conservative boxes around CitySupplyArt, in cm along UE XYZ.
     sizes = ((12,12,26), (13,23,6), (12,12,13), (15,26,11),
@@ -287,11 +351,22 @@ def verify(rows):
         grid.setdefault((j,k), []).append(
             (index,x,y,z,cos(angle),sin(angle),w/2,d/2,h))
 
+    # Check each backing face and the clear volume in front of it, even on
+    # streets that turn away from the grid. Cart handles project the furthest
+    # from the old fronts, leaving an 8.2 cm recess at the panel centre.
+    for index, row in enumerate(furniture, len(rows)):
+        y,x,z = row["xyz"]
+        angle = radians(row["yaw"])
+        width, depth, height = ((63,50,34.5), (60,40,198), (100,50,39),
+                                (83,50,27.6), (66.5,50,20.15))[row["panel"]]
+        grid.setdefault((int(x//400),int(y//400)), []).append(
+            (index,x,y,z-height/2,cos(angle),sin(angle),width/2,depth,height))
+
     class Clearance(Station):
         def prism(self, group, mat, verts, faces):
             xs,ys,zs = zip(*verts)
-            x0,x1 = min(xs)-60,max(xs)+60
-            y0,y1 = min(ys)-60,max(ys)+60
+            x0,x1 = min(xs)-72,max(xs)+72
+            y0,y1 = min(ys)-72,max(ys)+72
             z0,z1 = min(zs),max(zs)
             for j in range(int(x0//400), int(x1//400)+1):
                 for k in range(int(y0//400), int(y1//400)+1):
@@ -302,6 +377,12 @@ def verify(rows):
                                  for a,b,t in verts]
                         for face in faces:
                             points = [local[v] for v in face]
+                            if index >= len(rows):
+                                if _intersects(points, (-1,0,h/2-1), (1,9,h/2+1)):
+                                    supported.add(index)
+                                if _intersects(points, (-w,-d,0), (w,0,h)):
+                                    raise AssertionError((group,mat,furniture[index-len(rows)]))
+                                continue
                             if _intersects(points, (-1,-1,-.4), (1,1,.4)):
                                 supported.add(index)
                             if _intersects(points, (-w,-d,.4), (w,d,h)):
@@ -310,15 +391,27 @@ def verify(rows):
     scene = Clearance()
     lost_city.approach(scene)
     lost_city.buildings(scene, *ny_plan.lots())
-    assert len(supported) == len(rows), [r for i,r in enumerate(rows) if i not in supported]
+    assert all(i in supported for i in range(len(rows))), [r for i,r in enumerate(rows) if i not in supported]
+    # TV and hospital trolley fronts only exist in the nearby detail pass.
     ny_architecture.build(scene)
+    missing = [r for i,r in enumerate(furniture, len(rows)) if i not in supported]
+    assert not missing, missing[:5]
     wear = lost_city.District(scene, "NY_Erosion")
     for name,points in ny_access.entrances()[0].items():
         kind = name.split()[-1]
         if kind not in ("airport","camp","stadium","lookout"):
             door,inside = points[-2:]
             ny_erosion._RoomWear(wear,door,*ny_access.door_frame(kind,door,inside)).scatter(kind)
-    print("Checked", len(rows), "supports and clearances")
+    print("Checked", len(rows), "pickup supports and", len(furniture), "panel clearances")
+
+
+def encode(rows, magic, flag):
+    data = bytearray(magic + len(rows).to_bytes(4, "little"))
+    for row in rows:
+        assert all(map(isfinite, (*row["xyz"], row["yaw"])))
+        data.extend(RECORD.pack(*row["xyz"], row["yaw"], NAMES.index(row["kind"]),
+                                row["count"], row[flag]))
+    return data
 
 
 def main():
@@ -326,21 +419,23 @@ def main():
     parser.add_argument("--check", action="store_true",
                         help="Verify the existing schedule and mesh clearance without writing files")
     args = parser.parse_args()
-    rows = schedule()
-    data = bytearray(b"AFD1"+len(rows).to_bytes(4, "little"))
-    for row in rows:
-        assert all(map(isfinite, row["xyz"]))
-        data.extend(RECORD.pack(*row["xyz"], row["yaw"], NAMES.index(row["kind"]),
-                                row["count"], row["support"]))
+    furniture = []
+    rows = schedule(furniture)
+    data = encode(rows, b"AFD1", "support")
+    fronts = encode(furniture, b"AFF1", "panel")
     if args.check:
         assert data == OUTPUT.read_bytes(), "Rebuild Supplies.bin first"
-        verify(rows)
+        assert fronts == FURNITURE.read_bytes(), "Rebuild Furniture.bin first"
+        verify(rows, furniture)
         return
     OUTPUT.write_bytes(data)
+    FURNITURE.write_bytes(fronts)
     report = ROOT / "Saved/SupplyGround.json"
     report.parent.mkdir(exist_ok=True)
     report.write_text(json.dumps(rows, indent=2), encoding="utf-8")
+    report.with_name("FurnitureGround.json").write_text(json.dumps(furniture, indent=2), encoding="utf-8")
     print(len(rows), "pickups", Counter(row["kind"] for row in rows))
+    print(len(furniture), "panels", Counter(PANELS[row["panel"]] for row in furniture))
 
 
 if __name__ == "__main__":

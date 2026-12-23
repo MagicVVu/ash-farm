@@ -128,6 +128,26 @@ struct FGoods : AshMotorArt::FCoach
         for (int S:{-1,1}) Panel(Orange,{-7.2,S*6.97,11.45},{1.04,.66,12});
     }
 
+    void SeedPacket(bool Carrot)
+    {
+        // Folded kraft envelope with a coloured crop stamp and a crimped seam.
+        Panel(Wheat,{0,0,1},{15,22,2},.96);
+        Panel(Paper,{0,0,2},{13,18,.4},1);
+        Panel(Leaf,{0,7,2.3},{13,3,.4},1);
+        for (int S:{-1,1}) Panel(Brass,{0,S*10.6,1},{14,.7,2.2},1);
+        if (Carrot)
+        {
+            Rod(Orange,{-4,-4,2.6},{2,1,2.6},.4,10,5.);
+            for (int I=-1;I<=1;++I) Rod(Leaf,{2,1,2.9},{4.+I,4.-I,2.9},.45,8,1.6);
+        }
+        else
+        {
+            Rod(Olive,{0,-1,2.2},{0,-1,2.9},4.6,12);
+            for (int I=-1;I<=1;++I)
+                Rod(Leaf,{I*2.,-1,2.9},{I*2.,-1,3.2},2.35,10);
+        }
+    }
+
     void Rounds()
     {
         Panel(Olive,{0,0,4.35},{14,23.2,8.7},1);
@@ -206,6 +226,8 @@ UStaticMesh* Model(ECitySupply Kind)
             case ECitySupply::Rice: Art.Sack(); break;
             case ECitySupply::Ammo556: Art.Rounds(); break;
             case ECitySupply::Medkit: Art.Medkit(); break;
+            case ECitySupply::CarrotSeed: Art.SeedPacket(true); break;
+            case ECitySupply::CabbageSeed: Art.SeedPacket(false); break;
             default: return nullptr;
         }
         Part=Art.Bake(Surface);

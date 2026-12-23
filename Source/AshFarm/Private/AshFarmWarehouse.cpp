@@ -1,4 +1,5 @@
 #include "AshFarmWarehouse.h"
+#include "CitySupplies.h"
 #include "ExpeditionLoadout.h"
 #include "FarmPlayerController.h"
 #include "FarmTerminal.h"
@@ -187,10 +188,57 @@ void AAshFarmWarehouse::BeginPlay()
     // Hide small interior fittings at long range, preserving the visual state used by
     // inventory callbacks and the independent collision/interaction components.
     TInlineComponentArray<UStaticMeshComponent*> Fittings(this);
+    auto* Supplies=GetWorld()->GetSubsystem<UCitySupplies>();
     for (auto* Fitting:Fittings)
     {
         if (Fitting->ComponentTags.IsEmpty()) continue;
         const FString Id=Fitting->ComponentTags[0].ToString();
+        // In the display model only 20 cm separate the service door and the
+        // filter blower. Turn both pieces in place towards the rear aisle.
+        const bool Door=Id==TEXT("ServiceLockerDoor");
+        if (Supplies && (Door || Id==TEXT("ServiceLocker")))
+        {
+            const FVector Center(820,-382,0);
+            const FRotator Turn(0,180,0);
+            Fitting->SetMobility(EComponentMobility::Movable);
+            Fitting->SetRelativeLocationAndRotation(
+                Center+Turn.RotateVector(Fitting->GetRelativeLocation()-Center),Turn);
+            if (Door)
+            {
+                // The blower casts the whole rear aisle into shadow even at noon.
+                auto* TaskLight=NewObject<UPointLightComponent>(this);
+                TaskLight->SetupAttachment(GetRootComponent());
+                TaskLight->SetRelativeLocation(Center+FVector(-26,-101,173));
+                TaskLight->SetIntensityUnits(ELightUnits::Lumens);
+                TaskLight->SetIntensity(175.f);
+                TaskLight->SetLightColor(FColor(255,215,163));
+                TaskLight->SetAttenuationRadius(198.f);
+                TaskLight->SetCastShadows(false);
+                TaskLight->RegisterComponent();
+            }
+        }
+        if (Supplies && Id==TEXT("SortingBench"))
+        {
+            const FTransform Tray(FRotator(0,90,0),FVector(-88,376,59));
+            Supplies->PlaceStorage(this,Tray*GetActorTransform(),{77,32},false,ECitySupply::Crackers,1);
+        }
+        // interior.py exports the six trays at their slide pivots and the
+        // service door at its hinge. Use those meshes, including their pulls.
+        if (Supplies && (Id.Contains(TEXT("SeedDrawer")) || Door))
+        {
+            FVector Pivot=Fitting->GetRelativeLocation();
+            if (!Door)
+            {
+                Pivot.Y=-533; // The display model leaves the top carrot tray ajar.
+                Fitting->SetMobility(EComponentMobility::Movable);
+                Fitting->SetRelativeLocation(Pivot);
+            }
+            const FVector Center=Pivot+(Door?FVector(-38,2,0):FVector(0,43,0));
+            const FTransform Face(FRotator(0,Door?90:-90,0),Center);
+            const auto Seed=Id.StartsWith(TEXT("Carrot"))?ECitySupply::CarrotSeed:ECitySupply::CabbageSeed;
+            Supplies->PlaceStorage(this,Face*GetActorTransform(),Door?FVector2D(78,125):FVector2D(201,25),
+                Door,Door?ECitySupply::Medkit:Seed,Id.EndsWith(TEXT("Top"))?2:1,Fitting);
+        }
         if (Id.StartsWith(TEXT("Stock_")) || Id.Contains(TEXT("SeedDrawer")) ||
             Id==TEXT("DispatchFiles") || Id==TEXT("MaintenanceBench") || Id==TEXT("DockReadout") ||
             Id==TEXT("SortingBench")) Fitting->SetCullDistance(10500.f);

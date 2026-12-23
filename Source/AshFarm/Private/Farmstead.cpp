@@ -1,4 +1,5 @@
 #include "Farmstead.h"
+#include "CitySupplies.h"
 #include "FarmGlazing.h"
 #include "ExpeditionLoadout.h"
 #include "FarmPlayerController.h"
@@ -17,6 +18,7 @@
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
+#include "Math/RandomStream.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
 #include "NavigationSystem.h"
 #include "TimerManager.h"
@@ -95,6 +97,12 @@ struct FKit
     void B(const char* M,double E,double N,double Z,double W,double L,double H,bool Solid=false,FRotator R=FRotator::ZeroRotator)
     {
         Batch(M,false,Solid)->AddInstance(FTransform(R,P(E,N,Z),P(W,L,H)/100.));
+    }
+    void Storage(FVector Front,double Yaw,FVector2D Size,bool Door,ECitySupply Kind,int Count)
+    {
+        const FTransform Face(FRotator(0,Yaw,0),Front);
+        if (auto* Items=Owner->GetWorld()->GetSubsystem<UCitySupplies>())
+            Items->PlaceStorage(Owner,Face*Owner->GetActorTransform(),Size,Door,Kind,Count);
     }
     void C(const char* M,double E,double N,double Z,double Radius,double H,bool Solid=false)
     {
@@ -378,16 +386,25 @@ struct FRoom : FKit
         B("warm",E,N,Z-6,113,21,5);
         Light(E,N,Z-30,Power,650);
     }
-    void Desk(int E,int N,int W)
+    void Desk(int E,int N,int W,bool WindowTrim=false)
     {
         B("wood",E,N,88,W,82,10,true);
+        // One stocked drawer per pedestal. Local rolls do not affect the crops
+        // or change when other buildings are added to the farm.
+        const FRandomStream Stock(E*2753+N);
         for(int S:{-1,1})
         {
             B("steel",E+S*(W/2-23),N,44,41,74,84,true);
+            const int Filled=Stock.RandRange(0,3);
+            constexpr ECitySupply Goods[]={ECitySupply::Crackers,ECitySupply::Apple,ECitySupply::Crackers,
+                ECitySupply::Apple,ECitySupply::Ammo556,ECitySupply::Medkit};
+            const auto Kind=Goods[Stock.RandRange(0,UE_ARRAY_COUNT(Goods)-1)];
             for(int I=0;I<4;++I)
             {
-                B("slate",E+S*(W/2-23),N-38,14+19*I,38,4,17);
-                B("brass",E+S*(W/2-23),N-41,18+19*I,14,4,3);
+                // The wooden fronts in SM_Lodge sit slightly proud of the steel pedestal.
+                const FVector Front=WindowTrim ? P(E+S*111,N-51,17+19*I) : P(E+S*(W/2-23),N-39,14+19*I);
+                Storage(Front,0,FVector2D(WindowTrim?40:38,17),false,Kind,
+                    I==Filled ? (Kind==ECitySupply::Ammo556?6:1) : 0);
             }
         }
         B("paper",E,N-11,94,42,32,1,false,FRotator(0,12,0));
@@ -397,6 +414,16 @@ struct FRoom : FKit
         C("rust",E-43,N-10,153,14,11);
         C("warm",E-43,N-10,146,12,4);
         Light(E-43,N-12,136,1850,176);
+    }
+    // The two banks under each monitor in Tools/Farmstead/east.py::station.
+    void TerminalDrawers(int E,int N,bool Medical=false)
+    {
+        const FRandomStream Stock(int32(GetTypeHash(Owner->GetActorLocation()+P(E,N,0))));
+        const int Filled=Stock.RandRange(0,Medical?23:11);
+        const auto Kind=Medical ? ECitySupply::Medkit : Stock.RandBool()?ECitySupply::Crackers:ECitySupply::Apple;
+        for(int S:{-1,1}) for(int I=0;I<3;++I)
+            Storage(P(E+S*36,N-41,24+24*I),0,FVector2D(69,22),false,Kind,
+                (S<0?0:3)+I==Filled ? 1 : 0);
     }
     void Rack(int E,int N,int W,int Levels,bool Clinic=false)
     {
@@ -530,7 +557,7 @@ static void Lodge(UWorld* W,int N,int Type)
     A.Light(0,-542,229,3650,536);
     A.Crate(-329,-589,0);
     A.Lamp(0,22,350,22000);
-    A.Desk(0,388,258);
+    A.Desk(0,388,258,Type==0);
     if(Type!=0) A.Board(0,436,190);
     A.Rack(-259,404,213,4,Type==2);
     if(Type!=0)
@@ -577,6 +604,9 @@ static void Lodge(UWorld* W,int N,int Type)
         }
         A.Bed(305,301,6,false);
         A.Desk(-271,-245,205);
+        // The galley cupboard doors face the table on the other side of the stove.
+        for(int X:{-343,-199})
+            A.Storage(P(X,-189,47),180,FVector2D(56,76),true,X==-343?ECitySupply::Water:ECitySupply::Rice,1);
         A.C("wood",-246,-14,80,74,10,true);
         A.C("steel",-246,-14,41,15,76,true);
         for(int D:{-1,1}) A.C("wood",-246,D*112-14,28,27,47,true);
@@ -661,8 +691,6 @@ static void Salvage(UWorld* W)
         A.B("zinc",-720,N,215,9,8,68+I*4);
         A.B("brass",-718,N,245+I*2,9,27,13);
         A.B("rust",-717,N,183-I*2,11,12,23);
-        A.B("painted",-623,N,56,9,41,57);
-        A.B("brass",-616,N,73,6,22,6);
         A.B("chalk",-241,N,7,54,10,2,false,FRotator(0,35,0));
     }
     A.B("steel",-701,-482,312,104,653,11);
@@ -698,6 +726,10 @@ static void Salvage(UWorld* W)
     }
     A.Lamp(-451,456,323);
     for(int I=0;I<5;++I) A.Crate(-645,-750+I*118,6);
+    // The tied-down crates cover the old tool fronts. The north end of
+    // the bench has 64 cm free for a working bank of four drawers.
+    for(int I=0;I<4;++I)
+        A.Storage(P(-623,-200,17+19*I),-90,FVector2D(52,17),false,ECitySupply::Ammo556,I==2?6:0);
     A.Rack(499,-387,367,4);
     A.Desk(476,572,354);
     A.Board(452,643,203);
@@ -791,6 +823,10 @@ static void Museum(UWorld* W)
     A.Beam("dark",P(-1019,0,421),P(-1019,31,453),6);
     A.Beam("dark",P(-1019,0,421),P(-1019,-24,439),8);
     A.Light(-899,0,406,11000,355);
+    // Match the archive fronts in SM_Vault. The top drawers are above eye level.
+    for(int D:{-1,1}) for(int I=0;I<6;++I) for(int J=0;J<4;++J)
+        A.Storage(P(D*(347+I*107),622,57+J*66),0,FVector2D(91,54),false,
+            D<0?ECitySupply::CarrotSeed:ECitySupply::CabbageSeed,(I==4 && J==1)?1:0);
     A.Desk(762,-245,317);
     A.Board(758,-187,179);
 }
@@ -879,6 +915,10 @@ static void Command(UWorld* W)
         K.B("dark",D*1420,2950,2760,760,22,480,true);
         K.B("steel",D*534,2950,2789,16,31,422,true,FRotator(0,0,D*9));
         K.B("dark",D*1230,3120,2640,550,177,240,true);
+        // The service cabinets on the raised command deck face north.
+        for(int I=0;I<4;++I)
+            K.Storage(P(D*(985+157*I),2950+284,2520+46),180,FVector2D(121,49),false,
+                ECitySupply::Ammo556,I==1?6:0);
         K.Light(D*520,3290,2865,19200,724);
         K.Light(D*1040,4110,2850,17000,770);
         K.Light(D*425,3000,1720,32000,800);
@@ -1516,15 +1556,35 @@ static void Specimen(UWorld* W,int N)
 static void ResearchDeck(UWorld* W,int N,int I)
 {
     FRoom A(W,3070,N,6+500*I);
+    // The upper gallery in containment.py rotates the workbenches a quarter turn.
+    auto InstrumentDesk=[&](int X,int Y,int Width)
+    {
+        for(int D:{-1,1}) for(int J=0;J<3;++J)
+        {
+            const double U=X+D*Width*.35;
+            const FVector Face=I==2 ? FVector(49-Y,-U,32+J*16) : FVector(-U,Y-49,32+J*16);
+            A.Storage(Face,I==2?180:90,FVector2D(Width*.19,14),false,ECitySupply::Crackers,
+                D==1 && J==2 && X< -300 ? 1 : 0);
+        }
+    };
     // Invisible furniture bounds leave the rounded mesh edges exposed.
-    auto Block=[&](int X,int Y,int H,int Width,int Depth,int Height)
+    auto Block=[&](int X,int Y,int H,int Width,int Depth,int Height,bool VisibilityOnly=false)
     {
         auto* Shape=NewObject<UBoxComponent>(A.Owner);
         Shape->SetupAttachment(A.Owner->GetRootComponent());
         Shape->SetRelativeLocation(P(Y,-X,H));
         Shape->InitBoxExtent(FVector(Width,Depth,Height)*.5);
-        Shape->SetCollisionProfileName(TEXT("BlockAll"));
+        if(VisibilityOnly)
+        {
+            Shape->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+            Shape->SetCollisionResponseToAllChannels(ECR_Ignore);
+            Shape->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+            Shape->SetGenerateOverlapEvents(false);
+            Shape->SetCanEverAffectNavigation(false);
+        }
+        else Shape->SetCollisionProfileName(TEXT("BlockAll"));
         Shape->RegisterComponent();
+        return Shape;
     };
     A.B("alloy",640,0,237,22,1260,475,true);
     if(I) A.B("glass",-650,0,232,9,1260,465,true);
@@ -1536,6 +1596,7 @@ static void ResearchDeck(UWorld* W,int N,int I)
         A.B("glass",-650,0,407,9,960,140,true);
         Block(0,-671,320,460,74,76);
         Block(-403,-332,50,260,80,100);
+        InstrumentDesk(-403,-332,260);
         Block(-376,545,151,356,102,302);
         for(int D:{-1,1}) Block(360+D*105,-313,132,27,51,264);
         Block(311,-788,73,45,35,146);
@@ -1552,12 +1613,23 @@ static void ResearchDeck(UWorld* W,int N,int I)
         A.B("slate",-300,810,321,293,376,17,true);
         for(int D:{-1,1}) A.B("glass",-300+D*136,810,154,8,362,308,true);
         Block(-205,437,51,675,83,102);
+        for(int X:{-434,-205,24}) InstrumentDesk(X,437,219);
     }
     else A.B("glass",0,630,235,1300,10,470,true);
     if(I==2)
     {
         A.B("onyx",0,0,468,1300,1260,23,true);
-        for(int J=-1;J<=1;++J) Block(-414+39*FMath::Abs(J),-J*194,55,185,175,110);
+        for(int J=-1;J<=1;++J)
+        {
+            const int Y=-371+39*FMath::Abs(J);
+            // Keep the original walking bounds. A ray must be able to pass
+            // beside the chair and reach either drawer bank under the desk.
+            Block(Y-43,-J*194,55,185,175,110)->SetCollisionResponseToChannel(ECC_Visibility,ECR_Ignore);
+            Block(Y,-J*194,50,82,176,100,true);
+            Block(Y-103,-J*194,29,66,66,58,true);
+            Block(Y-133,-J*194,92,15,63,91,true);
+            InstrumentDesk(J*194,Y,176);
+        }
     }
     Block(360,507,151,309,36,302);
     // Tank and guardrail bound the inaccessible centre. Narrow collision-only
@@ -1634,21 +1706,33 @@ static void EastBuildings(UWorld* W)
                 {
                     A.B("alloy",D*290,495,39,142,60,78,true);
                     A.B("alloy",D*(I?331:358),I?40:120,31,I?112:143,I?206:59,62,true);
+                    A.TerminalDrawers(D*290,495,true);
+                    if(!I) A.TerminalDrawers(D*358,120,true);
                 }
                 else
                 {
                     A.B("alloy",D*372,320,30,112,205,60,true);
                     A.B("alloy",D*340,-56,40,143,59,80,true);
+                    if(I==1) A.TerminalDrawers(D*340,-56);
                 }
             }
             if(N==-450)
             {
                 A.B("onyx",0,430,40,854,57,80,true);
+                if(I!=2 && I!=4) for(int J=-2;J<=2;++J) A.TerminalDrawers(J*176,430);
                 if(I%2) A.C("onyx",0,110,45,74,90,true);
-                else A.B("onyx",0,100,39,145,60,78,true);
+                else
+                {
+                    A.B("onyx",0,100,39,145,60,78,true);
+                    A.TerminalDrawers(0,100);
+                }
             }
             if(N==-4540 && !I) A.B("nickel",0,86,50,310,65,100,true);
-            if(N==-4540 && I) A.B("alloy",0,492,40,142,60,80,true);
+            if(N==-4540 && I)
+            {
+                A.B("alloy",0,492,40,142,60,80,true);
+                A.TerminalDrawers(0,492,true);
+            }
             A.Light(0,40,380,34000,830,N==-4540?FLinearColor(.78f,.9f,1):FLinearColor(1,.76f,.52f));
         }
     }

@@ -8,7 +8,8 @@ class AFarmPlayerController;
 struct FCitySupplyScene;
 
 // Stable AFD1 indices shared with ny_supplies.py. The first five slots are edible.
-enum class ECitySupply : uint8 { Water, Crackers, Apple, Bread, Rice, Rifle, Ammo556, Laser, Medkit };
+enum class ECitySupply : uint8 { Water, Crackers, Apple, Bread, Rice, Rifle, Ammo556, Laser, Medkit,
+    CarrotSeed, CabbageSeed };
 
 struct FCitySupplyInfo
 {
@@ -31,6 +32,9 @@ public:
 
     // Upper floors supply their own furniture anchors, in world centimetres.
     void Place(AActor* Floor, const FTransform& Pose, ECitySupply Kind, int32 Quantity);
+    // World-space centre of the closed front. -X faces the player, dimensions are width and height.
+    void PlaceStorage(AActor* Owner, const FTransform& Pose, FVector2D Size, bool bDoor,
+        ECitySupply Kind, int32 Count, UStaticMeshComponent* ExistingFront=nullptr);
     // Desktop uses the camera. Touch supplies the tracked pointing pose and draws a tip at Contact.
     bool Focus(AFarmPlayerController& Player, FString& Prompt, bool Take=false,
         const FTransform* Aim=nullptr, FVector* Contact=nullptr);

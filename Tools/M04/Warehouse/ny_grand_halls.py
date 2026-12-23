@@ -472,6 +472,8 @@ def _flatiron(d,x,y):
         for k in range(3):
             for i in range(6):
                 t = v-.61-.088*((j*5+i*7+k*3)%5==1)
+                if hasattr(d, "storage"):
+                    d.storage((u-.89+.89*k, t-.213, .37+.31*i), 0, "Press")
                 d.block("rust" if i==4 else "wood",(u-.89+.89*k,t,.37+.31*i),(.83,.28,.276))
                 d.block("brass",(u-.89+.89*k,t-.16,.37+.31*i),(.27,.066,.066))
     u,v = x,y+8.87

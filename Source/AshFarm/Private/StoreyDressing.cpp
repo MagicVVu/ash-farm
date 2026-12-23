@@ -21,6 +21,7 @@ struct FBay
 {
     FPlace Place;
     FSupply Supply;
+    FStorage Storage;
     const FRandomStream& Random;
     double X,Y,Height;
     int32 Side,Hand;
@@ -66,7 +67,9 @@ struct FBay
         {
             B(Frame,S*104,25,21+1.5*Pitch,6,50,42+3*Pitch);
             B(Clinic?"bone":"wood",S*51,37,21,100,22,38);
-            B("brass",S*51,50,28,31,4,4);
+            Storage(Point(S*51,50,21),Side*90.,{99,38},false,
+                Clinic?ECitySupply::Medkit:S<0?ECitySupply::Crackers:ECitySupply::Apple,
+                (Roll+(S<0?1:0))%3?1:0);
         }
         for (int I=0;I<=3;++I)
         {
@@ -113,7 +116,13 @@ struct FBay
                 }
             }
         }
-        if (Clinic) Cross(0,51,22);
+        if (Clinic)
+        {
+            // Keep the marker clear of the moving drawer fronts and medicine jars.
+            B("oxblood",0,53,Pitch*.5+44,20,2,20);
+            B("paper",0,54.3,Pitch*.5+44,15,1,5);
+            B("paper",0,54.5,Pitch*.5+44,5,1,15);
+        }
     }
 
     void Washers() const
@@ -153,8 +162,9 @@ struct FBay
         B("dark",-69,32,36.5,54,61,73,true);
         for (int I=0;I<3;++I)
         {
-            B("painted",-69,64,14+22*I,50,4,20);
-            B("brass",-69,67,19+22*I,21,3,3);
+            Storage(Point(-69,65,14+22*I),Side*90.,{50,20},false,
+                I==0?ECitySupply::Ammo556:I==1?ECitySupply::Apple:ECitySupply::Crackers,
+                I==2?1:I==1?0:6);
         }
     }
 
@@ -208,8 +218,7 @@ struct FBay
         for (int I=0;I<5;++I) B(I==3?"oxblood":"brass",-87+22*I,66,78,9,7,9);
         for (int I=0;I<2;++I)
         {
-            B("wood",38+43*I,65,45,41,4,80);
-            B("dark",50+19*I,69,58,4,5,23);
+            Storage(Point(38+43*I,66,45),Side*90.,{41,80},true,I?ECitySupply::Rice:ECitySupply::Water,1);
         }
         B("zinc",-43,4,125,118,7,62);
         B("dark",-44,36,96,97,44,4);
@@ -282,7 +291,8 @@ struct FBay
         for (int I=0;I<2;++I)
         {
             B(Medical?"bone":"wood",I*75-37,40,13,70,57,26);
-            B("dark",I*75-37,70,16,21,4,4);
+            Storage(Point(I*75-37,71,13),Side*90.,{70,25},false,
+                Medical?ECitySupply::Medkit:ECitySupply::Bread,I);
         }
     }
 
@@ -401,12 +411,8 @@ struct FBay
         for (int I=0;I<4;++I)
         {
             const int U=-75+50*I;
-            B(I==2?"steel":"painted",U,51,H/2,48,4,H-10);
-            for (int J=0;J<3;++J) B("dark",U,54,H-18-6*J,29,2,3);
-            B("paper",U,54,H-44,22,2,10);
-            B("brass",U+15,56,H*.51,6,8,24);
-            B("dark",U+15,61,H*.51,4,3,8);
-            B("brass",U,54,24,44,2,6);
+            Storage(Point(U,52,H/2),Side*90.,{48,H-10},true,
+                I==2?ECitySupply::Medkit:ECitySupply::Ammo556,I==2?1:I==1?0:12);
         }
     }
 
@@ -583,7 +589,7 @@ struct FBay
 };
 }
 
-void Dress(const FRoom& Room,FPlace Box,FSupply Supply)
+void Dress(const FRoom& Room,FPlace Box,FSupply Supply,FStorage Storage)
 {
     const double W=Room.Width,D=Room.Depth,H=Room.Height;
     if (W<260 || D<210 || H<182) return;
@@ -600,23 +606,23 @@ void Dress(const FRoom& Room,FPlace Box,FSupply Supply)
     // threshold. A wide bay gets a second station. Narrow ones offset the focal
     // piece a little so adjacent windows do not show a line of identical desks.
     const double Shift=Wide?.21*W:(W-250)*Random.FRandRange(-.3f,.3f);
-    const FBay Back{Box,Supply,Random,D-2,-Hand*Shift,H,0,Hand};
+    const FBay Back{Box,Supply,Storage,Random,D-2,-Hand*Shift,H,0,Hand};
     Back.Main(Use,Roll);
     if (Wide)
     {
-        const FBay Other{Box,Supply,Random,D-2,Hand*.26*W,H,0,-Hand};
+        const FBay Other{Box,Supply,Storage,Random,D-2,Hand*.26*W,H,0,-Hand};
         if (Seating || Stock) Other.Cases(Seating,Roll);
         else Other.Table(Use,false,Roll);
     }
     if (D>=300)
     {
         const double Spread=FMath::Min(94.,(D-300)*.33);
-        const FBay Left{Box,Supply,Random,(D-90)*.5+Spread,Hand*(W*.5-2),H,Hand,-Hand};
+        const FBay Left{Box,Supply,Storage,Random,(D-90)*.5+Spread,Hand*(W*.5-2),H,Hand,-Hand};
         if (Wide && !Seating && !Stock) Left.Cases(Use==Classroom || Use==Kitchen,(Roll+31)%100);
         else Left.Table(Use,W>=356,Roll);
         if (D>=422 || W>=545)
         {
-            const FBay Right{Box,Supply,Random,(D-90)*.5-Spread,-Hand*(W*.5-2),H,-Hand,Hand};
+            const FBay Right{Box,Supply,Storage,Random,(D-90)*.5-Spread,-Hand*(W*.5-2),H,-Hand,Hand};
             if (Use==Classroom || Use==Office || Use==Library) Right.Table(Use,W>=356,100);
             else Right.Cases(Wide?!Seating:Seating,(Roll+67)%100);
         }

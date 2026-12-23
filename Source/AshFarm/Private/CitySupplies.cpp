@@ -1,7 +1,10 @@
 #include "CitySupplies.h"
 
 #include "CitySupplyArt.h"
+#include "SupplyFurniture.h"
+#include "GreylineConsole.h"
 #include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "ExpeditionLoadout.h"
 #include "FarmGlazing.h"
@@ -23,9 +26,11 @@ const FCitySupplyInfo& FCitySupplyInfo::Get(ECitySupply Kind)
         {"Weapon_Rifle",  TEXT("Carbine"),     0},
         {"Ammo_556",      TEXT("5.56 mm"),     0},
         {"Weapon_Laser",  TEXT("Laser cannon"),0},
-        {"Medkit",        TEXT("Medkit"),      0}
+        {"Medkit",        TEXT("Medkit"),      0},
+        {"Seed_Carrot",   TEXT("Carrot seeds"),0},
+        {"Seed_Cabbage",  TEXT("Cabbage seeds"),0}
     };
-    static_assert(UE_ARRAY_COUNT(Items)==int32(ECitySupply::Medkit)+1);
+    static_assert(UE_ARRAY_COUNT(Items)==int32(ECitySupply::CabbageSeed)+1);
     return Items[int32(Kind)];
 }
 
@@ -38,6 +43,7 @@ struct FCitySupplyScene
         int32 Count;
         bool Case;
         TWeakObjectPtr<AActor> Floor;
+        FStorageFront Front;
     };
     struct FDisplay
     {
@@ -46,10 +52,12 @@ struct FCitySupplyScene
         ECitySupply Kind=ECitySupply::Water;
         int32 Count=0;
         bool Wanted=false;
+        TUniquePtr<FStorageMotion> Storage;
     };
-    // Position stays fixed across unload/reload. Only claimed or partial
-    // stacks consume persistent state in this world.
+    // The closed position is a stable key even while the item is moving.
+    // Only opened compartments and changed quantities need per-world state.
     TMap<FIntVector,int32> Remaining;
+    TSet<FIntVector> Opened;
     TMap<FIntVector,FDisplay> Visible;
     TMap<FIntPoint,TArray<FSpot>> Streets;
     TArray<FSpot> Upstairs;
@@ -61,16 +69,19 @@ struct FCitySupplyScene
         return {FMath::FloorToInt32(P.X/2000.),FMath::FloorToInt32(P.Y/2000.)};
     }
 
-    bool Read()
+    bool Read(bool Furniture)
     {
         TArray<uint8> Data;
-        if (!FFileHelper::LoadFileToArray(Data,*(FPaths::ProjectContentDir()/TEXT("0_/Glazing/Supplies.bin"))) ||
-            Data.Num()<8 || FMemory::Memcmp(Data.GetData(),"AFD1",4)) return false;
+        const FString FileName=Furniture?TEXT("Furniture.bin"):TEXT("Supplies.bin");
+        if (!FFileHelper::LoadFileToArray(Data,*(FPaths::ProjectContentDir()/TEXT("0_/Glazing")/FileName)) ||
+            Data.Num()<8 || FMemory::Memcmp(Data.GetData(),Furniture?"AFF1":"AFD1",4)) return false;
         FMemoryReader File(Data);
         File.Seek(4);
         uint32 Total;
         File << Total;
         if (!Total || Total>100000 || 8+20*Total!=uint32(Data.Num())) return false;
+        TArray<FSpot> Loaded;
+        Loaded.Reserve(Total);
         for (uint32 I=0;I<Total;++I)
         {
             float X,Y,Z,Yaw;
@@ -79,10 +90,19 @@ struct FCitySupplyScene
             File << X << Y << Z << Yaw << Kind << Count << Support;
             const FVector P(X,Y,Z);
             if (P.ContainsNaN() || P.GetAbsMax()>500000 || !FMath::IsFinite(Yaw) ||
-                Kind>uint8(ECitySupply::Medkit) || !Count || Support>1) return false;
-            Streets.FindOrAdd(Cell(P)).Add(FSpot{FTransform(FRotator(0,Yaw,0),P),ECitySupply(Kind),Count,Support!=0,{}});
+                Kind>uint8(ECitySupply::Medkit) || (!Furniture && !Count) || Support>(Furniture?4:1)) return false;
+            FSpot& Spot=Loaded.Add_GetRef(FSpot{FTransform(FRotator(0,Yaw,0),P),ECitySupply(Kind),Count,
+                                               !Furniture && Support!=0,{},{}});
+            if (Furniture)
+            {
+                // Bedside, locker, TV console, printing desk and hospital cart in ny_supplies.py.
+                static const FVector2D Sizes[]={{63,34.5},{60,198},{100,39},{83,27.6},{66.5,20.15}};
+                Spot.Front={Sizes[Support],Support==1,{}};
+            }
         }
-        return !File.IsError() && File.AtEnd();
+        if (File.IsError() || !File.AtEnd()) return false;
+        for (auto& Spot:Loaded) Streets.FindOrAdd(Cell(Spot.Pose.GetLocation())).Add(MoveTemp(Spot));
+        return true;
     }
 
     static AActor* Spawn(UWorld* World,const FTransform& Pose)
@@ -94,6 +114,18 @@ struct FCitySupplyScene
         Root->SetWorldTransform(Pose);
         Root->RegisterComponent();
         return Actor;
+    }
+
+    void ShowItem(UWorld* World,FDisplay& Display,const FTransform& Pose)
+    {
+        if (Display.Count<=0 || Display.Item.IsValid()) return;
+        if (auto* Item=Spawn(World,Pose))
+        {
+            Display.Item=Item;
+            Item->Tags.Add("CitySupply");
+            Item->Tags.Add(FCitySupplyInfo::Get(Display.Kind).Id);
+            Display.Half=CitySupplyArt::Build(Item,Display.Kind)*.5;
+        }
     }
 
     void Show(UWorld* World,const FSpot& Spot,const FVector& Player)
@@ -112,12 +144,27 @@ struct FCitySupplyScene
         }
         const int32* Saved=Remaining.Find(Key);
         const int32 Count=Saved?*Saved:Spot.Count;
-        if (!Count && !Spot.Case) return;
+        if (!Count && !Spot.Case && !Spot.Front.IsSet()) return;
         auto& Display=Visible.Add(Key);
         Display.Wanted=true;
         Display.Kind=Spot.Kind;
         Display.Count=Count;
         FTransform Pose=Spot.Pose;
+        if (Spot.Front.IsSet())
+        {
+            AActor* Stand=Spawn(World,Pose);
+            if (!Stand) { Visible.Remove(Key); return; }
+            Stand->Tags.Add(Spot.Front.Door?"SupplyCabinet":"SupplyDrawer");
+            Display.Stand=Stand;
+            Display.Storage=MakeUnique<FStorageMotion>();
+            auto& Storage=*Display.Storage;
+            Storage.Build(Stand,Spot.Front);
+            Storage.Open=Opened.Contains(Key);
+            Storage.Progress=Storage.Open?1.f:0.f;
+            if (Storage.Open) ShowItem(World,Display,Pose);
+            Storage.Position(Display.Item.Get());
+            return;
+        }
         if (Spot.Case)
         {
             if (AActor* Stand=Spawn(World,Pose))
@@ -127,14 +174,24 @@ struct FCitySupplyScene
             }
             Pose.AddToTranslation(FVector(0,0,56));
         }
-        if (Count)
-            if (AActor* Item=Spawn(World,Pose))
+        ShowItem(World,Display,Pose);
+    }
+
+    void Animate(float Seconds)
+    {
+        for (auto& Pair:Visible)
+        {
+            auto& Display=Pair.Value;
+            auto* Storage=Display.Storage.Get();
+            if (!Storage || !Storage->Moving()) continue;
+            Storage->Progress=FMath::Clamp(Storage->Progress+(Storage->Open?1.f:-1.f)*Seconds/.38f,0.f,1.f);
+            Storage->Position(Display.Item.Get());
+            if (!Storage->Open && !Storage->Moving())
             {
-                Display.Item=Item;
-                Item->Tags.Add("CitySupply");
-                Item->Tags.Add(FCitySupplyInfo::Get(Spot.Kind).Id);
-                Display.Half=CitySupplyArt::Build(Item,Spot.Kind)*.5;
+                if (auto* Item=Display.Item.Get()) Item->Destroy();
+                Display.Item.Reset();
             }
+        }
     }
 
     void Stream(UWorld* World,const FVector& Player)
@@ -154,15 +211,46 @@ struct FCitySupplyScene
         {
             auto& Display=It.Value();
             if (Display.Wanted) continue;
+            if (Display.Storage) Display.Storage->Restore();
             if (auto* Actor=Display.Item.Get()) Actor->Destroy();
             if (auto* Actor=Display.Stand.Get()) Actor->Destroy();
             It.RemoveCurrent();
         }
     }
 
+    void Toggle(UWorld* World,FIntVector Key,FDisplay& Display)
+    {
+        auto& Storage=*Display.Storage;
+        if (Storage.Moving()) return;
+        Storage.Open=!Storage.Open;
+        if (!Storage.Open)
+        {
+            Opened.Remove(Key);
+            return;
+        }
+        // Slide the previous tray back in before searching a lower one.
+        // Adjacent locker handles also need clearance for the door swing.
+        for (auto& Pair:Visible)
+        {
+            auto* Other=Pair.Value.Storage.Get();
+            if (!Other || !Other->Open || Other==&Storage) continue;
+            const FVector Offset=Storage.Closed.InverseTransformPosition(Other->Closed.GetLocation());
+            if (FMath::Abs(Offset.X)>10 || FMath::Abs(Offset.Z)>240) continue;
+            const double Gap=(Storage.Front.Size.X+Other->Front.Size.X)*.5;
+            if (FMath::Abs(Offset.Y)<Gap+(Storage.Front.Door?12.:-2.))
+            {
+                Other->Open=false;
+                Opened.Remove(Pair.Key);
+            }
+        }
+        Opened.Add(Key);
+        ShowItem(World,Display,Storage.Closed);
+        Storage.Position(Display.Item.Get());
+    }
+
     // Intersect the reticle with the item in its own axes. No physics body:
     // food cannot catch bullets, support the player or obstruct a doorway.
-    FDisplay* Target(AFarmPlayerController& PC,FIntVector& Key,const FTransform* Aim,FVector* OutContact)
+    FDisplay* Target(AFarmPlayerController& PC,FIntVector& Key,bool& OnFront,const FTransform* Aim,FVector* OutContact)
     {
         const APawn* Pawn=PC.GetPawn();
         if (!Pawn || PC.GetViewTarget()!=Pawn || !PC.HasFieldControl()) return nullptr;
@@ -177,30 +265,61 @@ struct FCitySupplyScene
         for (auto& Pair:Visible)
         {
             auto& Display=Pair.Value;
-            const auto* Item=Display.Item.Get();
-            if (!Item || !Display.Count) continue;
-            const FVector Center=Item->GetActorLocation()+FVector(0,0,Display.Half.Z);
-            if (FVector::DistSquared(Center,Pawn->GetActorLocation())>FMath::Square(250.)) continue;
-            const FQuat R=Item->GetActorQuat();
-            const FVector Extent=Display.Half+FVector(5,5,4);
-            const FVector Start=R.UnrotateVector(Eye-Center);
-            FVector Hit,Normal;
-            float Time;
-            if (!FMath::LineExtentBoxIntersection(FBox(-Extent,Extent),Start,Start+R.UnrotateVector(Dir)*Best,
-                                                   FVector::ZeroVector,Hit,Normal,Time)) continue;
-            Best*=Time;
-            Key=Pair.Key;
-            Result=&Display;
+            auto Test=[&](const FTransform& Pose,FVector Extent,bool Panel)
+            {
+                if (FVector::DistSquared(Pose.GetLocation(),Pawn->GetActorLocation())>FMath::Square(250.)) return;
+                const FVector Start=Pose.InverseTransformPosition(Eye);
+                FVector Hit,Normal;
+                float Time;
+                if (!FMath::LineExtentBoxIntersection(FBox(-Extent,Extent),Start,Start+Pose.InverseTransformVector(Dir)*Best,
+                                                      FVector::ZeroVector,Hit,Normal,Time)) return;
+                Best*=Time;
+                Key=Pair.Key;
+                Result=&Display;
+                OnFront=Panel;
+            };
+            if (const auto* Storage=Display.Storage.Get())
+            {
+                if (Storage->Closed.InverseTransformPosition(Eye).X>=0) continue;
+                const auto Size=Storage->Front.Size;
+                // Both the recess and the moving face remain usable after opening.
+                Test(Storage->Closed,FVector(3,Size.X*.5,Size.Y*.5),true);
+                if (Storage->Progress>0)
+                {
+                    const FVector Extent(3,Storage->Width()*.5,Size.Y*.5);
+                    Test(Storage->Face(),Extent,true);
+                    if (Storage->Other.IsValid()) Test(Storage->Face(true),Extent,true);
+                    // Catch the bottom of an open tray before a lower drawer or
+                    // the warehouse behind it. Items rest above this plane.
+                    FTransform Base=Storage->Tray();
+                    Base.AddToTranslation(FVector(0,0,-1));
+                    const double Depth=Storage->Front.Door?12.5:Storage->Front.Existing.IsValid()?23.:18.;
+                    Test(Base,FVector(Depth,Size.X*.5-3,1),true);
+                }
+                if (!Storage->Open || Storage->Moving()) continue;
+            }
+            if (const auto* Item=Display.Item.Get(); Item && Display.Count)
+            {
+                FTransform Pose=Item->GetActorTransform();
+                Pose.AddToTranslation(FVector(0,0,Display.Half.Z));
+                Test(Pose,Display.Half+FVector(5,5,4),false);
+            }
         }
         if (!Result) return nullptr;
         UWorld* World=PC.GetWorld();
         auto* Windows=World->GetSubsystem<UFarmWindowSystem>();
-        const FCollisionQueryParams Query(SCENE_QUERY_STAT(SupplyPickup),true,Pawn);
+        FCollisionQueryParams Query(SCENE_QUERY_STAT(SupplyPickup),true,Pawn);
         auto Blocked=[&](const FVector& From,const FVector& To)
         {
             FHitResult Hit;
-            return World->LineTraceSingleByChannel(Hit,From,To,ECC_Visibility,Query) ||
-                (Windows && Windows->Intercept(From,To,Hit,true));
+            if (World->LineTraceSingleByChannel(Hit,From,To,ECC_Visibility,Query))
+            {
+                // The bedside clock has a generous interaction-only box above its drawer.
+                if (!Result->Storage || !Cast<AGreylineConsole>(Hit.GetActor())) return true;
+                Query.AddIgnoredActor(Hit.GetActor());
+                if (World->LineTraceTestByChannel(From,To,ECC_Visibility,Query)) return true;
+            }
+            return Windows && Windows->Intercept(From,To,Hit,true);
         };
         // Also check from the character in shoulder view to prevent reaching
         // around a wall with the camera.
@@ -217,11 +336,8 @@ void UCitySupplies::OnWorldBeginPlay(UWorld& InWorld)
     Super::OnWorldBeginPlay(InWorld);
     if (!InWorld.IsGameWorld() || UGameplayStatics::GetCurrentLevelName(&InWorld,true)!=TEXT("Main")) return;
     Scene=MakeShared<FCitySupplyScene>();
-    if (!Scene->Read())
-    {
-        Scene->Streets.Reset();
-        UE_LOG(LogTemp,Error,TEXT("Missing or invalid Supplies.bin"));
-    }
+    if (!Scene->Read(false)) UE_LOG(LogTemp,Error,TEXT("Missing or invalid Supplies.bin"));
+    if (!Scene->Read(true)) UE_LOG(LogTemp,Error,TEXT("Missing or invalid Furniture.bin"));
 }
 
 void UCitySupplies::Deinitialize()
@@ -237,15 +353,24 @@ TStatId UCitySupplies::GetStatId() const
 
 void UCitySupplies::Tick(float Seconds)
 {
-    if (Scene)
-        if (const auto* PC=GetWorld()->GetFirstPlayerController())
-            if (const APawn* Pawn=PC->GetPawn()) Scene->Stream(GetWorld(),Pawn->GetActorLocation());
+    if (!Scene) return;
+    if (const auto* PC=GetWorld()->GetFirstPlayerController())
+        if (const APawn* Pawn=PC->GetPawn()) Scene->Stream(GetWorld(),Pawn->GetActorLocation());
+    Scene->Animate(Seconds);
 }
 
 void UCitySupplies::Place(AActor* Floor,const FTransform& Pose,ECitySupply Kind,int32 Quantity)
 {
     if (!Scene || !IsValid(Floor) || Quantity<=0) return;
-    Scene->Upstairs.Add(FCitySupplyScene::FSpot{Pose,Kind,Quantity,false,Floor});
+    Scene->Upstairs.Add(FCitySupplyScene::FSpot{Pose,Kind,Quantity,false,Floor,{}});
+    Scene->Dirty=true;
+}
+
+void UCitySupplies::PlaceStorage(AActor* Owner,const FTransform& Pose,FVector2D Size,bool Door,
+    ECitySupply Kind,int32 Count,UStaticMeshComponent* ExistingFront)
+{
+    if (!Scene || !IsValid(Owner) || Count<0) return;
+    Scene->Upstairs.Add(FCitySupplyScene::FSpot{Pose,Kind,Count,false,Owner,{Size,Door,ExistingFront}});
     Scene->Dirty=true;
 }
 
@@ -254,9 +379,28 @@ bool UCitySupplies::Focus(AFarmPlayerController& Player,FString& Prompt,bool Tak
 {
     if (!Scene) return false;
     FIntVector Key;
-    auto* Display=Scene->Target(Player,Key,Aim,Contact);
+    bool OnFront=false;
+    auto* Display=Scene->Target(Player,Key,OnFront,Aim,Contact);
     auto* Kit=Player.GetExpeditionLoadout();
     if (!Display || !Kit) return false;
+    if (OnFront)
+    {
+        auto& Storage=*Display->Storage;
+        const TCHAR* Name=Storage.Front.Door?TEXT("cabinet"):TEXT("drawer");
+        const TCHAR* Action=Storage.Moving()?(Storage.Open?TEXT("Opening"):TEXT("Closing")):
+            Storage.Open?TEXT("Close"):TEXT("Open");
+        Prompt=FString::Printf(TEXT("%s %s%s"),Action,Name,
+            Storage.Open && !Storage.Moving() && !Display->Count?TEXT("  /  Empty"):TEXT(""));
+        if (Take && !Storage.Moving())
+        {
+            Scene->Toggle(GetWorld(),Key,*Display);
+            if (Storage.Open && Player.Terminal)
+                Player.Terminal->Notify(Display->Count?
+                    FString::Printf(TEXT("%s  x%d"),FCitySupplyInfo::Get(Display->Kind).Label,Display->Count):
+                    FString(TEXT("Empty")));
+        }
+        return true;
+    }
     const auto& Info=FCitySupplyInfo::Get(Display->Kind);
     const bool Owned=(Display->Kind==ECitySupply::Rifle && Kit->HasRifle()) ||
         (Display->Kind==ECitySupply::Laser && Kit->Owns(EFieldWeapon::Laser));

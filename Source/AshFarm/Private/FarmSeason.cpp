@@ -1,6 +1,7 @@
 #include "FarmSeason.h"
 #include "SeedLab.h"
 #include "Farmstead.h"
+#include "HomesteadStorage.h"
 #include "BasinAnimal.h"
 #include "EclipseBasin.h"
 #include "FarmGameMode.h"
@@ -133,6 +134,7 @@ void AFarmGameMode::StartPlay()
         }
         // ProductionField tags determine wildlife routes, sample sites and the rover bay.
         const bool bEstate=Farmstead::Install(GetWorld());
+        InstallHomesteadStorage(GetWorld());
         ABasinAnimal::Populate(GetWorld());
         ASeedLab::Install(GetWorld(),bEstate);
         ACityInfectedDirector::Install(GetWorld());

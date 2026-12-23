@@ -29,6 +29,7 @@ public class AshFarm : ModuleRules
 		RuntimeDependencies.Add("$(ProjectDir)/Content/0_/Glazing/Windows.bin", StagedFileType.UFS);
 		RuntimeDependencies.Add("$(ProjectDir)/Content/0_/Glazing/Storeys.bin", StagedFileType.UFS);
 		RuntimeDependencies.Add("$(ProjectDir)/Content/0_/Glazing/Supplies.bin", StagedFileType.UFS);
+		RuntimeDependencies.Add("$(ProjectDir)/Content/0_/Glazing/Furniture.bin", StagedFileType.UFS);
 		if (Target.bBuildEditor) PrivateDependencyModuleNames.AddRange(new[] { "ImageCore", "UMGEditor", "UnrealEd", "KismetCompiler" });
 
 		PublicIncludePaths.AddRange(new string[] {

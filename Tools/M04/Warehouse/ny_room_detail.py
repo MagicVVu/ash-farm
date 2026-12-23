@@ -6,7 +6,7 @@ approaches from -Y, regardless of which side of the aisle they walk along.
 from math import cos, sin, tau
 from random import Random
 
-from ny_rooms import _Bay
+from ny_rooms import _Bay, TV_DRAWERS
 
 
 def _ribbon(p, mat, points, double=False):
@@ -306,8 +306,7 @@ def _lounge(p, q, rng):
         p.panel(mat,-.762+.188*k,-.607,1.54,.172,.26-.031*(k%3))
     for x,z in ((.97,.91),(.68,1.72),(.97,1.62),(.03,.761),(.35,1.34)):
         _wire(p,"zinc",[(.532,-.616,1.216),(.36*x+.384,-.618,.42*z+.71),(x,-.621,z)],.014)
-    for k in range(3):
-        x = (k-1)*1.041
+    for k,x in enumerate(TV_DRAWERS):
         _ledge(p,"rust" if k==1 else "wood",x,-.676,.519,.997,.105,.386)
         p.panel("brass",x,-.789,.388,.354,.057)
     _drape(q,"olive",-.58,-1.444,.624,.916,.891,.418,6)

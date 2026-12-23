@@ -282,7 +282,15 @@ struct FFitOut
                 Items->Place(Owner,Local*RoomToFloor*Owner->GetActorTransform(),Kind,Quantity);
             }
         };
-        Dress(Room,Furniture,Supply);
+        auto Storage=[&](FVector Center,double Angle,FVector2D Size,bool Door,ECitySupply Kind,int32 Count)
+        {
+            if (auto* Items=Owner->GetWorld()->GetSubsystem<UCitySupplies>())
+            {
+                const FTransform Local(FRotator(0,Angle,0),Center);
+                Items->PlaceStorage(Owner,Local*RoomToFloor*Owner->GetActorTransform(),Size,Door,Kind,Count);
+            }
+        };
+        Dress(Room,Furniture,Supply,Storage);
     }
 
     void Rooms()

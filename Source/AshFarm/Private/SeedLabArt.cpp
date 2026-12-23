@@ -1,10 +1,12 @@
 #include "SeedLab.h"
+#include "CitySupplies.h"
 #include "Farmstead.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInterface.h"
+#include "Math/RandomStream.h"
 #include "Engine/DataTable.h"
 #include "PlantTypes.h"
 
@@ -244,18 +246,32 @@ void ASeedLab::Furnish()
     K.Box(TEXT("ink"),204,-470,110,59,95,3);
     K.Box(TEXT("steel"),174,-471,126,6,6,48);
     K.Box(TEXT("steel"),184,-471,149,26,6,5);
+    auto* Supplies=GetWorld()->GetSubsystem<UCitySupplies>();
+    // Both banks face the central aisle (+X). The original solid cases still
+    // stop the player and support the contents when the front slides out.
+    auto Storage=[&](FVector Center,FVector2D Size,bool Door,ECitySupply Kind,int Count)
+    {
+        if (Supplies)
+            Supplies->PlaceStorage(K.Actor,FTransform(FRotator(0,180,0),Origin+Center),Size,Door,Kind,Count);
+    };
     for (int Y:{-525,-420})
     {
         K.Box(TEXT("patina"),-330,Y,111,102,99,222,true);
-        K.Box(TEXT("steel"),-277,Y+33,122,6,6,49);
-        for (int I=0;I<6;++I) K.Box(TEXT("ink"),-277,Y,184+I*4,4,60,2);
+        Storage(FVector(-277,Y,111),FVector2D(94,210),true,Y==-525?ECitySupply::Water:ECitySupply::Medkit,1);
     }
     K.Box(TEXT("wood"),-345,166,74,80,290,148,true);
-    for (int I=0;I<6;++I) for (int J=0;J<6;++J)
+    // The recovered varieties still require their field samples. Only the
+    // two starter seeds are kept in the general catalogue.
+    const FRandomStream Catalogue(423);
+    for (int I=0;I<6;++I)
     {
-        K.Box(TEXT("rust"),-303,46+I*47,15+J*23,6,44,20);
-        K.Box(TEXT("brass"),-299,46+I*47,15+J*23,4,17,5);
+        const int Filled=Catalogue.RandRange(0,5);
+        for (int J=0;J<6;++J)
+            Storage(FVector(-303,46+I*47,15+J*23),FVector2D(44,20),false,
+                I%2?ECitySupply::CabbageSeed:ECitySupply::CarrotSeed,J==Filled?1:0);
     }
+    // Keep the archive labels stationary and clear of the top row's travel.
+    K.Box(TEXT("wood"),-316,166,157,8,290,18);
     auto* Table=LoadObject<UDataTable>(nullptr,TEXT("/Game/0_/Data/DT_Plants.DT_Plants"));
     for (int I=0;I<3;++I)
     {
@@ -269,7 +285,7 @@ void ASeedLab::Furnish()
         auto* Tray=Group(GetWorld(),Origin);
         Display[I]=Tray;
         FKit D(Tray);
-        D.Box(TEXT("paper"),-296,70+I*94,131,3,33,14);
+        D.Box(TEXT("paper"),-311,70+I*94,157,3,33,14);
         if (const auto* Row=Table?Table->FindRow<FPlantConfig>(Crops[I].Row,TEXT("Nursery")):nullptr)
         {
             if (auto* Mesh=Row->GrowingMesh.LoadSynchronous())
