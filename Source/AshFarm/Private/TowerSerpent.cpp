@@ -1,4 +1,5 @@
 #include "TowerSerpent.h"
+#include "AshFarmAudio.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/SphereComponent.h"
@@ -20,6 +21,7 @@ namespace SpireViper
     const FVector Rest(-2450.,-1550.,3250.);
     const FVector Mouth(1110.,0.,-130.);
     constexpr float Charge=1.55f;
+    constexpr float VoicePitch=1.32f;
     constexpr float Residue=1.6f;
     constexpr double Radius=285.;
     constexpr double Range=7000.;
@@ -305,6 +307,8 @@ void ATowerSerpent::Tick(float DeltaSeconds)
         if (Time>=SpireViper::Residue && !Impact->bHiddenInGame) Impact->SetHiddenInGame(true);
         if (Time>3.5f) { Phase=EPhase::Watch; Time=0.f; }
     }
+    const bool bEngaged=Phase==EPhase::Windup || Phase==EPhase::Spit || Phase==EPhase::Recover;
+    UAshFarmAudio::Observe(this,EMonsterVoice::Colossus,bEngaged,SpireViper::VoicePitch,GetAimPoint()-GetActorLocation());
     Venom(Dt,*PC);
 }
 
@@ -323,6 +327,7 @@ float ATowerSerpent::TakeDamage(float Amount,const FDamageEvent&,AController*,AA
     if (IsRepelled())
     {
         Phase=EPhase::Repelled;
+        UAshFarmAudio::Death(this,EMonsterVoice::Colossus,SpireViper::VoicePitch,GetAimPoint()-GetActorLocation());
         Time=0.f;
         PoisonTicks=0;
         Warning->SetHiddenInGame(true);

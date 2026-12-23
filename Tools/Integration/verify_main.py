@@ -50,6 +50,7 @@ selected = os.environ.get("ASHFARM_INTEGRATION_SUITES", ",".join(suites)).split(
 suites.update(Furniture="M04/Warehouse/verify_furniture.py",
               Sanctuary="Farmstead/verify_sanctuary.py", VRPanel="VR/verify_panel.py",
               VRStations="VR/verify_stations.py", VRTravel="VR/verify_travel.py")
+suites["Audio"] = "Audio/verify_main.py"  # Requires a live mixer.
 level_editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 if level_editor.is_in_play_in_editor() or not all(key in suites for key in selected):
     raise RuntimeError("Open Main with PIE stopped and check ASHFARM_INTEGRATION_SUITES")

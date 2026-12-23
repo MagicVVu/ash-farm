@@ -135,6 +135,8 @@ Windows 下双击 [查看建筑内饰.cmd](查看建筑内饰.cmd) 会打开 Mai
 
 ## 纽约废城与南部旱谷
 
+从城区沿 04 号引道下行，街头的低频回响会渐渐让位给旧盆地的弦乐。回到农场后，两段配乐都会淡出。戴上耳机可以按声音方向分辨附近的感染者、变异兽和巨型怪物。[区域配乐、怪物音效与试听路线](Tools/Audio/README.md)
+
 [查看居民区.cmd](查看居民区.cmd) 可以俯瞰[布鲁克林的连续弯道](Docs/Look/CityBrooklynBends.png)。街巷在院落前分岔，楼门朝向不同街面。沿街能看到[错落的楼群](Docs/Look/CityBrooklynRoofs.png)和[皇后区的折返支路](Docs/Look/CityQueensLanes.png)。向北可见[皇后区的低层坡屋](Docs/Look/CityQueensRoofs.png)、[哈莱姆的阁楼](Docs/Look/CityHarlemRoofs.png)和[布朗克斯的内院住宅](Docs/Look/CityBronxCourts.png)。1,166 栋住宅中有 233 栋已[完全坍塌](Docs/Look/CityRuin.png)，在[交通图](Docs/Look/NYC.svg)上以赭色标出。
 
 [查看纽约地标.cmd](查看纽约地标.cmd) 从中城高处打开。沿途可查看[帝国大厦](Docs/Look/CityEmpire.png)、[克莱斯勒大厦](Docs/Look/CityChrysler.png)、[世贸一号](Docs/Look/CityTrade.png)、[熨斗大厦](Docs/Look/CityFlatiron.png)与[布鲁克林桥](Docs/Look/CityArch.png)。[夜间实录](Docs/Look/CityPower.mp4)展示时代广场的故障灯牌和街面投光。

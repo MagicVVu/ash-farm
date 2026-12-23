@@ -1,4 +1,5 @@
 #include "EclipseBasin.h"
+#include "AshFarmAudio.h"
 #include "CalderaLayout.h"
 #include "ExpeditionLoadout.h"
 #include "AshFarmInventorySubsystem.h"
@@ -19,6 +20,7 @@ const FVector AEclipseBasin::Origin(-73000,21000,-10500);
 
 namespace Caldera
 {
+    const FVector WardenVoiceOffset(0,0,450);
     // UE map coordinates in cm, north along +X, east along +Y. FBXs use the basin's 90 degree yaw.
     using CalderaLayout::Sanctuary;
     const FVector Rooms[] = {Sanctuary+FVector(1870,-1280,5),Sanctuary+FVector(1870,1280,0)};
@@ -403,6 +405,8 @@ void AEclipseBasin::Counter()
     if (Warden.IsValid()) Warden->SetPhase(Seals,false,Origin+Caldera::Sanctuary);
     if (Seals==0)
     {
+        if (auto* Boss=Warden.Get())
+            UAshFarmAudio::Death(Boss,EMonsterVoice::Colossus,1.f,Caldera::WardenVoiceOffset);
         Warden.Reset(); // The guardian finishes its own departure animation.
         Phase=EEclipsePhase::Cleansed;
         Heart->SetLightColor(Caldera::Cold);
@@ -418,6 +422,7 @@ void AEclipseBasin::Counter()
 void AEclipseBasin::UpdateFight(const FVector& P, float Dt)
 {
     using namespace Caldera;
+    UAshFarmAudio::Observe(Warden.Get(),EMonsterVoice::Colossus,true,1.f,WardenVoiceOffset);
     Clock-=Dt;
     if (Clock>0) return;
     if (Phase==EEclipsePhase::Tracking)

@@ -1,4 +1,5 @@
 #include "EclipseBasin.h"
+#include "AshFarmAudio.h"
 #include "CalderaLayout.h"
 #include "EclipseSentry.h"
 #include "FarmPlayerController.h"
@@ -15,6 +16,7 @@ namespace Territory
     const TCHAR* const Names[]={TEXT("Tidal Filters"),TEXT("Echo Belfry"),TEXT("Prism Lab"),
                                TEXT("Starwatch Post"),TEXT("Quenching Forge"),TEXT("Ash Bellows")};
     const TCHAR* const Creatures[]={TEXT("Lantern Moth"),TEXT("Prism Jelly"),TEXT("Ember Bat")};
+    constexpr float SentryPitch[]={1.24f,.89f,1.09f};
     const TCHAR* const Benefit[]={TEXT("Sanctuary counter window +3 s"),TEXT("Observation pads stay lit 2 s longer"),TEXT("Furnace waves move 25% slower")};
     const FLinearColor Tints[]={{.10f,.71f,.82f},{.34f,.23f,1.f},{1.f,.26f,.062f}};
     constexpr float Warning=2.15f;
@@ -116,6 +118,7 @@ void AEclipseBasin::Repel(int32 Index)
     Patrol.Returns=TravelClock+65.;
     if (AEclipseSentry* Guard=Patrol.Sentinel.Get())
     {
+        UAshFarmAudio::Death(Guard,EMonsterVoice::Beast,Territory::SentryPitch[Index/2]);
         Guard->SetActorEnableCollision(false);
         Guard->SetActorHiddenInGame(true);
     }
@@ -242,6 +245,7 @@ void AEclipseBasin::AdvancePatrols(AFarmPlayerController* PC, const FVector& P, 
         if (WasPresent) Face=FMath::RInterpTo(Guard->GetActorRotation(),Face,Dt,7.f);
         Guard->SetActorLocationAndRotation(Origin+Here,Face);
         Guard->Pose(static_cast<float>(TravelClock+I),I==Incoming?1.f:0.f);
+        UAshFarmAudio::Observe(Guard,EMonsterVoice::Beast,I==Incoming,SentryPitch[Kind]);
     }
     if (Incoming!=INDEX_NONE)
     {

@@ -1,4 +1,5 @@
 #include "CityInfected.h"
+#include "AshFarmAudio.h"
 #include "NightWatch.h"
 #include "ExpeditionCache.h"
 
@@ -378,6 +379,14 @@ bool ACityInfected::ApplyCombatHit(float Damage,APawn* Shooter)
     return ApplySupportHit(Damage,Shooter->GetActorLocation());
 }
 
+void ACityInfected::UpdateVoice(bool bDetected)
+{
+    constexpr float Pitch[] = { 1.f, 1.16f, 1.07f, .77f };
+    const FVector Mouth(0,0,151.*Infected::Types[Kind].Scale);
+    if (IsDead()) UAshFarmAudio::Death(this,EMonsterVoice::Infected,Pitch[Kind],Mouth);
+    else UAshFarmAudio::Observe(this,EMonsterVoice::Infected,bDetected,Pitch[Kind],Mouth);
+}
+
 bool ACityInfected::ApplySupportHit(float Damage,FVector Origin)
 {
     if (IsDead() || Damage<=0 || !FMath::IsFinite(Damage) || Origin.ContainsNaN()) return false;
@@ -385,6 +394,7 @@ bool ACityInfected::ApplySupportHit(float Damage,FVector Origin)
     if (IsDead())
     {
         Enter(EMode::Dead,2.1f);
+        UpdateVoice(false);
         if (Route==ERoute::Crest)
         {
             // Drift clear of the parapet before collapsing, on the nearer side.
@@ -613,6 +623,7 @@ void ACityInfected::Step(float Dt,AFarmPlayerController* PC,ACityInfectedDirecto
         FVector AimPoint=P;
         bool bCanHit=false;
         const bool bSeen=bEngage && TrackTarget(PC,3850.,AimPoint,bCanHit);
+        UpdateVoice(bSeen);
         const int32 Entrance=Director.PlayerDoor;
         FVector StairWaypoint=Here;
         bool bStair=false;

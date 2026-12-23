@@ -1,4 +1,5 @@
 #include "CitySiege.h"
+#include "AshFarmAudio.h"
 
 #include "Components/BoxComponent.h"
 #include "Engine/DamageEvents.h"
@@ -15,6 +16,7 @@
 namespace TitanArt
 {
     constexpr float Windup=2.1f;
+    constexpr float VoicePitch(bool bFlying) { return bFlying ? 1.12f : .88f; }
     void Arc(UStaticMeshComponent* Bolt,FVector Origin,FVector Target,double Width)
     {
         const FVector Delta=Target-Origin;
@@ -193,7 +195,7 @@ float ACityTitan::TakeDamage(float DamageAmount,const FDamageEvent& DamageEvent,
         Bolt->SetHiddenInGame(true);
         SetPhase(EPhase::Fall,2.5f);
         Start=GetActorLocation();
-        TitanArt::Voice(this,TEXT("MawRoar"),.53f);
+        UAshFarmAudio::Death(this,EMonsterVoice::Colossus,TitanArt::VoicePitch(bFlying),GetAimPoint()-GetActorLocation());
         if (auto* Site=Target.Get())
         {
             Site->Cooldown=180.f;
@@ -224,7 +226,7 @@ void ACityTitan::Warn()
     const FVector Origin=bPlayer ? Locked : Target->GetActorLocation();
     Rim->SetWorldTransform(FTransform(FQuat::Identity,Origin+FVector(0,0,16),FVector(Range/100.,Range/100.,1.4)));
     Rim->SetHiddenInGame(false);
-    TitanArt::Voice(this,bFlying?TEXT("VeilHum"):TEXT("MawWarn"),bFlying?.80f:.67f);
+    if (!bPlayer) TitanArt::Voice(this,bFlying?TEXT("VeilHum"):TEXT("MawWarn"),bFlying?.80f:.67f);
     SetPhase(EPhase::Charge,TitanArt::Windup);
 }
 
@@ -247,7 +249,7 @@ void ACityTitan::Strike(AFarmPlayerController* PC)
         TitanArt::Arc(Bolt,Core->GetComponentLocation(),Locked,1.);
         Bolt->SetHiddenInGame(false);
     }
-    else TitanArt::Voice(this,TEXT("MawRoar"),.72f);
+    else if (!bHunting) TitanArt::Voice(this,TEXT("MawRoar"),.72f);
     ++Strikes;
     SetPhase(EPhase::Strike,.47f);
 }
@@ -275,6 +277,9 @@ void ACityTitan::Step(float Dt,AFarmPlayerController* PC)
     const FRotator Face(0,(Look-Location).Rotation().Yaw,0);
     SetActorLocationAndRotation(Location,FMath::RInterpTo(GetActorRotation(),Face,Dt,3.f));
     Pose(Phase==EPhase::Charge ? 1.f-Timer/TitanArt::Windup : 0.f);
+    // Building strikes have their own impact and wind-up cues.
+    if (bHunting || Phase==EPhase::Watch || Phase==EPhase::Arrive)
+        UAshFarmAudio::Observe(this,EMonsterVoice::Colossus,bHunting,TitanArt::VoicePitch(bFlying),GetAimPoint()-GetActorLocation());
     if (bFlying && Phase==EPhase::Strike)
         TitanArt::Arc(Bolt,Core->GetComponentLocation(),Locked,1.+.22*FMath::Sin(Age*76.));
     if (Timer>0.f) return;

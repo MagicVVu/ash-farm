@@ -1,4 +1,5 @@
 #include "BasinAnimal.h"
+#include "AshFarmAudio.h"
 #include "BasinPopulation.h"
 #include "CombatSubsystem.h"
 
@@ -21,6 +22,8 @@
 
 namespace Basin
 {
+    constexpr float PredatorPitch(bool bFlying) { return bFlying ? 1.21f : .85f; }
+
     struct FJoint { FName Species; FName Key; FVector Pivot; };
     // The Blender exporter writes the exact same joint origins as the local FBX meshes.
     const FJoint Rig[] = {
@@ -273,6 +276,7 @@ bool ABasinAnimal::ApplyCombatHit(float Damage,AActor* Source)
     CombatHealth=FMath::Max(0.f,CombatHealth-Damage);
     if (CombatHealth>0.f) return true;
     bCombatDefeated=true;
+    UAshFarmAudio::Death(this,EMonsterVoice::Beast,Basin::PredatorPitch(Life.Flying()));
     for (TActorIterator<ABasinPopulation> It(GetWorld()); It; ++It)
     {
         It->DefeatClan(ClanId);
@@ -347,15 +351,28 @@ void ABasinAnimal::Tick(float DeltaSeconds)
         }
         Remaining -= Dt;
     }
-    if (Life.Monster() && IsLeader() && Life.Action!=Previous && PC)
+    if (Life.Monster() && IsLeader() && !bCombatDefeated && PC)
     {
-        // Use horizontal proximity to match the warning strip for the high-altitude animal.
-        // Observe via the journal at a steady level, regardless of the pawn's actual location.
-        const float Gain=PC->GetViewTarget()==this ? .62f :
-            .78f*FMath::Clamp((3000.f-Seen.VisitorRange)/2150.f,0.f,1.f);
-        USoundWave* Cue=Life.Action=="Bellow" ? Roar.Get() :
-            Life.Action=="Challenge" || Life.Action=="Resonate" ? Call.Get() : nullptr;
-        if (Cue && Gain>0.f) UGameplayStatics::PlaySound2D(this,Cue,Gain);
+        const bool bJournal=PC->GetViewTarget()==this;
+        const bool bBellow=Life.Action=="Bellow";
+        // The journal has its own close-up mix. Bellow is the Maw's timed damage cue.
+        if (bJournal || bBellow)
+        {
+            if (Life.Action!=Previous)
+            {
+                const float Gain=bJournal ? .62f : .78f*FMath::Clamp((3000.f-Seen.VisitorRange)/2150.f,0.f,1.f);
+                USoundWave* Cue=bBellow ? Roar.Get() :
+                    Life.Action=="Challenge" || Life.Action=="Resonate" ? Call.Get() : nullptr;
+                if (Cue && Gain>0.f) UGameplayStatics::PlaySound2D(this,Cue,Gain);
+            }
+        }
+        else
+        {
+            // Radiation alone can trigger a Veil dive without a player in its patrol radius.
+            const bool bDetected=Visitor && (Life.Action=="Challenge" || Life.Action=="Rush" ||
+                ((Life.Action=="Resonate" || Life.Action=="Swoop") && Seen.VisitorRange<1750.f));
+            UAshFarmAudio::Observe(this,EMonsterVoice::Beast,bDetected,Basin::PredatorPitch(Life.Flying()));
+        }
     }
     if (Life.Species==TEXT("Maw") && IsLeader() && Visitor && Life.Action==TEXT("Bellow") && Seen.VisitorRange<235.f && GetWorld()->GetTimeSeconds()>=NextAttackAt)
     {
