@@ -29,11 +29,13 @@ void UCombatSubsystem::RegisterCombatResources()
         }
         for (const auto& Pair:TArray<FAshFarmResourceDefinition>{
             {TEXT("Ammo_556"),TEXT("Combat"),FText::FromString(TEXT("5.56 mm rounds"))},
+            {TEXT("Ammo_50AE"),TEXT("Combat"),FText::FromString(TEXT(".50 AE rounds"))},
             {TEXT("Ammo_Rocket"),TEXT("Combat"),FText::FromString(TEXT("Rockets"))},
             {TEXT("Medkit"),TEXT("Combat"),FText::FromString(TEXT("Medkit"))},
             {TEXT("Maw_Trophy"),TEXT("Combat"),FText::FromString(TEXT("Riftjaw trophy"))},
             {TEXT("Weapon_Launcher"),TEXT("Combat"),FText::FromString(TEXT("Rocket launcher"))},
             {TEXT("Weapon_Laser"),TEXT("Combat"),FText::FromString(TEXT("Laser cannon"))},
+            {TEXT("Weapon_DesertEagle"),TEXT("Combat"),FText::FromString(TEXT("Desert Eagle"))},
             {TEXT("Weapon_Rifle"),TEXT("Combat"),FText::FromString(TEXT("Carbine"))}})
             Inventory->RegisterResource(Pair);
     }
@@ -63,10 +65,12 @@ void UCombatSubsystem::InstallMainCaches()
     };
     // A reusable field locker east of the pump, clear of the main pedestrian axis.
     Spawn(TEXT("FarmArmory"),FVector(900,385,3),{
+        Loot(TEXT("Weapon_DesertEagle"),TEXT("Combat"),1,ECombatLootKind::Weapon,TEXT("Desert Eagle")),
         Loot(TEXT("Weapon_Laser"),TEXT("Combat"),1,ECombatLootKind::Weapon,TEXT("Laser cannon")),
         Loot(TEXT("Weapon_Launcher"),TEXT("Combat"),1,ECombatLootKind::Weapon,TEXT("Rocket launcher")),
         Loot(TEXT("Weapon_Rifle"),TEXT("Combat"),1,ECombatLootKind::Weapon,TEXT("Carbine")),
         Loot(TEXT("Ammo_556"),TEXT("Combat"),60,ECombatLootKind::Ammunition,TEXT("Rounds")),
+        Loot(TEXT("Ammo_50AE"),TEXT("Combat"),14,ECombatLootKind::Ammunition,TEXT(".50 AE")),
         Loot(TEXT("Ammo_Rocket"),TEXT("Combat"),4,ECombatLootKind::Ammunition,TEXT("Rockets")),
         Loot(TEXT("Medkit"),TEXT("Combat"),2,ECombatLootKind::Supply,TEXT("Medkits"))},60.f);
     // A side alcove beside the surveyed west cargo lane, clear of the capsule path.
@@ -76,11 +80,13 @@ void UCombatSubsystem::InstallMainCaches()
     Spawn(TEXT("CityWestSupply"),West,{
         Loot(TEXT("Weapon_Rifle"),TEXT("Combat"),1,ECombatLootKind::Weapon,TEXT("Carbine")),
         Loot(TEXT("Ammo_556"),TEXT("Combat"),30,ECombatLootKind::Ammunition,TEXT("Rounds")),
+        Loot(TEXT("Ammo_50AE"),TEXT("Combat"),7,ECombatLootKind::Ammunition,TEXT(".50 AE")),
         Loot(TEXT("Water"),TEXT("Water"),5,ECombatLootKind::Supply,TEXT("Water")),
         Loot(TEXT("Materials"),TEXT("Material"),4,ECombatLootKind::Supply,TEXT("Building materials")),
         Loot(TEXT("Seed_Carrot"),TEXT("Seed"),2,ECombatLootKind::Supply,TEXT("Carrot seeds"))});
     Spawn(TEXT("BasinApproachSupply"),Basin,{
         Loot(TEXT("Ammo_556"),TEXT("Combat"),15,ECombatLootKind::Ammunition,TEXT("Rounds")),
+        Loot(TEXT("Ammo_50AE"),TEXT("Combat"),7,ECombatLootKind::Ammunition,TEXT(".50 AE")),
         Loot(TEXT("Ammo_Rocket"),TEXT("Combat"),2,ECombatLootKind::Ammunition,TEXT("Rockets")),
         Loot(TEXT("Medkit"),TEXT("Combat"),1,ECombatLootKind::Supply,TEXT("Medkit")),
         Loot(TEXT("Materials"),TEXT("Material"),5,ECombatLootKind::Supply,TEXT("Building materials")),

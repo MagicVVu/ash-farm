@@ -88,6 +88,7 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
     const bool bMelee = Equipped == EFieldWeapon::Knife;
     const bool bBeam = Equipped == EFieldWeapon::Laser;
     const bool bRocket = Equipped == EFieldWeapon::Launcher;
+    const bool bPistol = Equipped == EFieldWeapon::DesertEagle;
     if ((bBeam && bOverheated) || (bRocket && FlightTime > 0.f)) return false;
     if (GetCapacity() > 0 && GetMagazine() == 0)
     {
@@ -98,7 +99,7 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
     const auto* PC = Cast<AFarmPlayerController>(Pawn->GetController());
     const bool bVR = PC && PC->IsFarmVR();
     const FVector Origin = Pawn->GetPawnViewLocation();
-    const double Range = bMelee ? 225. : bBeam ? 16000. : bRocket ? 11700. : 12000.;
+    const double Range = bMelee ? 225. : bBeam ? 16000. : bRocket ? 11700. : bPistol ? 8500. : 12000.;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(ExpeditionAim), false, Pawn);
     auto* Windows = GetWorld()->GetSubsystem<UFarmWindowSystem>();
     FVector Muzzle = Origin;
@@ -127,7 +128,9 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
         if (!bMelee)
         {
             const float Zoom = PC ? PC->AimFraction() : 0.f;
-            const FVector Mount = FMath::Lerp(FVector(66,13,-12),FVector(66,0,-6),Zoom);
+            const FVector Mount = bPistol
+                ? FMath::Lerp(FVector(58,13,-8),FVector(66,0,-4),Zoom)
+                : FMath::Lerp(FVector(66,13,-12),FVector(66,0,-6),Zoom);
             Muzzle += Aim.RotateVector(Mount) * FMath::Clamp(Ahead/100.,0.,1.);
         }
         Direction = Ahead > 0. ? (AimPoint - Muzzle).GetSafeNormal() : Forward;
@@ -183,7 +186,12 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
             FireDelay = .08f;
             Heat = FMath::Min(1.f, Heat + .085f);
             bOverheated = Heat >= 1.f;
-            CoolingDelay = bOverheated ? .55f : .28f;
+            CoolingDelay = bOverheated ? LaserLockDelay : .28f;
+        }
+        else if (bPistol)
+        {
+            --PistolRounds;
+            FireDelay = .32f;
         }
         else
         {
@@ -201,7 +209,7 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
     if (bContact)
     {
         if (OutHit) *OutHit = Hit;
-        ApplyImpact(Hit.GetActor(), bMelee ? 70.f : bBeam ? 22.f : 35.f);
+        ApplyImpact(Hit.GetActor(), bMelee ? 70.f : bBeam ? 22.f : bPistol ? 72.f : 35.f);
     }
     return true;
 }

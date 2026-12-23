@@ -21,7 +21,7 @@ void UFarmVRRig::ToggleDrive()
     auto* Vehicle = PC->BoardableVehicle();
     if (!Vehicle) return;
     // VR owns its crouch independently of the desktop travel component.
-    CrouchInput(false, 0.f);
+    Player->UnCrouch();
     auto* Move = Player->GetCharacterMovement();
     if (Move->IsCrouching()) Move->UnCrouch();
     if (Move->IsCrouching() || !Vehicle->Board(Player, true)) return;
@@ -41,7 +41,7 @@ void UFarmVRRig::ToggleDrive()
     SeatedYaw = Eyes->GetRelativeRotation().Yaw;
     bMoveArmed = bTurnArmed = bLiftArmed = bWeaponDrawn = false;
     bRequireRelease = true;
-    CrouchBlend = FlashTime = 0.f;
+    CrouchBlend = 0.f;
     Drive(0.f, FFarmTouchInput{}, false);
 }
 
@@ -106,7 +106,10 @@ void UFarmVRRig::Drive(float Dt, const FFarmTouchInput& Input, bool bFire)
     Vehicle->SetFlightAndFire(Lift, bFire && bAim && !bRequireRelease);
     const float Seconds = Dt / FMath::Max(.01f, UGameplayStatics::GetGlobalTimeDilation(this));
     Vehicle->SetTouchDrive(bMoveArmed && bAccelerate, PC->Gear);
+    const int32 PreviousShots = Vehicle->GetShotsFired();
     Vehicle->Drive(Seconds, float(Pedals.Y), float(Pedals.X), FMath::IsNearlyZero(Pedals.Y));
+    if (Vehicle->GetShotsFired() != PreviousShots)
+        HapticPulse(Vehicle->Aircraft() ? .42f : .82f, Vehicle->Aircraft() ? .045f : .1f);
 
     // Derive eye position from the same cab socket as desktop for every model.
     // Keep the horizon level, preserving all tracked head and controller motion.

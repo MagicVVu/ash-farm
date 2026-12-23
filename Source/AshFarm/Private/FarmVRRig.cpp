@@ -4,6 +4,10 @@
 #include "FarmPlayerController.h"
 #include "FarmVRPanel.h"
 #include "FarmVRWeapon.h"
+#include "FieldWeaponInfo.h"
+#include "Engine/Engine.h"
+#include "IHeadMountedDisplay.h"
+#include "IXRTrackingSystem.h"
 #include "ExpeditionLoadout.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -20,6 +24,9 @@
 void UFarmVRRig::Start(AFarmPlayerController& Controller, ACharacter& Body)
 {
     PC = &Controller;
+    PC->Gesture = {};
+    PC->HandVehicle = NAME_None;
+    if (const auto* Kit = PC->GetExpeditionLoadout()) PC->Consumption = Kit->GetConsumedSerial();
     Player = &Body;
     DesktopGear = PC->Gear;
     PC->Gear = 2;
@@ -119,6 +126,7 @@ void UFarmVRRig::HideBody()
 
 void UFarmVRRig::Shutdown()
 {
+    AdvanceHaptics(0.f,false);
     RestoreStationSigns();
     if (PC)
     {
@@ -198,16 +206,18 @@ void UFarmVRRig::BuildHands()
     Back->SetRelativeLocation(FVector(-.35,0,0));
     Back->SetRelativeScale3D(FVector(.003,.69,.05));
 
-    LeftHand = Item(Left, TEXT("OpenL"));
-    RightHand = Item(Right, TEXT("OpenR"));
+    LeftHand = Item(Left, TEXT("RestL"));
+    RightHand = Item(Right, TEXT("RestR"));
     for (auto* Hand : {LeftHand.Get(), RightHand.Get()})
         Hand->SetRelativeLocation(FVector(-8,0,0));
     // Keep the gun at the grip position but use the Touch aim orientation.
     Grip = Item(Aim, TEXT("GripR"));
     Provision=Mesh(Grip,TEXT("/Engine/BasicShapes/Cube.Cube"));
-    for (const TCHAR* Name : {TEXT("Knife"), TEXT("Rifle"), TEXT("Rocket"), TEXT("Laser")})
-        Weapons.Add(Item(Grip, Name));
-    Magazine = Item(Grip, TEXT("Mag"));
+    Support = Item(Grip,TEXT("SupportL"));
+    for (const auto& Gun : FieldWeapons::List) Weapons.Add(Item(Grip,Gun.Asset));
+    Payloads.Add(nullptr);
+    for (const TCHAR* Name : {TEXT("Mag"), TEXT("RocketRound"), TEXT("Cell"), TEXT("EagleMag")})
+        Payloads.Add(Item(Grip,Name));
     Flash = Item(Grip, TEXT("Flash"));
 
     Beam = Mesh(this, TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -216,6 +226,63 @@ void UFarmVRRig::BuildHands()
         TEXT("/Game/0_/Warehouse/Greyline/Materials/M_circuit_cyan.M_circuit_cyan")));
     Tip->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr,
         TEXT("/Game/0_/Warehouse/Greyline/Materials/M_circuit_amber.M_circuit_amber")));
+
+    // Real holes in the authored scopes show the stereo scene. Keep each
+    // illuminated mark inside its own aperture without a second scene capture.
+    Reticles.Add(nullptr);
+    for (int32 I=1; I<Weapons.Num(); ++I)
+    {
+        const auto Kind = EFieldWeapon(I);
+        auto* Lens = NewObject<USceneComponent>(Player);
+        Lens->SetupAttachment(Grip);
+        Lens->SetRelativeLocation(FFarmWeaponMotion::Profile(Kind).Sight);
+        Lens->RegisterComponent();
+        Reticles.Add(Lens);
+        auto Mark = [&](double Y, double Z, double W, double H, double Roll=0.)
+        {
+            auto* Stroke = Mesh(Lens,TEXT("/Engine/BasicShapes/Cube.Cube"));
+            Stroke->SetMaterial(0, Kind==EFieldWeapon::Laser ? Beam->GetMaterial(0) : Tip->GetMaterial(0));
+            Stroke->SetRelativeLocationAndRotation(FVector(0,Y,Z),FRotator(0,0,Roll));
+            Stroke->SetRelativeScale3D(FVector(.045,W,H)*.01);
+        };
+        Mark(0,0,.145,.145);
+        for (int Sign : {-1,1})
+        {
+            if (Kind==EFieldWeapon::DesertEagle) Mark(Sign*.32,-.3,.84,.089,Sign*43.);
+            else
+            {
+                Mark(Sign*.74,0,.76,.08);
+                if (Kind==EFieldWeapon::Laser) Mark(0,Sign*.74,.08,.76);
+                if (Kind==EFieldWeapon::Launcher) Mark(Sign*.96,0,.08,.55);
+            }
+        }
+        if (Kind==EFieldWeapon::Launcher) { Mark(0,-.47,.67,.08); Mark(0,-.91,.34,.08); }
+        Lens->SetVisibility(false,true);
+    }
+}
+
+FTransform UFarmVRRig::RaisedPose(EFieldWeapon Weapon) const
+{
+    FTransform Pose(Aim->GetComponentQuat(),Right->GetComponentLocation());
+    if (SightAlpha()<=0.f || Weapon!=SightWeapon) return Pose;
+    const auto& Gun = FFarmWeaponMotion::Profile(Weapon);
+    // Centre on the right eye. A flat editor probe uses the camera centre.
+    double EyeOffset = 0.;
+    if (GEngine && GEngine->XRSystem.IsValid() && StereoActive(*PC))
+        if (auto* HMD = GEngine->XRSystem->GetHMDDevice())
+            EyeOffset = FMath::Clamp(50.*HMD->GetInterpupillaryDistance(),2.5,4.);
+    const FQuat Head = Eyes->GetComponentQuat();
+    const FVector Eye = Eyes->GetComponentLocation() + Eyes->GetRightVector()*EyeOffset;
+    const auto Delta = (Head.UnrotateVector(Aim->GetForwardVector()).Rotation()-SightNeutral).GetNormalized();
+    // The initial squeeze centres the optic even from low ready. Small wrist
+    // turns then steer relative to gaze, with less gain for the long tubes.
+    const double Gain = Weapon==EFieldWeapon::DesertEagle ? .62 : Weapon==EFieldWeapon::Launcher ? .26 : .4;
+    const FQuat Axis = Head * FRotator(FMath::Clamp(Delta.Pitch*Gain,-20.,20.),
+        FMath::Clamp(Delta.Yaw*Gain,-26.,26.),0.).Quaternion();
+    const FVector Seat(Gun.EyeRelief,-Gun.Sight.Y,-Gun.Sight.Z);
+    FTransform Result;
+    Result.Blend(Pose,FTransform(Axis,Eye+Axis.RotateVector(Seat)),SightAlpha());
+    return Result;
 }
 
 bool UFarmVRRig::WeaponPose(FTransform& OutGrip) const
@@ -226,7 +293,9 @@ bool UFarmVRRig::WeaponPose(FTransform& OutGrip) const
     bTracked |= bProbeHandTracked;
 #endif
     if (!bTracked) return false;
-    OutGrip = FTransform(Aim->GetComponentQuat(), Right->GetComponentLocation());
+    const auto* Kit = PC->GetExpeditionLoadout();
+    if (!Kit || Kit->IsHolstered()) return false;
+    OutGrip = RaisedPose(Kit->GetWeapon());
     return true;
 }
 
@@ -243,31 +312,77 @@ void UFarmVRRig::HandMessage(const FString& Message)
 void UFarmVRRig::UpdateHands(bool bLeft, bool bRight)
 {
     const auto* Kit = PC->GetExpeditionLoadout();
-    FTransform Pose;
-    const bool bArmed = bRight && Kit && WeaponPose(Pose);
-    const bool bHolding=bRight && Kit && Kit->GetHeldCount()>0 && CanPoint() && !bSeatedDriver &&
-        !PC->IsJetpackActive() && Placement.IsNone();
-    if (bHolding)
+    const auto& Gesture = PC->Gesture;
+    const auto Hands = Gesture.Sample();
+    const FTransform Head = Eyes->GetComponentTransform();
+    auto Blend = [](const FTransform& A, const FTransform& B, float T)
     {
-        CitySupplyArt::InHand(Provision,Kit->GetHeldItem());
-        if (const auto* Food=FCitySupplyInfo::FindFood(Kit->GetHeldItem()))
-            HandMessage(FString::Printf(TEXT("%s x%d    A  %s    B  Pack"),Food->Label,Kit->GetHeldCount(),
-                Food->Id=="Water"?TEXT("Drink"):TEXT("Eat")));
+        FTransform Result;
+        Result.Blend(A,B,T);
+        return Result;
+    };
+    const FTransform Wrist(FVector(-8,0,0));
+    const auto LeftPose = Blend(Wrist*Left->GetComponentTransform(), Hands.Left*Head, Hands.Weight);
+    const auto RightPose = Blend(Wrist*Right->GetComponentTransform(), Hands.Right*Head, Hands.Weight);
+    const int32 Slot = bRight && Kit && !Gesture.Active() ? Motion.Visible : INDEX_NONE;
+    const bool Armed = Slot != INDEX_NONE;
+    const bool Eating = !Gesture.Provision().IsNone();
+    const bool Holding = bRight && !Armed && Kit && (Eating || (!Gesture.Active() && Kit->GetHeldCount()>0 &&
+        CanPoint() && !bSeatedDriver && !PC->IsJetpackActive() && Placement.IsNone()));
+    if (Holding)
+    {
+        CitySupplyArt::InHand(Provision,Eating ? Gesture.Provision() : Kit->GetHeldItem());
+        if (!Eating)
+            if (const auto* Food=FCitySupplyInfo::FindFood(Kit->GetHeldItem()))
+                HandMessage(FString::Printf(TEXT("%s x%d    A  %s    B  Pack"),Food->Label,Kit->GetHeldCount(),
+                    Food->Id=="Water"?TEXT("Drink"):TEXT("Eat")));
     }
-    Provision->SetVisibility(bHolding);
+    Provision->SetVisibility(Holding);
     HandLabel->SetVisibility(HandTime>0.f && CanPoint() && !bSeatedDriver && !PC->IsJetpackActive(),true);
-    LeftHand->SetVisibility(bLeft);
-    RightHand->SetVisibility(bRight && !bArmed && !bHolding);
-    Grip->SetVisibility(bArmed || bHolding);
-    if (bArmed || bHolding) Grip->SetWorldLocation(Right->GetComponentLocation());
-    const int32 Slot = bArmed ? static_cast<int32>(Kit->GetWeapon()) : INDEX_NONE;
-    for (int32 I = 0; I < Weapons.Num(); ++I)
-        Weapons[I]->SetVisibility(I == Slot);
-    Magazine->SetVisibility(bArmed && Kit->GetWeapon() == EFieldWeapon::Rifle);
-    if (Magazine->IsVisible())
-        Magazine->SetRelativeLocation(FVector(13,0,-.5 - 24.*FMath::Sin(PI*Kit->GetReloadProgress())));
-    Flash->SetVisibility(bArmed && FlashTime > 0.f && Kit->GetWeapon() != EFieldWeapon::Knife);
-    if (Flash->IsVisible()) Flash->SetRelativeLocation(FarmVRWeapon::MuzzleOffset(Kit->GetWeapon()));
+    RightHand->SetVisibility(bRight && !Armed && !Holding);
+    RightHand->SetWorldTransform(RightPose);
+    Grip->SetVisibility(Armed || Holding);
+    // Transfer late update to the head during ADS. Applying a second tracked
+    // controller delta here would drag the sight away from the eye.
+    USceneComponent* Parent = SightProgress>0.f || Eating ? static_cast<USceneComponent*>(Eyes.Get()) : Aim.Get();
+    if (Grip->GetAttachParent()!=Parent)
+        Grip->AttachToComponent(Parent,FAttachmentTransformRules::KeepWorldTransform);
+    if (Holding)
+        Grip->SetWorldTransform(Blend(FTransform(Aim->GetComponentQuat(),Right->GetComponentLocation()),
+            Hands.Right*Head, Hands.Weight));
+
+    const auto Weapon = Armed ? EFieldWeapon(Slot) : EFieldWeapon::Knife;
+    const auto& Gun = FFarmWeaponMotion::Profile(Weapon);
+    const float Service = Armed && Weapon==Kit->GetWeapon() ? Kit->GetServiceProgress() : 0.f;
+    const auto Reload = FFarmReload::Sample(Weapon,Service);
+    const float Raise = SightAlpha();
+    if (Armed)
+    {
+        FTransform Base = RaisedPose(Weapon);
+        // Bring the receiver into view before the left hand takes the magazine.
+        if (Service>0.f)
+            Base = Blend(Base,FTransform(FVector(40,15,-19))*Head,Reload.Reach);
+        Grip->SetWorldTransform(Motion.Offset(Raise)*Reload.Grip*Base);
+    }
+    for (int32 I=0; I<Weapons.Num(); ++I)
+    {
+        Weapons[I]->SetVisibility(I==Slot);
+        if (I==0) continue;
+        const bool SightVisible = I==Slot && bSighted && Raise>.95f && Motion.Raised>=.99f;
+        if (Reticles[I]->IsVisible()!=SightVisible) Reticles[I]->SetVisibility(SightVisible,true);
+        Payloads[I]->SetVisibility(I==Slot && Reload.bVisible);
+        if (I==Slot) Payloads[I]->SetRelativeTransform(Reload.Payload);
+    }
+    const float Brace = Armed && Gun.SupportX>0.f ? Raise : 0.f;
+    const float Assist = FMath::Max(Brace,Reload.Reach);
+    LeftHand->SetVisibility(bLeft && Assist<.7f);
+    Support->SetVisibility(bLeft && Assist>=.7f);
+    const auto Target = Blend(FTransform(FVector(Gun.SupportX,0,0)),Reload.Left,Reload.Reach);
+    const auto Palm = Blend(FTransform(FVector(8,0,0))*LeftPose,Target*Grip->GetComponentTransform(),Assist);
+    if (Assist>=.7f) Support->SetWorldTransform(Palm);
+    else LeftHand->SetWorldTransform(Wrist*Palm);
+    Flash->SetVisibility(Armed && Motion.Age < .046f && Weapon!=EFieldWeapon::Knife);
+    if (Flash->IsVisible()) Flash->SetRelativeLocation(Gun.Muzzle);
 }
 
 void UFarmVRRig::BuildPanel()

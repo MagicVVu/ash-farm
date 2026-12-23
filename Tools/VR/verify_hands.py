@@ -1,0 +1,90 @@
+"""Rendered Main hand close-ups with real rig components and fixed Touch poses."""
+from pathlib import Path
+import unreal
+
+root = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
+support = (root / "Tools/M12/verify_main.py").read_text(encoding="utf-8-sig")
+exec(support.split("\ndef exercise():", 1)[0])
+output = root / "Saved/QuestHands"
+
+
+def exercise():
+    check("Main", editor.get_editor_world().get_path_name(), "/Game/0_/Maps/Main.Main")
+    world, pc, hud, mode = yield from start()
+    mode.speed(1)
+    state = unreal.GameplayStatics.get_game_state(world)
+    yield from until(lambda: state.get_editor_property("minute") >= 361, "estate ready", 180)
+    ui = pc.get_editor_property("terminal")
+    kit = pc.get_expedition_loadout()
+    body = unreal.GameplayStatics.get_player_pawn(world, 0)
+    ui.set_render_opacity(0.)
+    unreal.SystemLibrary.execute_console_command(world, "showhud", pc)
+
+    def command(action):
+        unreal.SystemLibrary.execute_console_command(world, "AshFarm.VRProbe "+action, pc)
+
+    def hand(action="Idle", count=1):
+        command(f"Hands {action} {count}")
+
+    command("Start")
+    pc.set_actor_tick_enabled(False)
+    try:
+        hand()
+        yield from screenshot(ui, "Rest")
+        hand("Vitals")
+        panels = body.get_components_by_class(unreal.WidgetComponent)
+        check("One visible readout", sum(p.is_visible() for p in panels), 1)
+        yield from screenshot(ui, "Vitals")
+        hand()
+        check("Release hides readout", any(p.is_visible() for p in panels), False)
+        guns = unreal.FieldWeapon
+        for name, weapon in (("Rifle", guns.RIFLE), ("Laser", guns.LASER),
+                             ("DesertEagle", guns.DESERT_EAGLE), ("Launcher", guns.LAUNCHER)):
+            check(name+" available", kit.assign_slot(0, weapon), True)
+            hand("A", 42)
+            check(name+" drawn", not kit.is_holstered() and kit.get_weapon() == weapon, True)
+            yield from screenshot(ui, name)
+            hand("Aim", 26)
+            hand()
+            check(name+" grip leaves pack closed", any(p.is_visible() for p in panels), False)
+            yield from screenshot(ui, name+"Sight")
+            serial = kit.get_shot_serial()
+            hand("Fire")
+            check(name+" trigger", kit.get_shot_serial(), serial+1)
+            if name == "DesertEagle":
+                yield from screenshot(ui, "Kick")
+            hand("Reload", 20)
+            check(name+" reload", kit.is_reloading(), True)
+            yield from until(lambda: kit.get_service_progress() >= .39, name+" working the breech")
+            hand()
+            yield from screenshot(ui, name+"Reload")
+            yield from until(lambda: not kit.is_reloading(), name+" ready")
+            hand("A", 32)
+            check(name+" stowed", kit.is_holstered(), True)
+        for resource, name, samples in (("Water", "Drink", 41), ("Food_Apple", "Apple", 30),
+                                         ("Crop_Corn", "Corn", 36)):
+            check(name+" taken", kit.take_in_hand(resource, 1), True)
+            hand("A", samples)
+            check(name+" last serving", kit.get_held_count(), 0)
+            yield from screenshot(ui, name)
+            hand("Idle", 72)
+        truck = pc.get_rover()
+        pos = truck.get_actor_location()
+        body.set_actor_location(pos+unreal.Vector(0, 200 if pos.x>0 else -200, 127), False, True)
+        yield from frames(8)
+        yield from until(pc.can_enter_rover, "truck door", 10)
+        hand("X", 16)
+        check("Board", pc.is_driving(), True)
+        yield from screenshot(ui, "Board")
+        hand("Idle", 55)
+        hand("X", 21)
+        check("Exit", pc.is_driving(), False)
+        yield from screenshot(ui, "Exit")
+    finally:
+        command("Stop")
+        pc.set_actor_tick_enabled(True)
+        ui.set_render_opacity(1.)
+    yield from stop()
+
+
+exec(support[support.index("def tick(_dt):"):])

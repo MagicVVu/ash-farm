@@ -40,6 +40,9 @@ public:
     UFUNCTION(BlueprintPure, Category="Survival") bool IsExhausted() const { return bExhausted; }
     UFUNCTION(BlueprintPure, Category="Survival") bool CanConsumeProvision(FName ResourceId) const;
     UFUNCTION(BlueprintCallable, Category="Survival") bool ConsumeProvision(FName ResourceId);
+    // Keep the item ID even after the last portion leaves the hand or pack.
+    int32 GetConsumedSerial() const { return ConsumedSerial; }
+    FName GetLastConsumed() const { return LastConsumed; }
     UFUNCTION(BlueprintPure, Category="Pack") FName GetHeldItem() const { return HeldItem; }
     UFUNCTION(BlueprintPure, Category="Pack") int32 GetHeldCount() const { return HeldCount; }
     UFUNCTION(BlueprintCallable, Category="Pack") bool TakeInHand(FName ResourceId, int32 Quantity);
@@ -72,6 +75,8 @@ public:
     UFUNCTION(BlueprintPure, Category="Combat") bool HasRocketInFlight() const { return FlightTime > 0.f; }
     UFUNCTION(BlueprintPure, Category="Combat") bool IsReloading() const { return ReloadTime > 0.f; }
     UFUNCTION(BlueprintPure, Category="Combat") float GetReloadProgress() const;
+    // Includes the automatic vent while the laser is thermally locked.
+    UFUNCTION(BlueprintPure, Category="Combat") float GetServiceProgress() const;
     UFUNCTION(BlueprintPure, Category="Combat") bool IsOverheated() const { return bOverheated; }
     UFUNCTION(BlueprintPure, Category="Combat") float GetHeat() const { return Heat; }
     UFUNCTION(BlueprintPure, Category="Combat") float GetHealth() const { return Health; }
@@ -87,11 +92,13 @@ private:
     UPROPERTY(Transient) TArray<TObjectPtr<class USoundBase>> Cues;
     void PlayCue(int32 Index) const;
     UPROPERTY(Transient) TMap<FName,int32> Carry;
-    // All four weapons are available from the start. A and B are the two active shortcuts.
+    // All weapons are available from the start. A and B are the two active shortcuts.
     EFieldWeapon Slots[2] = {EFieldWeapon::Rifle, EFieldWeapon::Launcher};
     bool bHolstered = true;
     FName HeldItem;
     int32 HeldCount = 0;
+    FName LastConsumed;
+    int32 ConsumedSerial = 0;
     void StowWeapon();
     bool RestoreNeed(FName ResourceId);
     EFieldWeapon Equipped = EFieldWeapon::Rifle;
@@ -100,6 +107,8 @@ private:
     int32 RifleStock = 60;
     int32 Rockets = 0;
     int32 RocketStock = 4;
+    int32 PistolRounds = 0;
+    int32 PistolStock = 21;
     int32 ShotSerial = 0;
     int32 Medkits = 2;
     float Health = 100.f;
@@ -126,6 +135,9 @@ private:
     FTransform RecoveryPoint;
     float FireDelay = 0.f;
     float ReloadTime = 0.f;
+    static constexpr float LaserLockDelay = .55f;
+    static constexpr float LaserCoolingRate = .40f;
+    static constexpr float LaserRestartHeat = .2f;
     float Heat = 0.f;
     float CoolingDelay = 0.f;
     float HitFlash = 0.f;

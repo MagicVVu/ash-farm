@@ -1,4 +1,8 @@
 #include "FarmVRPanel.h"
+#include "FarmVRRig.h"
+#include "Camera/CameraComponent.h"
+#include "Components/WidgetComponent.h"
+#include "GameFramework/Character.h"
 #include "FieldPack.h"
 #include "FarmBuildingSubsystem.h"
 #include "NightWatch.h"
@@ -62,6 +66,81 @@ namespace FarmVRDisplay
             .SetNormalPadding(FMargin(0)).SetPressedPadding(FMargin(0,2,0,0));
         return Style;
     }
+}
+
+void UFarmVRRig::UpdateVitals(float Dt)
+{
+    using namespace FarmVRDisplay;
+    const auto* Kit = PC->GetExpeditionLoadout();
+    if (!bShowVitals || !CanPoint() || !Kit)
+    {
+        if (Vitals) Vitals->SetVisibility(false);
+        VitalsRefresh = 0.f;
+        return;
+    }
+    if (!PC->GetLocalPlayer()) return;
+    if (!Vitals)
+    {
+        // A read-only panel below the left sight line. No focus, hit testing
+        // or pause of locomotion. Allocate its render target only on first use.
+        Vitals = NewObject<UWidgetComponent>(Player);
+        Vitals->SetupAttachment(Eyes);
+        const FVector Offset(86,-32,-13);
+        Vitals->SetRelativeLocationAndRotation(Offset,(-Offset).Rotation());
+        Vitals->SetDrawSize(FVector2D(456,302));
+        Vitals->SetRelativeScale3D(FVector(.078));
+        Vitals->SetWindowFocusable(false);
+        Vitals->SetOnlyOwnerSee(true);
+        Vitals->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Vitals->SetGenerateOverlapEvents(false);
+        Vitals->SetCanEverAffectNavigation(false);
+        Vitals->SetCastShadow(false);
+        Vitals->SetManuallyRedraw(true);
+        Vitals->RegisterComponent();
+    }
+    Vitals->SetVisibility(true);
+    VitalsRefresh -= Dt;
+    if (VitalsRefresh > 0.f) return;
+    VitalsRefresh = .1f;
+    auto Rows = SNew(SVerticalBox);
+    const FLinearColor Leaf(FColor::FromHex("B5D198")), Low(FColor::FromHex("FB906B"));
+    auto Row = [&Rows](const TCHAR* Name, const FString& Number, FLinearColor Tint)
+    {
+        Rows->AddSlot().FillHeight(1).VAlign(VAlign_Center)
+        [
+            SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().FillWidth(1)[Label(19,Cream,Name)]
+            + SHorizontalBox::Slot().AutoWidth()[Label(19,Tint,*Number)]
+        ];
+    };
+    auto Gauge = [&](const TCHAR* Name, float Value, float Max, FLinearColor Tint)
+    {
+        const float Fraction = FMath::Clamp(Value / Max,0.f,1.f);
+        if (Fraction <= .25f) Tint = Low;
+        Row(Name,FString::Printf(TEXT("%.0f / %.0f"),Value,Max),Tint);
+        Rows->AddSlot().AutoHeight().Padding(0,0,0,4)
+        [
+            Plate(Recess,0,SNew(SBox).HAlign(HAlign_Left)
+                [SNew(SBox).WidthOverride(416*Fraction).HeightOverride(5)[Plate(Tint,0,SNullWidget::NullWidget)]])
+        ];
+    };
+    Row(TEXT("GREYLINE   /   04"),FString::Printf(TEXT("Medkits   %d"),Kit->GetMedkits()),Amber);
+    Gauge(TEXT("Health"),Kit->GetHealth(),100,Leaf);
+    Gauge(TEXT("Stamina"),Kit->GetStamina(),Kit->GetMaxStamina(),Mist);
+    Gauge(TEXT("Food"),Kit->GetHunger(),100,Amber);
+    Gauge(TEXT("Water"),Kit->GetThirst(),100,Blue);
+    FString Ammo = TEXT("Melee");
+    if (Kit->GetCapacity())
+        Ammo = FString::Printf(TEXT("%s%d  /  %d"),Kit->IsReloading()?TEXT("Reload   "):TEXT(""),
+            Kit->GetMagazine(),Kit->GetReserve());
+    else if (Kit->GetWeapon()==EFieldWeapon::Laser)
+        Ammo = Kit->IsReloading() || Kit->IsOverheated()
+            ? FString::Printf(TEXT("Vent  %.0f%%"),100.f*Kit->GetServiceProgress())
+            : FString::Printf(TEXT("Heat  %.0f%%"),100.f*Kit->GetHeat());
+    const bool Locked = Kit->GetWeapon()==EFieldWeapon::Laser && Kit->IsOverheated();
+    Row(*Kit->GetWeaponName(),Ammo,Locked || (Kit->GetCapacity() && !Kit->GetMagazine()) ? Low : Amber);
+    Vitals->SetSlateWidget(Plate(Ink,FMargin(20,11),Rows));
+    Vitals->RequestRedraw();
 }
 
 struct FFarmVRReadout

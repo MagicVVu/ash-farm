@@ -3,14 +3,15 @@
 #include "CoreMinimal.h"
 #include "CombatTypes.generated.h"
 
-// Slot order is shared by the number keys, mouse wheel and viewmodel.
+// Stable indices for the pack, viewmodels and attack sounds.
 UENUM(BlueprintType)
 enum class EFieldWeapon : uint8
 {
     Knife,
     Rifle,
     Launcher,
-    Laser
+    Laser,
+    DesertEagle
 };
 
 UENUM(BlueprintType)

@@ -12,6 +12,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -67,7 +68,9 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Camera uses tracking"),Rig->Eyes->IsActive() && Rig->Eyes->bLockToHmd);
     TestTrue(TEXT("Floor origin"),FMath::IsNearlyEqual(Rig->GetRelativeLocation().Z,
         -double(Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight())));
-    TestTrue(TEXT("Hand meshes loaded"),Rig->LeftHand->GetStaticMesh() && Rig->RightHand->GetStaticMesh());
+    TestTrue(TEXT("Both hands idle in a relaxed grip"),
+        Rig->LeftHand->GetStaticMesh() && Rig->LeftHand->GetStaticMesh()->GetFName()=="SM_FP_RestL" &&
+        Rig->RightHand->GetStaticMesh() && Rig->RightHand->GetStaticMesh()->GetFName()=="SM_FP_RestR");
     TestTrue(TEXT("OpenXR pose sources"),Rig->Left->MotionSource=="LeftGrip" &&
         Rig->Right->MotionSource=="RightGrip" && Rig->Aim->MotionSource=="RightAim");
     TestTrue(TEXT("World body hidden"),bool(Body->GetMesh()->bOwnerNoSee));
@@ -88,10 +91,8 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
         FRotator(0,30,0).Vector(),.01));
     Move->SetMovementMode(MOVE_Walking);
     Move->bCrouchMaintainsBaseLocation = true;
-    Rig->CrouchInput(true, 0.f);
-    Rig->CrouchInput(true, .8f);
-    Rig->CrouchInput(true, .45f);
-    TestTrue(TEXT("Left grip holds through the hysteresis band"),bool(Move->bWantsToCrouch));
+    // Native capsule changes still move the tracking origin independently of Touch.
+    Body->Crouch();
     const auto AdvancePose = [Body]()
     {
         Body->OnCharacterMovementUpdated.Broadcast(.25f, Body->GetActorLocation(), FVector::ZeroVector);
@@ -99,7 +100,7 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     const FVector GripOffset = Rig->Left->GetComponentLocation() - Rig->Eyes->GetComponentLocation();
     Move->Crouch();
     AdvancePose();
-    TestTrue(TEXT("Grip uses a low collision capsule and slower movement"),Move->IsCrouching() &&
+    TestTrue(TEXT("Native crouch uses a low collision capsule and slower movement"),Move->IsCrouching() &&
         Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()==65.f && Move->MaxWalkSpeedCrouched==155.f);
     TestTrue(TEXT("The eyes descend without drifting"),Rig->Eyes->GetComponentLocation().Equals(Pivot-FVector(0,0,54),.1));
     TestTrue(TEXT("The grip follows the eyes"),(Rig->Left->GetComponentLocation() -
@@ -109,8 +110,7 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Physical crouching avoids a second drop"),FMath::IsNearlyEqual(Rig->GetRelativeLocation().Z,-65.,.01));
     Rig->Eyes->SetRelativeLocation(FVector(22,-12,166));
     auto* Roof = Block(160.);
-    Rig->CrouchInput(true, .1f);
-    TestFalse(TEXT("Releasing left grip requests standing"),bool(Move->bWantsToCrouch));
+    Body->UnCrouch();
     Move->UnCrouch();
     AdvancePose();
     TestTrue(TEXT("Low overhead blocks the eyes and capsule from rising"),Move->IsCrouching() &&
@@ -119,10 +119,6 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     Move->UnCrouch();
     AdvancePose();
     TestTrue(TEXT("The eyes rise after clearance"),!Move->IsCrouching() && Rig->Eyes->GetComponentLocation().Equals(Pivot,.1));
-    Rig->CrouchInput(true, .8f);
-    Rig->CrouchInput(false, .8f);
-    Rig->CrouchInput(true, .8f);
-    TestFalse(TEXT("A panel or tracking loss requires a fresh squeeze"),bool(Move->bWantsToCrouch));
     FHitResult Hit;
     FTransform Pose;
     TestFalse(TEXT("Untracked pointer cannot select"),PC->TraceFarmActor(Hit));
@@ -198,11 +194,14 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Food stows laser"), Kit->TakeInHand("Food_Bread",2) && Kit->IsHolstered());
     Frame();
     TestTrue(TEXT("A eats one"),Kit->GetHeldCount()==1 && Kit->IsHolstered());
+    TestTrue(TEXT("The consumed portion is still visible during the motion"),
+        PC->Gesture.Provision()=="Food_Bread" && Rig->Provision->IsVisible());
     Touch.A=false;
     Touch.B=true;
     Frame();
     TestTrue(TEXT("B stores remaining food"), !Kit->GetHeldCount() && Kit->IsHolstered() &&
         Kit->GetCarryQuantity("Food_Bread")==1);
+    TestTrue(TEXT("Packing cancels the food pose"),!PC->Gesture.Active() && !Rig->Provision->IsVisible());
     Touch.B=false;
     const float WalkingSpeed = Move->MaxWalkSpeed;
     Touch.LeftStick.Y = 1.;
@@ -216,32 +215,165 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     Frame();
     Touch.LeftGrip = .9f;
     Frame();
-    TestTrue(TEXT("Crouch overrides sprint"),Move->bWantsToCrouch && !PC->IsSprinting());
-    Touch.LeftGrip = Touch.LeftTrigger = 0.f;
+    TestTrue(TEXT("Left grip shows vitals during sprint without crouching"),
+        Rig->bShowVitals && PC->IsSprinting() && !Move->bWantsToCrouch && !Move->IsCrouching());
+    Touch.LeftGrip = .45f;
     Frame();
-    TestFalse(TEXT("Releasing the grip stops crouching"),bool(Move->bWantsToCrouch));
-    Touch.LeftTrigger = .9f;
+    TestTrue(TEXT("Vitals persist through the grip hysteresis band"),Rig->bShowVitals);
+    Touch.LeftGrip = 0.f;
     Frame();
-    TestTrue(TEXT("Fresh trigger sprints again"),PC->IsSprinting());
+    TestTrue(TEXT("Grip release hides vitals and keeps sprint"),!Rig->bShowVitals && PC->IsSprinting());
+    Touch.LeftGrip = .9f;
+    Frame();
     Rig->bFocused = false;
     Rig->HandleTouch(.01f, FFarmTouchInput{}, false);
-    TestTrue(TEXT("Focus loss cancels sprint"),!PC->IsSprinting() && Move->MaxWalkSpeed==WalkingSpeed);
+    TestTrue(TEXT("Focus loss clears sprint and vitals"),
+        !Rig->bShowVitals && !PC->IsSprinting() && Move->MaxWalkSpeed==WalkingSpeed);
     Rig->bFocused = true;
     Touch.LeftStick.Y = 0.;
     Frame();
     Touch.LeftStick.Y = 1.;
     Frame();
-    TestFalse(TEXT("Held trigger cannot restart sprint after focus loss"),PC->IsSprinting());
+    TestFalse(TEXT("Held inputs cannot restart sprint or vitals after focus loss"),
+        PC->IsSprinting() || Rig->bShowVitals);
     Touch.LeftStick.Y = 0.;
-    Touch.LeftTrigger = 0.f;
+    Touch.LeftGrip = Touch.LeftTrigger = 0.f;
     Frame();
     Body->ConsumeMovementInputVector();
+
+#if WITH_EDITOR
+    // Supply both tracked poses to the real input path. Advance the kit as
+    // well as the rig so shot cadence and magazine changes run in game time.
+    Rig->bProbeHandTracked = true;
+    Touch.bAim = true;
+    const FTransform Eye = Rig->Eyes->GetComponentTransform();
+    const FRotator LowReady = Eye.Rotator() + FRotator(-15,8,0);
+    Rig->Right->SetWorldLocationAndRotation(Eye.TransformPosition(FVector(40,17,-24)),LowReady);
+    Rig->Aim->SetWorldTransform(Rig->Right->GetComponentTransform());
+    const auto RunFrames = [&](int32 Frames)
+    {
+        for (int32 I=0; I<Frames; ++I)
+        {
+            Kit->TickComponent(1.f/60.f, LEVELTICK_All, &Kit->PrimaryComponentTick);
+            Frame();
+        }
+    };
+    for (const auto Weapon : {EFieldWeapon::Rifle, EFieldWeapon::Launcher,
+        EFieldWeapon::Laser, EFieldWeapon::DesertEagle})
+    {
+        if (!TestTrue(TEXT("Equip simulated Touch weapon"),Kit->Equip(Weapon))) return false;
+        const FString Gun = Kit->GetWeaponName();
+        const auto& Profile = FFarmWeaponMotion::Profile(Weapon);
+        RunFrames(60);
+        Touch.RightGrip = .9f;
+        Frame();
+        TestTrue(Gun + TEXT(" starts lifting without opening the pack"),
+            !Rig->bOpen && Rig->Sighted() && Rig->SightAlpha()>0.f && Rig->SightAlpha()<1.f);
+        RunFrames(24);
+        Touch.RightGrip = 0.f;
+        Frame();
+        TestTrue(Gun + TEXT(" one squeeze stays sighted on release"),
+            PC->IsAiming() && Rig->SightAlpha()==1.f && !Rig->Beam->IsVisible());
+        const int32 Slot = int32(Weapon);
+        if (!TestTrue(Gun + TEXT(" has sight and reload slots"),
+            Rig->Reticles.IsValidIndex(Slot) && Rig->Payloads.IsValidIndex(Slot))) return false;
+        auto* Lens = Rig->Reticles[Slot].Get();
+        if (!TestNotNull(Gun + TEXT(" optic"),Lens)) return false;
+        const FVector Centre = Eye.TransformPosition(FVector(Profile.EyeRelief + Profile.Sight.X,0,0));
+        TestTrue(Gun + TEXT(" reticle aligns with the eye and weapon"),
+            Lens->IsVisible() && Lens->GetComponentLocation().Equals(Centre,.01) &&
+            PC->GetVRWeaponPose(Pose) && Pose.TransformPosition(Profile.Sight).Equals(Centre,.01));
+
+        Touch.RightGrip = .9f;
+        RunFrames(24);
+        TestTrue(Gun + TEXT(" second squeeze lowers sights"),!Rig->Sighted() && !Rig->bOpen &&
+            Rig->SightAlpha()==0.f && !Lens->IsVisible());
+        Touch.RightGrip = 0.f;
+        Frame();
+        Touch.RightGrip = .9f;
+        RunFrames(24);
+        Touch.RightGrip = 0.f;
+        const int32 Before = Kit->GetShotSerial();
+        Touch.Trigger = .95f;
+        Frame();
+        TestTrue(Gun + TEXT(" shot kicks the optic and starts a pulse"),
+            Kit->GetShotSerial()==Before+1 && Rig->Motion.Kick()>0.f && Rig->HapticTime>0.f &&
+            !Lens->GetComponentLocation().Equals(Centre,.01));
+        TestTrue(Gun + TEXT(" recoil leaves the headset and shot axis stable"),
+            Rig->Eyes->GetComponentTransform().Equals(Eye,.001) && PC->GetVRWeaponPose(Pose) &&
+            Pose.TransformPosition(Profile.Sight).Equals(Centre,.01));
+        const auto CheckReload = [&]()
+        {
+            for (int32 I=0; I<100 && Kit->IsReloading() && Kit->GetServiceProgress()<.44f; ++I)
+                RunFrames(1);
+            auto* Part = Rig->Payloads[Slot].Get();
+            TestTrue(Gun + TEXT(" left hand works the correct magazine, round or cell"),
+                Kit->IsReloading() && !Rig->Sighted() && Rig->Support->IsVisible() &&
+                Part && Part->GetStaticMesh() && Part->IsVisible() &&
+                FVector::Dist(Part->GetComponentLocation(),Rig->Support->GetComponentLocation())<12.);
+        };
+        if (Weapon == EFieldWeapon::Rifle)
+        {
+            for (int32 I=0; I<300 && !Kit->IsReloading(); ++I) RunFrames(1);
+            TestTrue(TEXT("Held carbine fires all 30 and starts reloading"),
+                Kit->GetShotSerial()==Before+30 && Kit->GetMagazine()==0 && Kit->IsReloading() && !Rig->Sighted());
+            CheckReload();
+            for (int32 I=0; I<120 && Kit->GetShotSerial()==Before+30; ++I) RunFrames(1);
+            TestTrue(TEXT("Held carbine resumes after the reload"),
+                Kit->GetShotSerial()==Before+31 && Kit->GetMagazine()==29 && !Kit->IsReloading());
+        }
+        else if (Weapon == EFieldWeapon::DesertEagle)
+        {
+            RunFrames(36);
+            TestEqual(TEXT("Holding Desert Eagle past cooldown fires only once"), Kit->GetShotSerial(), Before+1);
+            Touch.Trigger = 0.f;
+            Frame();
+            Touch.Trigger = .95f;
+            Frame();
+            TestEqual(TEXT("Fresh pistol press fires again"), Kit->GetShotSerial(), Before+2);
+        }
+        else if (Weapon == EFieldWeapon::Laser)
+        {
+            RunFrames(9);
+            TestTrue(TEXT("Laser repeats while held"),Kit->GetShotSerial()>Before+1);
+        }
+        const int32 Released = Kit->GetShotSerial();
+        Touch.Trigger = 0.f;
+        Touch.Reload = true;
+        Frame();
+        Touch.Reload = false;
+        if (Weapon != EFieldWeapon::Rifle) CheckReload();
+        for (int32 I=0; I<150 && Kit->IsReloading(); ++I) RunFrames(1);
+        TestTrue(Gun + TEXT(" right stick reloads or vents"),
+            !Kit->IsReloading() && Kit->GetMagazine()==Kit->GetCapacity() && Kit->GetHeat()==0.f);
+        RunFrames(30);
+        TestTrue(Gun + TEXT(" release stops firing and feedback settles"),
+            Kit->GetShotSerial()==Released && Rig->HapticTime==0.f && Rig->Motion.Kick()==0.f);
+        Touch.RightGrip = .9f;
+        RunFrames(24);
+        TestTrue(Gun + TEXT(" can sight again"), Rig->Sighted() && Lens->IsVisible());
+        Touch.RightGrip = 0.f;
+        Touch.bAim = false;
+        Frame();
+        TestTrue(Gun + TEXT(" tracking loss clears sights"),!Rig->Sighted() && !Lens->IsVisible());
+        Touch.bAim = true;
+    }
+    TestTrue(TEXT("Equip knife"),Kit->Equip(EFieldWeapon::Knife));
+    RunFrames(24);
+    Touch.RightGrip = .9f;
+    Frame();
+    TestTrue(TEXT("Knife cannot aim"),!Rig->Sighted() && Rig->SightAlpha()==0.f);
+    Touch.RightGrip = 0.f;
+    Rig->bProbeHandTracked = false;
+    Frame();
+#endif
 
     // A squeeze that spans takeoff must not shift or accelerate the jetpack.
     Touch.LeftGrip = Touch.LeftTrigger = .9f;
     Touch.Y = true;
     Frame();
     TestTrue(TEXT("Y launches without leaving VR"), PC->IsJetpackActive() && Move->IsFlying() && Move->Velocity.Z>0.);
+    TestTrue(TEXT("Takeoff starts the harness gesture"),PC->Gesture.Active() && PC->HandVehicle=="Jetpack");
     Touch.Y = false;
     Frame();
     TestTrue(TEXT("Takeoff requires fresh left controls"),PC->GetJetpackGear()==2 && Move->Velocity.Size2D()<.01);
@@ -289,6 +421,7 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     Frame();
     TestTrue(TEXT("X boards without replacing the tracked camera"), PC->IsDriving() && Truck->InCabin() &&
         PC->GetViewTarget()==Body && Rig->Eyes->IsActive() && !Body->IsHidden());
+    TestTrue(TEXT("X starts truck entry"),PC->Gesture.Active() && PC->HandVehicle=="Truck");
     Touch.X = false;
     Frame();
     TestTrue(TEXT("Boarding ignores pre-held controls"),!Truck->IsNitroActive() && Truck->SpeedKmh()==0.f &&
@@ -328,6 +461,7 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     Frame();
     TestTrue(TEXT("X dismounts and restores walking"), !PC->IsDriving() && !Rig->bSeatedDriver &&
         Body->GetActorEnableCollision() && Move->IsMovingOnGround() && Rig->Eyes->IsActive());
+    TestTrue(TEXT("Safe exit starts the dismount gesture"),PC->Gesture.Active() && PC->HandVehicle.IsNone());
     TestTrue(TEXT("One frame of stereo loss keeps the session"),Rig->Step(.01f, false));
     Rig->StereoLostAt = FPlatformTime::Seconds() - 4.;
     TestTrue(TEXT("Standalone suspension keeps the rig"),Rig->Step(.01f, true));

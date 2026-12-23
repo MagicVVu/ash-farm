@@ -18,8 +18,8 @@ def exercise():
     kit = pc.get_expedition_loadout()
     weapons = unreal.FieldWeapon
     check("Start holstered", kit.is_holstered(), True)
-    check("All four weapons selectable immediately", all(kit.owns(w) for w in
-          (weapons.KNIFE, weapons.RIFLE, weapons.LAUNCHER, weapons.LASER)), True)
+    check("All five weapons selectable immediately", all(kit.owns(w) for w in
+          (weapons.KNIFE, weapons.RIFLE, weapons.LAUNCHER, weapons.LASER, weapons.DESERT_EAGLE)), True)
     check("Starter A and B", [kit.get_slot_weapon(i) for i in (0,1)] ==
           [weapons.RIFLE, weapons.LAUNCHER], True)
     ui = pc.get_editor_property("terminal")
@@ -131,6 +131,9 @@ def exercise():
         yield from press("PackA")
         yield from press("Laser")
         check("Laser available without a cache", kit.get_slot_weapon(0)==weapons.LASER, True)
+        yield from press("PackB")
+        yield from press("DesertEagle")
+        check("Assign Desert Eagle",kit.get_slot_weapon(1)==weapons.DESERT_EAGLE,True)
         yield from press("PackB")
         yield from press("Knife")
         check("Equip knife without changing laser", [kit.get_slot_weapon(i) for i in (0,1)] ==

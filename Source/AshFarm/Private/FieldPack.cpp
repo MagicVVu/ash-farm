@@ -2,6 +2,7 @@
 
 #include "CitySupplies.h"
 #include "ExpeditionLoadout.h"
+#include "FieldWeaponInfo.h"
 #include "FarmPlayerController.h"
 #include "Brushes/SlateNoResource.h"
 #include "Fonts/FontMeasure.h"
@@ -26,13 +27,9 @@ namespace FieldPack
     constexpr FCell Weapon(int32 I) { return {22,101+130.f*I,258,122}; }
     constexpr FCell BuildTile{22,363,258,113};
     constexpr FCell Ration(int32 I) { return {302+96.f*(I%5),101+106.f*(I/5),90,100}; }
-    constexpr FCell Aid{302,318,154,78};
-    constexpr FCell Choice(int32 I) { return {302+240.f*(I%2),101+160.f*(I/2),234,152}; }
-    constexpr FCell Back{302,421,474,55};
-    constexpr const TCHAR* Keys[]={TEXT("Knife"),TEXT("Rifle"),TEXT("Launcher"),TEXT("Laser")};
-    constexpr const TCHAR* Names[]={TEXT("Field knife"),TEXT("Carbine"),TEXT("Rocket launcher"),TEXT("Laser cannon")};
-    constexpr const TCHAR* Types[]={TEXT("Melee"),TEXT("5.56 mm"),TEXT("Rockets"),TEXT("Thermal")};
-    static_assert(UE_ARRAY_COUNT(Keys)==int32(EFieldWeapon::Laser)+1);
+    constexpr FCell Aid{302,318,114,78};
+    constexpr FCell Choice(int32 I) { return {302+240.f*(I%2),101+128.f*(I/2),234,119}; }
+    constexpr FCell Back=Choice(FieldWeapons::Count);
     static_assert(FCitySupplyInfo::FoodSlots==10);
 
     // Batch the complete surface, including its cut-paper item art, into one
@@ -107,14 +104,14 @@ namespace FieldPack
             Box(C.X+1,C.Y+1,C.W-2,C.H-2,Focused?0x495244:Selected?0x365553:Umber,Recess);
             if (Focused || Selected) Box(C.X,C.Y,4,C.H,Focused?Amber:Water);
         }
-        void Gun(int32 Kind,float X,float Y,float Zoom)
+        void Gun(EFieldWeapon Kind,float X,float Y,float Zoom)
         {
             // All silhouettes share a 200 x 54 unit footprint and face right.
             Origin={X-100*Zoom,Y-27*Zoom}; Scale=Zoom;
             Bright=1.f;
             constexpr uint32 Gunmetal=0x80958E, Highlight=0xCED4BE, Grip=0x495E59, Copper=0xC98044;
             Oval(98,47,80,4,Recess);
-            if (Kind==0)
+            if (Kind==EFieldWeapon::Knife)
             {
                 Cut(Highlight,{{79,16},{148,16},{183,22},{157,35},{79,35}});
                 Cut(Gunmetal,{{79,29},{156,29},{183,22},{157,35},{79,35}});
@@ -125,7 +122,7 @@ namespace FieldPack
                 for (int I=0;I<6;++I) Line(21+7*I,34,25+7*I,17,3,Grip);
                 Box(11,16,7,19,Highlight); Box(74,16,5,19,Grip);
             }
-            else if (Kind==1)
+            else if (Kind==EFieldWeapon::Rifle)
             {
                 Box(9,19,58,8,Gunmetal); Line(17,37,41,24,5,Gunmetal);
                 Box(4,18,13,22,Highlight); Box(4,18,4,22,Grip);
@@ -140,7 +137,7 @@ namespace FieldPack
                 Box(159,19,36,5,Gunmetal); Box(183,16,13,10,Highlight);
                 Box(151,9,4,8,Highlight); Box(78,24,10,3,Amber);
             }
-            else if (Kind==2)
+            else if (Kind==EFieldWeapon::Launcher)
             {
                 Box(9,14,179,20,Gunmetal); Box(9,15,179,5,Highlight);
                 for (int I:{4,178}) { Box(I,10,16,28,Copper); Box(I,10,5,28,Amber); }
@@ -148,6 +145,22 @@ namespace FieldPack
                 Box(86,6,40,9,Highlight); Box(91,4,24,8,Grip);
                 Box(89,33,14,16,Highlight); Box(135,32,12,14,Gunmetal);
                 Box(153,14,6,20,Grip); Box(120,22,16,4,Copper);
+            }
+            else if (Kind==EFieldWeapon::DesertEagle)
+            {
+                // Sloped slide, underlug and a short, flared grip.
+                Cut(Gunmetal,{{65,19},{91,19},{81,50},{54,50}});
+                Cut(Grip,{{67,23},{86,23},{79,46},{59,46}});
+                for (int I=0;I<4;++I) Line(67-I*1.6f,28+I*5,82-I*1.6f,28+I*5,2,Recess);
+                Oval(73,34,3,3,Copper);
+                Box(53,47,29,4,Highlight);
+                Line(84,32,102,32,3,Gunmetal); Line(102,32,105,20,3,Gunmetal);
+                Line(94,21,91,28,3,Amber);
+                Cut(Highlight,{{56,8},{78,6},{137,6},{148,11},{148,21},{55,21}});
+                Box(54,16,94,6,Gunmetal); Box(104,22,40,3,Grip);
+                Box(61,3,9,5,Grip); Box(136,3,5,5,Copper);
+                for (int I=0;I<6;++I) Line(62+4*I,9,59+4*I,17,2,Grip);
+                Box(94,10,41,2,Copper); Box(145,12,4,7,Shade);
             }
             else
             {
@@ -282,7 +295,7 @@ namespace FieldPack
             for (int32 I=0; I<FCitySupplyInfo::FoodSlots; ++I)
                 Button(FCitySupplyInfo::Food(I).Id,Ration(I),1);
             Button("Medkit",Aid,1);
-            for (int32 I=0; I<int32(UE_ARRAY_COUNT(Keys)); ++I) Button(Keys[I],Choice(I),2);
+            for (int32 I=0; I<FieldWeapons::Count; ++I) Button(FieldWeapons::List[I].Key,Choice(I),2);
             Button("Back",Back,2);
         }
 
@@ -338,12 +351,13 @@ namespace FieldPack
             else if (EditSlot!=INDEX_NONE)
             {
                 if (Action=="Back") EditSlot=INDEX_NONE;
-                for (int32 I=0; I<int32(UE_ARRAY_COUNT(Keys)); ++I)
+                for (int32 I=0; I<FieldWeapons::Count; ++I)
                 {
-                    if (Action!=Keys[I]) continue;
+                    const auto& Weapon=FieldWeapons::List[I];
+                    if (Action!=Weapon.Key) continue;
                     if (Kit->AssignSlot(EditSlot,EFieldWeapon(I)))
                     {
-                        Feedback=FString::Printf(TEXT("Slot %s    /    %s"),EditSlot?TEXT("B"):TEXT("A"),Names[I]);
+                        Feedback=FString::Printf(TEXT("Slot %s    /    %s"),EditSlot?TEXT("B"):TEXT("A"),Weapon.Label);
                         EditSlot=INDEX_NONE;
                     }
                     else Feedback=TEXT("Cannot change weapons right now.");
@@ -425,9 +439,10 @@ namespace FieldPack
                 P.Tile(C,Focus,Active);
                 P.Box(34,C.Y+10,28,26,Focus?Amber:Active?Water:Cream);
                 P.Text(I?TEXT("B"):TEXT("A"),48,C.Y+23,15,Ink,.5f);
-                P.Text(Names[int32(Kind)],73,C.Y+23,15,Cream,0,194);
-                P.Gun(int32(Kind),151,C.Y+68,1.f);
-                const TCHAR* State=Active?TEXT("In hand"):Types[int32(Kind)];
+                const auto& Info=FieldWeapons::Get(Kind);
+                P.Text(Info.Label,73,C.Y+23,15,Cream,0,194);
+                P.Gun(Kind,151,C.Y+68,1.f);
+                const TCHAR* State=Active?TEXT("In hand"):Info.Type;
                 P.Text(State,35,C.Y+105,11,Active?Water:Mist);
                 P.Text(EditSlot==I?TEXT("Cancel"):TEXT("Change   >"),266,C.Y+105,12,Amber,1);
             }
@@ -444,19 +459,23 @@ namespace FieldPack
         void Picker(FPaint& P,const UExpeditionLoadoutComponent& Kit) const
         {
             P.Text(EditSlot?TEXT("ASSIGN TO SLOT B"):TEXT("ASSIGN TO SLOT A"),302,79,13,Amber);
-            for (int32 I=0; I<int32(UE_ARRAY_COUNT(Keys)); ++I)
+            for (int32 I=0; I<FieldWeapons::Count; ++I)
             {
                 const FCell C=Choice(I);
+                const auto& Info=FieldWeapons::List[I];
                 const bool Current=Kit.GetSlotWeapon(EditSlot)==EFieldWeapon(I);
                 const bool SwapSlots=Kit.GetSlotWeapon(1-EditSlot)==EFieldWeapon(I);
-                P.Tile(C,Hot==Keys[I],Current);
-                P.Text(Names[I],C.X+12,C.Y+25,15,Cream);
-                P.Gun(I,C.X+117,C.Y+75,.97f);
+                P.Tile(C,Hot==Info.Key,Current);
+                P.Text(Info.Label,C.X+12,C.Y+20,15,Cream);
+                P.Gun(EFieldWeapon(I),C.X+117,C.Y+59,.95f);
                 P.Text(Current?TEXT("Assigned"):SwapSlots?TEXT("Swap slots"):TEXT("Assign"),
-                    C.X+12,C.Y+126,13,Current?Water:Amber);
+                    C.X+12,C.Y+100,13,Current?Water:Amber);
+                P.Text(Info.Type,C.X+222,C.Y+100,12,Mist,1);
             }
             P.Tile(Back,Hot=="Back");
-            P.Text(TEXT("Back to supplies"),539,448,14,Cream,.5f);
+            P.Line(Back.X+34,Back.Y+48,Back.X+23,Back.Y+59,3,Amber);
+            P.Line(Back.X+23,Back.Y+59,Back.X+34,Back.Y+70,3,Amber);
+            P.Text(TEXT("Back to supplies"),Back.X+132,Back.Y+59,14,Cream,.5f);
         }
         void Supplies(FPaint& P,const UExpeditionLoadoutComponent& Kit) const
         {
@@ -476,24 +495,28 @@ namespace FieldPack
             }
             P.Text(FString::Printf(TEXT("%d packed"),Total),776,79,12,Mist,1);
             P.Tile(Aid,Hot=="Medkit");
-            P.Box(319,344,22,6,Red); P.Box(327,336,6,22,Red);
-            P.Text(TEXT("Medkit"),350,345,13,Cream);
-            P.Text(FString::Printf(TEXT("x%d"),Kit.GetMedkits()),350,374,14,Amber);
-            for (int I=0;I<2;++I)
+            P.Box(311,344,22,6,Red); P.Box(319,336,6,22,Red);
+            P.Text(TEXT("Medkit"),340,345,13,Cream);
+            P.Text(FString::Printf(TEXT("x%d"),Kit.GetMedkits()),340,374,14,Amber);
+            constexpr const TCHAR* AmmoIds[]={TEXT("Ammo_556"),TEXT("Ammo_Rocket"),TEXT("Ammo_50AE")};
+            constexpr EFieldWeapon Guns[]={EFieldWeapon::Rifle,EFieldWeapon::Launcher,EFieldWeapon::DesertEagle};
+            for (int I=0;I<int32(UE_ARRAY_COUNT(Guns));++I)
             {
-                const float X=462+160.f*I;
-                P.Box(X,318,154,78,Recess);
-                for (int J=0;J<(I?1:3);++J)
+                const float X=422+120.f*I;
+                P.Box(X,318,114,78,Recess);
+                const int Count=I==0?3:I==1?1:2;
+                const float W=I==0?6:I==1?12:8;
+                for (int J=0;J<Count;++J)
                 {
-                    const float U=X+(I?19:13)+J*8;
-                    const float W=I?12:6;
-                    P.Box(U,342,W,15,Dim);
-                    P.Cut(Amber,{{U,342},{U+W*.5f,332},{U+W,342}});
+                    const float U=X+20-Count*(W+2)*.5f+J*(W+2);
+                    const float Top=I==2?347.f:342.f;
+                    P.Box(U,Top,W,357-Top,Dim);
+                    P.Cut(Amber,{{U,Top},{U+W*.5f,Top-(I==2?5.f:10.f)},{U+W,Top}});
                     P.Box(U,355,W,3,Amber);
                 }
-                P.Text(I?TEXT("Rockets"):TEXT("5.56 mm"),X+48,345,13,Cream);
-                const int32 N=Kit.GetCarryQuantity(I?"Ammo_Rocket":"Ammo_556");
-                P.Text(FString::Printf(TEXT("x%d"),N),X+48,374,14,N?Amber:Dim);
+                P.Text(FieldWeapons::Get(Guns[I]).Type,X+38,345,13,Cream,0,72);
+                const int32 N=Kit.GetCarryQuantity(AmmoIds[I]);
+                P.Text(FString::Printf(TEXT("x%d"),N),X+38,374,14,N?Amber:Dim);
             }
             P.Box(302,404,474,72,Recess);
             P.Text(TEXT("Seeds"),316,424,12,Mist);

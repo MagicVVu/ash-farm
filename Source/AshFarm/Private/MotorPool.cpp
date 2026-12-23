@@ -226,6 +226,12 @@ void AGreylineRover::WeaponFX(float Dt)
         Trail->SetHiddenInGame(true);
         Blast->SetHiddenInGame(true);
     }
+    if (Barrel)
+    {
+        const float Return = FMath::Max(0.f,Flash)/(Aircraft() ? .07f : .14f);
+        Barrel->SetRelativeLocation(Barrel->GetRelativeRotation().Vector() *
+            ((Aircraft() ? -3. : -14.)*Return*Return));
+    }
     if (Aircraft())
     {
         Spin[0]=FMath::Fmod(Spin[0]+Dt*(bLanded?210:1700),360.f);

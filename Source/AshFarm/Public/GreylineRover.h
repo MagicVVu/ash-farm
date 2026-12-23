@@ -54,6 +54,7 @@ public:
     bool InCabin() const { return bCabin; }
     float SpeedKmh() const { return Speed * .036f; }
     void SetCabin(bool bEnable);
+    void PoseCabinHands(const struct FFarmHandGesture& Gesture);
     void ChangeDistance(float Delta);
     UFUNCTION(BlueprintCallable, Category="Farm|Rover", meta=(DevelopmentOnly))
     void LookAround(float Yaw, float Pitch);
@@ -97,6 +98,7 @@ private:
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Blast;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Rider;
     UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> SeatedDriver;
+    UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> CabinHands;
     void MountDriver(ACharacter* Visitor);
     UPROPERTY(Transient) TObjectPtr<USoundWave> GunSound;
     FTimerHandle BikeClock;
