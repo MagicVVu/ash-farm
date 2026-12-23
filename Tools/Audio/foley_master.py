@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 import re
 import wave
+from player_effects import player_sounds
 
 PROJECT = Path(__file__).resolve().parents[2]
 ROOT = PROJECT / 'Saved/AshAudio/Foley'
@@ -211,6 +212,7 @@ def assemble():
     out['LockerOpen'] = c('Cabinets', 6.16, 7.44)
     out['LockerClose'] = layer((0, .64, c('Cabinets', 8.01, 8.82)), (.22, .66, c('Edges', 5.09, 6.54, 1.24)))
     out['CrateOpen'] = c('Cabinets', 9.4, 11.33)
+    out.update(player_sounds(clip, layer))
     return out
 
 def main():
@@ -227,7 +229,8 @@ def main():
         gain = min(26500/peak, (4600 if steady else 5300)/rms)
         s = array('h', audioop.mul(samples, 2, gain))
         if not steady:
-            for n, fade in ((1, 56), (-1, min(len(s)//5, 2380))):
+            release = round(RATE*.42) if name == 'JetStart' else min(len(s)//5, 2380)
+            for n, fade in ((1, 56), (-1, release)):
                 for i in range(fade):
                     pos = i if n > 0 else -i-1
                     s[pos] = round(s[pos] * i / fade)
@@ -238,9 +241,10 @@ def main():
         clips[name] = s
         save(GAME / f'S_{name}.wav', s)
     motors = BANK[:36] + ['MetalCrash', 'TankFire', 'VtolFire']
-    hands = BANK[BANK.index('EatCrackers'):]
-    arsenal = [k for k in BANK if k not in motors and k not in hands]
-    for reel, keys in [('Motors', motors), ('Arsenal', arsenal), ('Hands', hands)]:
+    hands = BANK[BANK.index('EatCrackers'):BANK.index('WalkHardA')]
+    player = BANK[BANK.index('WalkHardA'):]
+    arsenal = [k for k in BANK if k not in motors and k not in hands and k not in player]
+    for reel, keys in [('Motors', motors), ('Arsenal', arsenal), ('Hands', hands), ('Player', player)]:
         output = array('h')
         for key in keys:
             part = clips[key]

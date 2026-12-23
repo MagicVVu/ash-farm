@@ -57,8 +57,6 @@ private:
     UPROPERTY(Transient) TObjectPtr<UAnimMontage> FlightMontage;
     UPROPERTY(Transient) TObjectPtr<UAudioComponent> Wind;
     UPROPERTY(Transient) TObjectPtr<USoundWave> WindSound;
-    UPROPERTY(Transient) TObjectPtr<USoundWave> LandingSound;
-    UPROPERTY(Transient) TObjectPtr<USoundWave> ImpactSound;
     FName PlayingPose;
     float Bank = 0.f;
     float LastYaw = 0.f;

@@ -68,8 +68,6 @@ void UCharacterAppearanceComponent::LoadFlightLibrary()
             LoadClip(GreylineFlight::CruiseClip(Stage, Direction));
 
     WindSound = LoadObject<USoundWave>(nullptr, TEXT("/Game/0_/Survivor/Flight/S_Flight_Wind.S_Flight_Wind"));
-    LandingSound = LoadObject<USoundWave>(nullptr, TEXT("/Game/0_/Survivor/Flight/S_Flight_Land.S_Flight_Land"));
-    ImpactSound = LoadObject<USoundWave>(nullptr, TEXT("/Game/0_/Survivor/Flight/S_Flight_Impact.S_Flight_Impact"));
 }
 
 FName UCharacterAppearanceComponent::GetFlightPose() const
@@ -133,8 +131,7 @@ void UCharacterAppearanceComponent::PlayLanding(float ImpactSpeed, bool bControl
     const float Gravity = FMath::Max(1.f, FMath::Abs(Pilot->GetCharacterMovement()->GetGravityZ()));
     const float Drop = bControlled ? 0.f : ImpactSpeed*ImpactSpeed/(2.f*Gravity);
     const bool bHard = Drop >= 700.f;
-    if (USoundWave* Hit = bHard ? ImpactSound.Get() : LandingSound.Get())
-        UGameplayStatics::PlaySound2D(this, Hit, FMath::Clamp(ImpactSpeed/1500.f, .2f, .78f), bHard ? .91f : 1.f);
+    // Audio follows the loadout's impact event or the controlled flight stop.
     // Preserve the driver's normal jump recovery on tiny drops and ordinary running jumps.
     if (bControlled || Drop > 300.f)
         PlayPose(bHard ? TEXT("Impact") : TEXT("Land"), false, GreylineFlight::OneShotFade);
