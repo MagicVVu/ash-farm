@@ -32,6 +32,9 @@ public:
     UFUNCTION(BlueprintPure, Category="Farm|VR")
     bool IsFarmVR() const { return VRRig != nullptr; }
     void PrepareRegion(void (*Install)(AFarmPlayerController&));
+    bool ReadingFirstControls() const { return bFirstControls; }
+    void AcknowledgeControls();
+    void OpenPackControls();
     bool GetVRWeaponPose(FTransform& OutGrip) const;
     UPROPERTY(BlueprintReadOnly, Transient, Category="Farm|UI")
     TObjectPtr<class UFarmTerminal> Terminal;
@@ -174,6 +177,8 @@ private:
     void StartArrival();
     bool TickArrival();
     void RemoveArrival();
+    void OfferControls();
+    bool bFirstControls = false;
     UPROPERTY(Transient)
     TObjectPtr<class UFarmVRRig> VRRig;
     bool bAwaitingStereo = false;

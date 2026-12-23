@@ -49,6 +49,12 @@ struct FFarmVRStationProbe
         TGuardValue<TObjectPtr<UFarmVRRig>> Active(PC->VRRig, Rig);
         TGuardValue<TObjectPtr<UFarmTerminal>> NoDesktopUI(PC->Terminal, nullptr);
         if (Args[0]=="Stop") { PC->RemoveArrival(); Rig->Shutdown(); return; }
+        if (Args[0]=="LoseFocus")
+        {
+            TGuardValue<bool> Lost(Rig->bFocused,false);
+            Rig->HandleTouch(.016f,FFarmTouchInput{},false);
+            return;
+        }
         if (Args[0]=="Arrival")
         {
             if (Args.Num()==2 && Args[1]=="Start") PC->StartArrival();

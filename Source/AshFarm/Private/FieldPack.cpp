@@ -28,6 +28,7 @@ namespace FieldPack
     constexpr FCell BuildTile{22,363,258,113};
     constexpr FCell Ration(int32 I) { return {302+96.f*(I%5),101+106.f*(I/5),90,100}; }
     constexpr FCell Aid{302,318,114,78};
+    constexpr FCell Controls{610,60,166,38};
     constexpr FCell Choice(int32 I) { return {302+240.f*(I%2),101+128.f*(I/2),234,119}; }
     constexpr FCell Back=Choice(FieldWeapons::Count);
     static_assert(FCitySupplyInfo::FoodSlots==10);
@@ -292,6 +293,7 @@ namespace FieldPack
             Button("PackA",Weapon(0));
             Button("PackB",Weapon(1));
             Button("Build",BuildTile);
+            if (bVR) Button("Controls",Controls,1);
             for (int32 I=0; I<FCitySupplyInfo::FoodSlots; ++I)
                 Button(FCitySupplyInfo::Food(I).Id,Ration(I),1);
             Button("Medkit",Aid,1);
@@ -333,6 +335,12 @@ namespace FieldPack
         FReply Activate(FName Action)
         {
             auto* PC=Player.Get();
+            // Reading is available even when the jetpack has suspended item use.
+            if (PC && Action=="Controls")
+            {
+                PC->OpenPackControls();
+                return FReply::Handled();
+            }
             auto* Kit=PC?PC->GetExpeditionLoadout():nullptr;
             if (!Kit || PC->IsIncapacitated() || PC->IsDriving() || PC->IsJetpackActive() || PC->IsVaulting())
                 return FReply::Handled();
@@ -384,6 +392,7 @@ namespace FieldPack
 
         FString Hint(const UExpeditionLoadoutComponent& Kit) const
         {
+            if (Hot=="Controls") return TEXT("Open the Touch controller guide.");
             if (Hot=="Build") return TEXT("Choose a facility and check its material cost.");
             if (EditSlot!=INDEX_NONE) return TEXT("Choose a weapon. Picking the other slot swaps the pair.");
             if (Hot=="Medkit") return TEXT("Use a medkit    /    +40 health");
@@ -493,7 +502,12 @@ namespace FieldPack
                 P.Food(Item.Id,C.X+45,C.Y+49,N>0);
                 P.Text(FString::Printf(TEXT("x%d"),N),C.X+79,C.Y+85,13,N?Amber:Dim,1,68);
             }
-            P.Text(FString::Printf(TEXT("%d packed"),Total),776,79,12,Mist,1);
+            P.Text(FString::Printf(TEXT("%d packed"),Total),bVR?590:776,79,12,Mist,1);
+            if (bVR)
+            {
+                P.Tile(Controls,Hot=="Controls");
+                P.Text(TEXT("Controls   >"),693,79,14,Amber,.5f);
+            }
             P.Tile(Aid,Hot=="Medkit");
             P.Box(311,344,22,6,Red); P.Box(319,336,6,22,Red);
             P.Text(TEXT("Medkit"),340,345,13,Cream);

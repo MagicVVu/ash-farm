@@ -105,9 +105,11 @@ void AFarmPlayerController::BeginPlay()
     bStereoOnly = bAwaitingStereo && PLATFORM_ANDROID;
     if (!bAwaitingStereo || !TryStartVR()) CreateDesktopTerminal();
     if (UGameplayStatics::GetCurrentLevelName(this,true)==TEXT("Main") &&
-        (GetWorld()->WorldType==EWorldType::Game || VRRig || bAwaitingStereo) &&
         !IsRunningCommandlet() && !IsRunningDedicatedServer())
-        StartArrival();
+    {
+        if (GetWorld()->WorldType==EWorldType::Game || VRRig || bAwaitingStereo) StartArrival();
+        else if (!FApp::IsUnattended()) OfferControls();
+    }
 }
 
 void AFarmPlayerController::CreateDesktopTerminal()
@@ -1195,6 +1197,7 @@ void AFarmPlayerController::Tick(float DeltaSeconds)
                 return;
             }
             CreateDesktopTerminal();
+            OfferControls();
             UE_LOG(LogTemp, Display, TEXT("AshFarm stereo session ended. Desktop controls restored."));
         }
         return;

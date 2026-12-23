@@ -1,4 +1,5 @@
 #include "FarmVRPanel.h"
+#include "FarmTouchGuide.h"
 #include "FarmVRRig.h"
 #include "Camera/CameraComponent.h"
 #include "Components/WidgetComponent.h"
@@ -30,6 +31,7 @@
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SNullWidget.h"
 #include "Widgets/Text/STextBlock.h"
@@ -181,8 +183,83 @@ void UFarmVRPanel::ShowConstruction()
     RefreshPanel(GetOwningPlayer<AFarmPlayerController>());
 }
 
+void UFarmVRPanel::ShowControls(int32 Step)
+{
+    using namespace FarmVRDisplay;
+    if (!Readout) return;
+    constexpr int32 Count = UE_ARRAY_COUNT(FarmTouchGuide::Pages);
+    ControlsPage = Step ? (ControlsPage+Step+Count)%Count : 0;
+    const auto& Page = FarmTouchGuide::Pages[ControlsPage];
+    auto Layout = SNew(SVerticalBox);
+    auto Heading = SNew(SHorizontalBox);
+    Heading->AddSlot().AutoWidth().VAlign(VAlign_Center)[Greyline::Mark("Harvest",29,Amber)];
+    Heading->AddSlot().FillWidth(1).Padding(10,0).VAlign(VAlign_Center)
+        [Label(16,Amber,TEXT("ASH FARM    /    TOUCH CONTROLS"))];
+    Heading->AddSlot().AutoWidth().VAlign(VAlign_Center)
+        [Label(17,Cream,*FString::Printf(TEXT("%02d  /  %02d"),ControlsPage+1,Count))];
+    Layout->AddSlot().AutoHeight()[Heading];
+    auto Progress = SNew(SHorizontalBox);
+    for (int32 I=0; I<Count; ++I)
+        Progress->AddSlot().FillWidth(1).Padding(0,0,4,0)
+            [SNew(SBox).HeightOverride(4)[Plate(I==ControlsPage?Amber:Recess,0,SNullWidget::NullWidget)]];
+    Layout->AddSlot().AutoHeight().Padding(0,9,0,5)[Progress];
+    Layout->AddSlot().AutoHeight().Padding(0,0,0,6)
+    [
+        SNew(SHorizontalBox)
+        + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Label(25,Cream,Page.Title)]
+        + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Greyline::Mark("Horizon",36,Blue)]
+    ];
+    auto Line = [](int32 Size,FLinearColor Tint,const TCHAR* Text)
+    {
+        return SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
+            .HAlign(HAlign_Left).VAlign(VAlign_Center)[Label(Size,Tint,Text)];
+    };
+    for (const auto& Row : Page.Rows)
+    {
+        auto Entry = SNew(SHorizontalBox);
+        Entry->AddSlot().AutoWidth().VAlign(VAlign_Center)
+            [SNew(SBox).WidthOverride(175)[Line(17,Blue,Row.Input)]];
+        Entry->AddSlot().FillWidth(1).VAlign(VAlign_Center)
+        [
+            SNew(SVerticalBox)
+            + SVerticalBox::Slot().AutoHeight()[Line(17,Cream,Row.Action)]
+            + SVerticalBox::Slot().AutoHeight().Padding(0,3,0,0)[Line(15,Mist,Row.Detail)]
+        ];
+        Layout->AddSlot().FillHeight(1).Padding(0,2)[Plate(Recess,FMargin(13,0),Entry)];
+    }
+    Layout->AddSlot().AutoHeight().Padding(0,9,0,12)[Line(15,Amber,Page.Tip)];
+    auto Nav = SNew(SHorizontalBox);
+    static const FButtonStyle Primary = FButtonStyle(ButtonStyle())
+        .SetNormal(FSlateColorBrush(Amber)).SetHovered(FSlateColorBrush(Cream)).SetPressed(FSlateColorBrush(Blue));
+    auto Key = [&](FName Id,const TCHAR* Name,bool Highlight=false)
+    {
+        Nav->AddSlot().FillWidth(Id=="GuideClose"?1.55f:1.f).Padding(4,0)
+        [
+            SNew(SButton).Tag(Id).ButtonStyle(Highlight?&Primary:&ButtonStyle()).IsFocusable(false)
+            .ClickMethod(EButtonClickMethod::MouseDown)
+            .OnClicked_UObject(this,&UFarmVRPanel::ControlsAction,Id)
+            .HAlign(HAlign_Center).VAlign(VAlign_Center)[Label(17,Highlight?Ink:Cream,Name)]
+        ];
+    };
+    Key("GuideBack",ControlsPage?TEXT("B    Back"):TEXT("B    Last"));
+    Key("GuideClose",TEXT("Close    /    Right grip"),ControlsPage==Count-1);
+    Key("GuideNext",ControlsPage==Count-1?TEXT("A    First"):TEXT("A    Next"),ControlsPage<Count-1);
+    Layout->AddSlot().AutoHeight()[SNew(SBox).HeightOverride(57)[Nav]];
+    Readout->Root->SetContent(Plate(Ink,FMargin(22,17),Layout));
+}
+
+FReply UFarmVRPanel::ControlsAction(FName Action)
+{
+    if (!ShowingControls()) return FReply::Handled();
+    if (Action=="GuideClose") bCloseControls=true;
+    else ShowControls(Action=="GuideNext"?1:-1);
+    return FReply::Handled();
+}
+
 void UFarmVRPanel::ClearContext()
 {
+    ControlsPage=INDEX_NONE;
+    bCloseControls=false;
     bConstruction=false;
     Placement=NAME_None;
     bLabSeeds = false;
@@ -299,6 +376,7 @@ TSharedRef<SWidget> UFarmVRPanel::RebuildWidget()
 void UFarmVRPanel::RefreshPanel(AFarmPlayerController* PC)
 {
     using namespace FarmVRDisplay;
+    if (ShowingControls()) return;
     if (!Readout || !IsValid(PC) || PC!=GetOwningPlayer() || !PC->GetGameInstance()) return;
     auto* Stock = PC->GetGameInstance()->GetSubsystem<UAshFarmInventorySubsystem>();
     if (!Stock) return;

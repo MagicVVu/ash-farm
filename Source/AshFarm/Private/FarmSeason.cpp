@@ -332,6 +332,9 @@ void AFarmGameMode::Tick(float Delta)
     Super::Tick(Delta);
     auto* S=GetGameState<AFarmSeason>();
     if (!S || Rate==0 || !S->Result.IsNone() || Delta<=0) return;
+    // Keep OpenXR tracking and the world-space pointer ticking during onboarding.
+    if (const auto* PC=Cast<AFarmPlayerController>(GetWorld()->GetFirstPlayerController());
+        PC && PC->ReadingFirstControls()) return;
     // A winning crop can be in hand for several seconds. Finish on the first
     // tick after the player stows or eats it, even between calendar minutes.
     if (bAwaitingStow && !HasItemInHand())

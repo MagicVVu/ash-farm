@@ -164,6 +164,11 @@ void UFarmVRRig::ShowConstruction()
     if (bOpen && Panel && !PC->IsJetpackActive() && !bSeatedDriver) Panel->ShowConstruction();
 }
 
+void AFarmPlayerController::OpenPackControls()
+{
+    if (VRRig && VRRig->bOpen && VRRig->Panel) VRRig->Panel->ShowControls();
+}
+
 void UFarmVRRig::BeginPlacement(FName Recipe)
 {
     SetPanel(false);
@@ -284,6 +289,13 @@ bool UFarmVRRig::UpdateRay(bool bTracked, bool bPressed, bool bReleased)
         }
     }
 
+    // Finish dispatching the press before hiding its widget and releasing the pointer.
+    if (bOpen && Panel && Panel->ControlsCloseRequested())
+    {
+        PC->AcknowledgeControls();
+        SetPanel(false);
+        Hit = FHitResult();
+    }
     if (bOpen && Panel && !Panel->PlacementRequest().IsNone()) BeginPlacement(Panel->PlacementRequest());
     const bool bPointer = bPoint && !bAttack;
     Beam->SetVisibility(bPointer);

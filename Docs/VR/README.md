@@ -4,9 +4,19 @@ Standalone Quest and Windows PCVR share the Main map, OpenXR rig, Touch controls
 
 ## Standalone Quest 3S
 
-On first entry to Main, a sunrise marks an eight-second warm-up. The game sets up the basin, tower encounter and station signs, then prepares the ten food and water models. Controls return after the warm-up and queued work finish. Restarting a season in the same session skips this screen.
+On first entry to Main, a sunrise marks an eight-second warm-up. The game sets up the basin, tower encounter and station signs, then prepares the ten food and water models. Restarting a season in the same session skips this screen.
 
 ![Sunrise and countdown during startup in Main](Arrival.png)
+
+### First launch
+
+After the sunrise, **Touch Controls** opens in front of you. Press **A** to turn the page or **B** to go back. You can also point at a button and squeeze the right trigger. Release the trigger between selections. The seven pages cover movement, supplies, crops, station facilities, weapons, driving and flight.
+
+Squeeze the **right grip** or select **Close** to play. The farm clock and your food and water meters wait while you read the first time. If tracking stops, put the headset back on, release the grips and triggers, and center both sticks. Closing the guide saves your preference on this device. To read it again, holster your gun, squeeze the right grip and choose **Controls** in the backpack.
+
+![First page of the Touch guide in Main with simulated controllers](Controls.png)
+
+Desktop players get a separate [keyboard and mouse guide](Keyboard.png). Scroll to read it, select **Close** to play and choose **Guide** at the bottom of the farm view to reopen it.
 
 Use the standalone APK for routine Quest 3S testing. Launch **Ash Farm** from the headset's app library under **Unknown Sources**. Link and the PC are unnecessary after installation. The app starts directly in VR. If you take off the headset, the game keeps the VR rig and suspends interaction while tracking is unavailable. Release both grips and triggers and centre both sticks when putting it back on.
 
@@ -133,7 +143,7 @@ Run `AshFarm.VR` for component lifecycle, snap turn, movement, tracking loss, we
 
 To repeat the Main checks, set `ASHFARM_INTEGRATION_SUITES=VRHands,VRTravel,VRStations,VRPanel,Ledger,SeedLab,Gate,Sanctuary,Arsenal,Traversal,Flight,MotorPool,Rover,VehicleFire`. Start a dedicated Development Editor with `-FarmVRProbe`, open Main in a flat viewport with PIE stopped, then run [verify_main.py](../../Tools/Integration/verify_main.py). The runner creates a new PIE world for each suite. Check `Saved/Integration/checks.json` and the individual reports or set `ASHFARM_INTEGRATION_OUTPUT` to choose another folder.
 
-- [VRHands](../../Tools/VR/verify_hands.py) checks the idle pose, status panel, four sights and reloads, rocket splash, eating, drinking and truck transitions using simulated Touch poses.
+- [VRHands](../../Tools/VR/verify_hands.py) checks the desktop guide, then uses simulated Touch poses to check the first launch, focus loss, page navigation, closing and reopening from the backpack. It also checks the idle pose, status panel, four sights and reloads, rocket splash, eating, drinking and truck transitions. The probe leaves the player's read preferences untouched.
 - [VRTravel](../../Tools/VR/verify_travel.py) simulates boarding the truck, switching to the rear view and returning to the cab, using nitro with a centred stick, braking, exiting and cycling through all five jetpack gears.
 - [VRStations](../../Tools/VR/verify_stations.py) uses a simulated aim pose, the game's collision traces and the actual world-space widget. It moves the test character between sites and advances a test crop. It checks all 17 landings, cancellation, treatment and seed recovery through replanting. The probe only runs in an editor PIE session with the explicit command-line flag and refuses to run in stereo.
 - [VRPanel](../../Tools/VR/verify_panel.py) checks the panel layouts on a flat viewport. With `-FarmVRProbe`, it also packs and consumes water and food. [Sanctuary](../../Tools/Farmstead/verify_sanctuary.py) exercises the keyboard routes, clinic and six fields.

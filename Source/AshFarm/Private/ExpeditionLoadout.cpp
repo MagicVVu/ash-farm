@@ -167,7 +167,7 @@ void UExpeditionLoadoutComponent::UpdateSurvival(float SimSeconds, float RealSec
 {
     const auto* PC = Expedition::ControllerFor(GetOwner());
     const auto* Rules = GetWorld()->GetAuthGameMode<AFarmGameMode>();
-    if (!PC || !Rules || !Rules->GetRate()) return;
+    if (!PC || !Rules || !Rules->GetRate() || PC->ReadingFirstControls()) return;
 
     // Follow the same clock as crops, including rest and accelerated days.
     // Only ground velocity counts towards distance. Lifts, respawns and

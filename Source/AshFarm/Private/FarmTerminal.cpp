@@ -39,6 +39,7 @@
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Notifications/SProgressBar.h"
 #include "Styling/CoreStyle.h"
@@ -126,7 +127,8 @@ void UFarmTerminal::Bind(bool bEnable)
 
 void UFarmTerminal::RefreshFromEvent()
 {
-    if (!Surface || !GetWorld()) return;
+    // A stock or weather update must not reset the reader's scroll position.
+    if (!Surface || !GetWorld() || Page=="Help") return;
     // Keep the pressed Slate button alive through mouse-up, even at 4x speed.
     // Reuse one timer for all progress, inventory and durability notifications.
     if (FSlateApplication::Get().GetPressedMouseButtons().Num())
@@ -632,7 +634,12 @@ void UFarmTerminal::Command(FName A)
         Refresh();
         return;
     }
-    if (A=="Close") { Show(NAME_None); ClearMessage(); }
+    if (A=="Close")
+    {
+        if (Page=="Help") PC->AcknowledgeControls();
+        Show(NAME_None);
+        ClearMessage();
+    }
     else if (A=="Stock" || A=="Build" || A=="Defense" || A=="Help") Show(A);
     else if (A=="All" || A=="Seed" || A=="Harvest" || A=="Water" || A=="Combat" || A=="Food")
     {
@@ -1321,7 +1328,13 @@ void UFarmTerminal::Refresh()
     }
     if (Page=="Help")
     {
-        Caption=TEXT("Field guide");
+        Caption=TEXT("Keyboard and mouse controls");
+        auto GuideText=[](const TCHAR* Text,FLinearColor Tint=Cream)
+        {
+            auto Line=Label(Text,14,Tint);
+            Line->SetAutoWrapText(true);
+            return Line;
+        };
         auto Chapter=[&](const TCHAR* Title)
         {
             Add(Divider()); Add(Stamp(Title,Amber,12));
@@ -1329,50 +1342,70 @@ void UFarmTerminal::Refresh()
         auto CommandRow=[&](const TCHAR* Keys,const TCHAR* Action)
         {
             auto Entry=SNew(SHorizontalBox);
-            Entry->AddSlot().AutoWidth()[SNew(SBox).WidthOverride(185)[Label(Keys,14,Blue)]];
-            Entry->AddSlot().FillWidth(1)[Label(Action,14)];
+            Entry->AddSlot().AutoWidth().Padding(0,0,10,0)[SNew(SBox).WidthOverride(175)[GuideText(Keys,Blue)]];
+            Entry->AddSlot().FillWidth(1)[GuideText(Action)];
             Add(Entry);
         };
-        Chapter(TEXT("Farm controls"));
-        CommandRow(TEXT("Left click"),TEXT("Select a bed, well or building"));
-        CommandRow(TEXT("Right click  /  E"),TEXT("Use the selected object"));
-        CommandRow(TEXT("B     I     U"),TEXT("Open pack, place a shelter or fit a greenhouse"));
-        CommandRow(TEXT("T     Right click"),TEXT("Switch sentry type or cancel placement"));
-        CommandRow(TEXT("Esc  /  Right click"),TEXT("Close the panel or cancel"));
-        Add(Label(TEXT("Use one bottle at planting and one at 50% growth. Dry crops wait for water."),14,Mist));
-        Add(Label(TEXT("Use Stock to pack supplies. Request depleted starter seeds under Seeds."),14,Mist));
+        Add(Plate(GuideText(TEXT("Scroll for more controls. Press Esc, right-click or select Close to play. To read this again, select Guide at the bottom of the farm view.")),Recess,12));
+
+        Chapter(TEXT("Farm view"));
+        CommandRow(TEXT("Left click"),TEXT("Select a bed, well or building to see its actions."));
+        CommandRow(TEXT("Right click"),TEXT("Walk to a spot on the ground or use an object."));
+        CommandRow(TEXT("E"),TEXT("Use the selected object. On a bed, plant, water or harvest according to the crop's stage."));
+        CommandRow(TEXT("Mouse wheel"),TEXT("Zoom in or out over the farm."));
+        CommandRow(TEXT("V"),TEXT("Switch to the shoulder view. Press V again to return to the farm view."));
+        CommandRow(TEXT("G"),TEXT("Enter first person. Press G again to return to your previous view."));
+        Add(GuideText(TEXT("Check Recovery for your harvest and construction goals. Use Pause or choose 1x, 2x or 4x at the top of the screen."),Mist));
+
         Chapter(TEXT("On foot"));
-        CommandRow(TEXT("V     G"),TEXT("Enter exploration or switch camera"));
-        CommandRow(TEXT("K"),TEXT("Put on or remove the half mask"));
-        CommandRow(TEXT("WASD     Shift"),TEXT("Walk or sprint"));
-        CommandRow(TEXT("Hold Ctrl"),TEXT("Crouch. Release to stand when clear."));
-        CommandRow(TEXT("Space     W + Space"),TEXT("Jump or vault a low wall"));
-        CommandRow(TEXT("Left click"),TEXT("Fire to break glass. Knife: interact or strike."));
-        CommandRow(TEXT("Right click"),TEXT("Toggle sights. Sprint to lower your weapon."));
-        CommandRow(TEXT("E"),TEXT("Inspect, collect, use a gate or counter a Basin attack"));
-        CommandRow(TEXT("Middle click"),TEXT("Open pack and set the two weapon slots."));
-        CommandRow(TEXT("1 / 2    Wheel"),TEXT("Draw or stow a weapon. Scroll to switch."));
-        CommandRow(TEXT("R     H"),TEXT("Reload or use a medkit"));
-        Chapter(TEXT("Food and water"));
-        Add(Label(TEXT("Walking uses supplies. Sprinting uses more. Slow down to catch your breath."),14,Mist));
-        Add(Label(TEXT("At 25 or less, stamina drops and recovers more slowly. At 10 or less, you lose HP."),14,Mist));
-        Add(Label(TEXT("Pick up food, crops or water with E. Press 1 to eat or drink, 2 to pack."),14,Mist));
-        Chapter(TEXT("Road and air"));
-        Add(Label(TEXT("Look for intact taxis, police cars, family cars, buses and vans along the kerb."),14,Mist));
-        Add(Label(TEXT("Approach a door for the F prompt. Burned wrecks are beyond repair."),14,Mist));
-        CommandRow(TEXT("F     G"),TEXT("Board or exit at rest. Switch driving view."));
-        CommandRow(TEXT("WASD     Space"),TEXT("Drive and steer. Brake on the ground."));
-        CommandRow(TEXT("Left click"),TEXT("Fire the tank or aircraft weapon"));
-        CommandRow(TEXT("Space    Ctrl    Shift"),TEXT("Aircraft climb, descend and brake"));
-        CommandRow(TEXT("J     1–5  /  Wheel"),TEXT("Toggle jetpack. Select gear from 8 to 90 m/s."));
-        CommandRow(TEXT("Space    Ctrl    Shift"),TEXT("Jetpack climb, land and boost"));
-        Add(Label(TEXT("Falls over 3 m hurt. Use J to brake in midair and hold Ctrl to land."),14,Mist));
-        Add(Label(TEXT("South gate road. Tank to the west, VTOL east. Look for bikes in town."),14,Mist));
-        Chapter(TEXT("Station notes"));
-        Add(Label(TEXT("Find sample caches by the water tank, north gate and overpass."),14));
-        Add(Label(TEXT("Take samples to the red hatch south of the fields."),14));
-        Add(Label(TEXT("Expand the depot on the left. Rest in the cabin on the right."),14));
-        Add(Label(TEXT("Follow 04 south to the Old Basin. Use E on gates, valves and altars."),14));
+        CommandRow(TEXT("WASD"),TEXT("Move. Hold Left Shift to sprint."));
+        CommandRow(TEXT("Mouse"),TEXT("Look around in first person. In shoulder view, drag with the middle button or use the arrow keys."));
+        CommandRow(TEXT("Hold Ctrl"),TEXT("Crouch. Release to stand when there is room overhead."));
+        CommandRow(TEXT("Space"),TEXT("Jump. Hold W and press Space near a low wall to vault."));
+        CommandRow(TEXT("E"),TEXT("Face a target to inspect it, take supplies or operate a gate. Stand on a lift pad to use the lift."));
+        CommandRow(TEXT("K"),TEXT("Put on or remove your half mask."));
+
+        Chapter(TEXT("Backpack and supplies"));
+        CommandRow(TEXT("B or middle click"),TEXT("Open or close your pack. Select a weapon slot to change its assignment, or select food or water to use it."));
+        CommandRow(TEXT("1 or 2 with food"),TEXT("While holding food, water or a harvest, press 1 to eat or drink one serving. Press 2 to pack the rest."));
+        CommandRow(TEXT("H"),TEXT("Use a medkit when injured. Finish reloading first."));
+        Add(GuideText(TEXT("Sprinting uses more food and water than walking. Slow down to recover stamina. If either supply falls to 25 or less, stamina drops and recovers more slowly. At 10 or less, you lose health."),Mist));
+
+        Chapter(TEXT("Weapons"));
+        CommandRow(TEXT("1 or 2"),TEXT("Draw the carbine or rocket launcher by default. Press the same key to holster. Scroll to switch slots."));
+        CommandRow(TEXT("Right click"),TEXT("Raise or lower the sights. Starting a sprint lowers them."));
+        CommandRow(TEXT("Left click"),TEXT("Fire or strike. Hold to repeat with the carbine or laser. With a knife, you interact first if a target is in reach."));
+        CommandRow(TEXT("R"),TEXT("Reload or vent a warm laser. An overheated laser must cool down first."));
+        Add(GuideText(TEXT("Shoot through intact glass to break it, then press E to take supplies. Keep clear of rocket impacts. The blast can hurt you."),Mist));
+
+        Chapter(TEXT("Crops and construction"));
+        CommandRow(TEXT("Stock"),TEXT("Select Pack 1 to take a serving or bottle. Under Seeds, select Request 1 if you run out of carrot or cabbage seeds."));
+        CommandRow(TEXT("Water"),TEXT("Use one bottle from your pack at planting and another at 50% growth. Dry crops wait. The well holds utility water."));
+        CommandRow(TEXT("Harvest"),TEXT("Select Harvest on a ripe bed or press E. Free your hand with 1 or 2 before picking the next crop."));
+        CommandRow(TEXT("U"),TEXT("Fit a greenhouse to the selected bed for 3 materials."));
+        CommandRow(TEXT("I"),TEXT("Preview a shelter on open farm ground."));
+        CommandRow(TEXT("T"),TEXT("Preview a machine gun sentry. Press again to switch between machine gun and laser."));
+        CommandRow(TEXT("Left click"),TEXT("Confirm a clear building site. Right-click or press Esc to cancel placement."));
+        Add(GuideText(TEXT("Select a bed and choose Assign crew to delegate work. Check Hazards for damage and repairs."),Mist));
+
+        Chapter(TEXT("Driving and aircraft"));
+        CommandRow(TEXT("F"),TEXT("Board near a door. To exit, stop, land if needed and leave space beside the vehicle."));
+        CommandRow(TEXT("G"),TEXT("Switch between the cabin and chase camera."));
+        CommandRow(TEXT("WASD"),TEXT("Drive, reverse and steer. Hold Space to brake on the ground."));
+        CommandRow(TEXT("Mouse + left click"),TEXT("Aim and fire the tank or aircraft weapon."));
+        CommandRow(TEXT("VTOL"),TEXT("Hold Space to climb, Left Ctrl to descend or Left Shift to brake."));
+        Add(GuideText(TEXT("Look west of the south gate road for the tank and east for the VTOL. In town, look for bikes and intact cars, taxis, vans or buses. Burned wrecks cannot be driven."),Mist));
+
+        Chapter(TEXT("Jetpack"));
+        CommandRow(TEXT("J"),TEXT("Start the jetpack or cut thrust. Cutting thrust in the air makes you fall. Falls over 3 m can injure you."));
+        CommandRow(TEXT("WASD"),TEXT("Fly in the direction of your view. Hold Left Shift to boost."));
+        CommandRow(TEXT("1–5 or wheel"),TEXT("Choose a cruise speed from 8 to 90 m/s."));
+        CommandRow(TEXT("Space / Ctrl"),TEXT("Hold Space to climb. Hold Ctrl to descend until you land and the jetpack shuts off."));
+
+        Chapter(TEXT("Around Greyline"));
+        CommandRow(TEXT("Seed lab"),TEXT("Find samples near the water tank, north gate depot and northeast overpass. Register them at the hatch south of the fields, then use the analyzer inside."));
+        CommandRow(TEXT("Base"),TEXT("Expand storage at the depot, rest in the residence or visit Joy at the medical center for free treatment."));
+        CommandRow(TEXT("Old Basin"),TEXT("Follow route 04 south. Use E on gates, valves and altars, or to counter an attack when prompted."));
     }
     if (Page=="Build")
     {
@@ -1556,6 +1589,12 @@ void UFarmTerminal::Refresh()
         +SHorizontalBox::Slot().FillWidth(.18f)[Divider(Amber,4)]
         +SHorizontalBox::Slot().FillWidth(.82f)[Divider(Rule,4)]];
     Cover->AddSlot().AutoHeight()[Plate(Panel,Ink,Small?16:21)];
-    Put(Modal() && Page!="Clinic"?HAlign_Center:HAlign_Right,VAlign_Center,FMargin(24,Small?84:34),
-        SNew(SBox).WidthOverride(Width)[Plate(Cover,Rule,1)]);
+    auto Window=SNew(SBox).WidthOverride(Width)[Plate(Cover,Rule,1)];
+    if (Page=="Help")
+    {
+        // Keep the header and Close button visible even in a small game window.
+        Put(HAlign_Fill,VAlign_Fill,FMargin(16),
+            SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)[Window]);
+    }
+    else Put(Modal() && Page!="Clinic"?HAlign_Center:HAlign_Right,VAlign_Center,FMargin(24,Small?84:34),Window);
 }

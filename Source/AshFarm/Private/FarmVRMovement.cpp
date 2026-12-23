@@ -234,6 +234,14 @@ void UFarmVRRig::HandleTouch(float Dt, const FFarmTouchInput& Input, bool bFinis
     bTrigger = Input.bAim && Input.Trigger >= (bTrigger ? .30f : .65f);
     if (!Input.bAim) bRequireRelease = true;
     else if (Input.Trigger < .30f) bRequireRelease = false;
+    if (bPlay && !bOpen && PC->ReadingFirstControls() && Panel)
+    {
+        Panel->ShowControls();
+        SetPanel(true);
+        // A blocked wall placement must not trap the player. The pack still offers Controls.
+        if (!bOpen) PC->bFirstControls = false;
+        else UE_LOG(LogTemp, Display, TEXT("AshFarm Touch controls opened"));
+    }
     if (!bControls)
     {
         SetPanel(false);
@@ -249,7 +257,16 @@ void UFarmVRRig::HandleTouch(float Dt, const FFarmTouchInput& Input, bool bFinis
             bRequireRelease=true;
             HandTime=0;
         }
-        else if (bOpen && !bFinished) SetPanel(false);
+        else if (bOpen && !bFinished)
+        {
+            if (Panel->ShowingControls())
+            {
+                PC->AcknowledgeControls();
+                SetPanel(false);
+                return;
+            }
+            SetPanel(false);
+        }
         else if (!bSeatedDriver && !bFinished)
         {
             if (!PC->IsJetpackActive() && Kit && !Kit->IsHolstered() && Kit->GetWeapon()!=EFieldWeapon::Knife)
@@ -301,6 +318,8 @@ void UFarmVRRig::HandleTouch(float Dt, const FFarmTouchInput& Input, bool bFinis
     if (bOpen)
     {
         bMoveArmed = bTurnArmed = false;
+        if (Panel->ShowingControls() && Input.A != Input.B && !bTrigger)
+            Panel->ShowControls(Input.A ? 1 : -1);
         if (Panel->TravelRequested())
         {
             AdvanceTransfer(Dt);

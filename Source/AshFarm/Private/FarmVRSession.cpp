@@ -59,6 +59,7 @@ bool AFarmPlayerController::TryStartVR()
     SetViewTarget(Body);
     VRRig = NewObject<UFarmVRRig>(Body);
     VRRig->Start(*this, *Body);
+    if (bFirstControls) OfferControls();
     UE_LOG(LogTemp, Display, TEXT("AshFarm %s active. Touch controls enabled on this player."),
         bStereoOnly ? TEXT("Quest standalone") : TEXT("PCVR"));
     return true;

@@ -1,5 +1,6 @@
 #include "FarmPlayerController.h"
 #include "FarmSeason.h"
+#include "FarmTerminal.h"
 #include "FarmVRRig.h"
 #include "CitySupplyArt.h"
 #include "CitySupplies.h"
@@ -10,6 +11,9 @@
 #include "Engine/World.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/Parse.h"
 #include "Rendering/DrawElements.h"
 #include "Rendering/SlateRenderer.h"
 #include "Styling/CoreStyle.h"
@@ -164,12 +168,49 @@ bool AFarmPlayerController::TickArrival()
         UE_LOG(LogTemp,Display,TEXT("AshFarm arrival ready after %.3fs (%d regions, %d supplies)"),
             Elapsed,Arrival->NextRegion,WarmSupplies.Num());
         RemoveArrival();
+        OfferControls();
         return false;
     }
     const bool Ready=Arrival->NextRegion==Arrival->Regions.Num() && WarmSupplies.Num()==FCitySupplyInfo::FoodSlots;
     Arrival->Progress=FMath::Min(float(Elapsed/SFarmArrival::Duration),Ready?1.f:.93f);
     Arrival->Invalidate(EInvalidateWidgetReason::Paint);
     return true;
+}
+
+namespace
+{
+    constexpr auto ControlsSection = TEXT("AshFarm.Controls");
+    const TCHAR* ControlsKey(bool bVR) { return bVR ? TEXT("TouchRead") : TEXT("DesktopRead"); }
+}
+
+void AFarmPlayerController::OfferControls()
+{
+    // Keep headset and desktop onboarding independent on a shared PC.
+    bool bRead = false;
+    GConfig->GetBool(ControlsSection, ControlsKey(IsFarmVR()), bRead, GGameUserSettingsIni);
+    bFirstControls = !bRead && (VRRig || Terminal);
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+    // The simulated Touch run always exercises a first launch, in memory only.
+    if (FParse::Param(FCommandLine::Get(),TEXT("FarmVRProbe"))) bFirstControls = IsFarmVR();
+#endif
+    if (bFirstControls && !VRRig)
+    {
+        Terminal->Command("Help");
+        UE_LOG(LogTemp, Display, TEXT("AshFarm desktop controls opened"));
+    }
+}
+
+void AFarmPlayerController::AcknowledgeControls()
+{
+    // Losing focus, failing to place the panel and unloading Main are not acknowledgements.
+    if (!bFirstControls) return;
+    bFirstControls = false;
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+    if (FParse::Param(FCommandLine::Get(),TEXT("FarmVRProbe"))) return;
+#endif
+    GConfig->SetBool(ControlsSection, ControlsKey(IsFarmVR()), true, GGameUserSettingsIni);
+    GConfig->Flush(false, GGameUserSettingsIni);
+    UE_LOG(LogTemp, Display, TEXT("AshFarm controls acknowledged (%s)"), ControlsKey(IsFarmVR()));
 }
 
 void AFarmPlayerController::RemoveArrival()
