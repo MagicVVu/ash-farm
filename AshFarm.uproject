@@ -16,7 +16,7 @@
 		}
 	],
 	"Plugins": [
-		{ "Name": "OpenXR", "Enabled": true, "PlatformAllowList": [ "Win64" ] },
+		{ "Name": "OpenXR", "Enabled": true, "PlatformAllowList": [ "Win64", "Android" ] },
 		{ "Name": "XRBase", "Enabled": true },
 		{ "Name": "CommonUI", "Enabled": true },
 		{

@@ -34,7 +34,7 @@ namespace TitanArt
         UStaticMesh* FinishPart() { return Bake(Surface); }
         explicit FAnatomy(bool Flight) : Air(Flight), Skin(AshMotorArt::Charcoal),
             Plate(Air?AshMotorArt::Jade:AshMotorArt::Oxblood),
-            Edge(Air?AshMotorArt::Zinc:AshMotorArt::Bone), Glow(Air?AshMotorArt::Blue:AshMotorArt::Lamp),
+            Edge(Air?int(AshMotorArt::Zinc):int(AshMotorArt::Bone)), Glow(Air?AshMotorArt::Blue:AshMotorArt::Lamp),
             Vein(Air?BlueFault:AmberFault) {}
 
         // The same growth profile forms horn, muscle, claws and glowing seam.

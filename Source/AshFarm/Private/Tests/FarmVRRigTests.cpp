@@ -5,6 +5,7 @@
 #include "FarmVRRig.h"
 #include "FarmPlayerController.h"
 #include "Camera/CameraComponent.h"
+#include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -21,6 +22,18 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     FTestWorldWrapper Fixture;
     if (!Fixture.CreateTestWorld(EWorldType::Game)) return false;
     auto* World = Fixture.GetTestWorld();
+    auto Block = [World](double Z)
+    {
+        auto* Owner = World->SpawnActor<AActor>();
+        auto* Box = NewObject<UBoxComponent>(Owner);
+        Owner->SetRootComponent(Box);
+        Box->InitBoxExtent(FVector(300,300,10));
+        Box->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+        Box->SetWorldLocation(FVector(0,0,Z));
+        Box->RegisterComponent();
+        return Box;
+    };
+    Block(-10.);
     auto* Type = LoadClass<ACharacter>(nullptr, TEXT("/Game/TopDown/Blueprints/BP_TopDownCharacter.BP_TopDownCharacter_C"));
     if (!Type) return false;
     auto* Body = World->SpawnActor<ACharacter>(Type, FVector(0,0,100), FRotator::ZeroRotator);
@@ -32,6 +45,9 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     if (!TestNotNull(TEXT("Original camera"),Desktop)) return false;
     const auto Original = Desktop->GetRelativeTransform();
     const float Speed = Move->MaxWalkSpeed;
+    const float LowSpeed = Move->MaxWalkSpeedCrouched;
+    const float LowHeight = Move->GetCrouchedHalfHeight();
+    const bool CouldCrouch = Move->GetNavAgentPropertiesRef().bCanCrouch;
     const bool Plane = Move->bConstrainToPlane;
     const bool Orient = Move->bOrientRotationToMovement;
     const bool OwnerHidden = Body->GetMesh()->bOwnerNoSee;
@@ -67,6 +83,43 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     Rig->Walk(FVector2D(0,1));
     TestTrue(TEXT("Movement follows flat headset yaw"),Body->ConsumeMovementInputVector().Equals(
         FRotator(0,30,0).Vector(),.01));
+    Move->SetMovementMode(MOVE_Walking);
+    Move->bCrouchMaintainsBaseLocation = true;
+    Rig->CrouchInput(true, 0.f);
+    Rig->CrouchInput(true, .8f);
+    Rig->CrouchInput(true, .45f);
+    TestTrue(TEXT("Left grip holds through the hysteresis band"),bool(Move->bWantsToCrouch));
+    const auto AdvancePose = [Body]()
+    {
+        Body->OnCharacterMovementUpdated.Broadcast(.25f, Body->GetActorLocation(), FVector::ZeroVector);
+    };
+    const FVector GripOffset = Rig->Left->GetComponentLocation() - Rig->Eyes->GetComponentLocation();
+    Move->Crouch();
+    AdvancePose();
+    TestTrue(TEXT("Grip uses a low collision capsule and slower movement"),Move->IsCrouching() &&
+        Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()==65.f && Move->MaxWalkSpeedCrouched==155.f);
+    TestTrue(TEXT("The eyes descend without drifting"),Rig->Eyes->GetComponentLocation().Equals(Pivot-FVector(0,0,54),.1));
+    TestTrue(TEXT("The grip follows the eyes"),(Rig->Left->GetComponentLocation() -
+        Rig->Eyes->GetComponentLocation()).Equals(GripOffset,.01));
+    Rig->Eyes->SetRelativeLocation(FVector(22,-12,102));
+    AdvancePose();
+    TestTrue(TEXT("Physical crouching avoids a second drop"),FMath::IsNearlyEqual(Rig->GetRelativeLocation().Z,-65.,.01));
+    Rig->Eyes->SetRelativeLocation(FVector(22,-12,166));
+    auto* Roof = Block(160.);
+    Rig->CrouchInput(true, .1f);
+    TestFalse(TEXT("Releasing left grip requests standing"),bool(Move->bWantsToCrouch));
+    Move->UnCrouch();
+    AdvancePose();
+    TestTrue(TEXT("Low overhead blocks the eyes and capsule from rising"),Move->IsCrouching() &&
+        Rig->Eyes->GetComponentLocation().Equals(Pivot-FVector(0,0,54),.1));
+    Roof->SetWorldLocation(FVector(0,0,500));
+    Move->UnCrouch();
+    AdvancePose();
+    TestTrue(TEXT("The eyes rise after clearance"),!Move->IsCrouching() && Rig->Eyes->GetComponentLocation().Equals(Pivot,.1));
+    Rig->CrouchInput(true, .8f);
+    Rig->CrouchInput(false, .8f);
+    Rig->CrouchInput(true, .8f);
+    TestFalse(TEXT("A panel or tracking loss requires a fresh squeeze"),bool(Move->bWantsToCrouch));
     FHitResult Hit;
     FTransform Pose;
     TestFalse(TEXT("Untracked pointer cannot select"),PC->TraceFarmActor(Hit));
@@ -75,13 +128,18 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     PC->FarmFirstPerson();
     PC->ToggleJetpack();
     TestTrue(TEXT("Desktop camera actions cannot interrupt VR"),PC->IsFarmVR() && !PC->IsJetpackActive());
-    TestTrue(TEXT("One frame of stereo loss keeps the session"),Rig->Step(.01f));
+    TestTrue(TEXT("One frame of stereo loss keeps the session"),Rig->Step(.01f, false));
     Rig->StereoLostAt = FPlatformTime::Seconds() - 4.;
-    TestFalse(TEXT("Persistent stereo loss requests desktop recovery"),Rig->Step(.01f));
+    TestTrue(TEXT("Standalone suspension keeps the rig"),Rig->Step(.01f, true));
+    TestFalse(TEXT("Suspended controllers cannot point"),Rig->CanPoint());
+    Rig->StereoLostAt = FPlatformTime::Seconds() - 4.;
+    TestFalse(TEXT("Persistent stereo loss requests desktop recovery"),Rig->Step(.01f, false));
     PC->StopVR();
     TestTrue(TEXT("Desktop camera restored"),Desktop->IsActive() && Desktop->GetRelativeTransform().Equals(Original));
     TestTrue(TEXT("Movement restored"),Move->MaxWalkSpeed==Speed && Move->bConstrainToPlane==Plane &&
         Move->bOrientRotationToMovement==Orient);
+    TestTrue(TEXT("Desktop crouch settings restored"),Move->MaxWalkSpeedCrouched==LowSpeed &&
+        Move->GetCrouchedHalfHeight()==LowHeight && Move->GetNavAgentPropertiesRef().bCanCrouch==CouldCrouch);
     TestTrue(TEXT("Mesh visibility restored"),Body->GetMesh()->bOwnerNoSee==OwnerHidden);
     TestNull(TEXT("Hands removed"),Body->FindComponentByClass<UMotionControllerComponent>());
     PC->FarmFirstPerson();

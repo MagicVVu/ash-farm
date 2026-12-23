@@ -3,6 +3,12 @@
 /DerivedDataCache/
 /Intermediate/
 /Saved/
+# Unreal regenerates the Android expansion file helpers for every package.
+/Build/Android/src/com/epicgames/unreal/DownloadShim.java
+/Build/Android/src/com/magicvvu/ashfarm/AlarmReceiver.java
+/Build/Android/src/com/magicvvu/ashfarm/DownloaderActivity.java
+/Build/Android/src/com/magicvvu/ashfarm/OBBData.java
+/Build/Android/src/com/magicvvu/ashfarm/OBBDownloaderService.java
 /.vs/
 /.vscode/
 /.idea/

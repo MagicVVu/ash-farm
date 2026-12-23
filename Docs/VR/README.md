@@ -1,10 +1,27 @@
 # Ash Farm on Quest 3S
 
-This first PCVR pass runs the Windows project on a PC. It uses Unreal's OpenXR plugin, two tracked Touch controllers and the original Main map. The desktop launcher, default view, bindings and project-wide rendering settings stay in place.
+Standalone Quest and Windows PCVR share the Main map, OpenXR rig, Touch controls, farm simulation and assets. The headset supplies the view and field of view in both modes. The desktop camera's sprint zoom and step motion stay on the monitor.
 
-## Launch
+## Standalone Quest 3S
 
-1. Build **AshFarmEditor · Win64 · Development** for UE 5.8. The local development build uses 5.8.3.
+Launch **Ash Farm** from the headset's app library under **Unknown Sources**. Link and the PC are unnecessary after installation. The app starts directly in VR. If you take off the headset, the game keeps the VR rig and suspends interaction while tracking is unavailable. Release both grips and triggers and centre both sticks when putting it back on.
+
+The standalone build uses mobile multiview, no dynamic shadows and fewer plant meshes per plot. It culls distant districts, parked cars and window detail, and omits the city dust ribbons and decorative surface wear. Crop simulation, collision and pane hit tests use the same rules as on the PC. For a visual check, face the fields and turn toward the south gate, then compare the medical centre and the first city street. Watch for missing ground, vanishing doors or a large frame-time change as you turn.
+
+### Building and updating over USB
+
+Use UE 5.8.4 on Windows with the Android target platform installed, JDK 21, Android SDK platform 36, build tools 36.0.0, NDK 27.2.12479018 and CMake 3.22.1. Point `ANDROID_HOME`, `NDKROOT` and `JAVA_HOME` at those tools. Set `ASHFARM_UE_ROOT` to the engine installation directory containing `Engine`, or pass `-EngineRoot` to the script. Build from a Windows development shell with the editor closed.
+
+1. Connect the developer-enabled Quest via USB, unlock it and allow USB debugging for this PC.
+2. From the project root, run `./Tools/VR/PackageQuest.ps1 -Install` in PowerShell. Omit `-Install` for a build only. The script cooks Main and builds the arm64 Vulkan application with ASTC textures into `Saved/Quest`.
+3. Check that the package is `com.magicvvu.ashfarm`. Updates use `adb install -r`. Keep the same development signing key. If Android reports a signature mismatch, check which machine signed the existing build before removing anything.
+4. With the headset awake, open the game and check both eyes, the cyan pointer, trigger selection, walking and turning. Look for `AshFarm Quest standalone active` in the app log. Repeat after opening the system menu and after headset sleep.
+
+If UnrealPak reports that Zen is healthy but AutomationTool cannot read its log at `[::1]:8558`, check the build shell's proxy settings. When using a proxy, set `HTTP_PROXY` and `HTTPS_PROXY` to that proxy and include `localhost,127.0.0.1,::1,[::1]` in `NO_PROXY` for the build process. This keeps the local Zen connection direct.
+
+## PCVR launch
+
+1. Build **AshFarmEditor · Win64 · Development** for UE 5.8. The current development build uses 5.8.4.
 2. Connect Quest 3S over USB Link and select Meta Horizon Link as the active OpenXR runtime in Windows. Enter Link in the headset before starting Unreal. See [Meta's Link guide](https://developers.meta.com/vr/documentation/unreal/unreal-link/) and [Epic's OpenXR setup](https://dev.epicgames.com/documentation/unreal-engine/openxr-prerequisites-in-unreal-engine).
 3. Run [Play-Quest-PCVR.cmd](../../Play-Quest-PCVR.cmd) from the project root, or open Main and choose **VR Preview**. The launcher finds the engine via Epic's manifest or `ASHFARM_UE_ROOT` and checks the Windows runtime. Its ray tracing and shadow overrides last one process. A Win64 game can also request stereo with `-vr`.
 4. Check for `AshFarm PCVR active` in the session log. A regular desktop launch keeps the original farm camera and mouse. The dedicated launcher stops if no runtime manifest is registered. If Unreal opens without a stereo session it retains desktop controls. Use the usual desktop launcher or `-nohmd` to play without VR.
@@ -14,6 +31,7 @@ This first PCVR pass runs the Windows project on a PC. It uses Unreal's OpenXR p
 | Input | Action |
 | --- | --- |
 | Left stick | Walk in the direction you are looking, up to 1.85 m/s |
+| Hold left grip | Crouch and walk at up to 1.55 m/s. Release to stand once clear of low ceilings. Physical head height reduces the extra drop |
 | Right stick left or right | Turn 30° once, then return to neutral |
 | Right trigger with open hand | Point to select an object or press a panel button. On a lift pad or at reception, squeeze once to open the local controls |
 | A / B | Toggle the inventory panel / close any open panel |
@@ -23,7 +41,7 @@ This first PCVR pass runs the Windows project on a PC. It uses Unreal's OpenXR p
 
 The cyan ray marks the right controller's aim. The amber dot shows where it lands. The panel stays in front of the opening position while you look around. Close it to resume stick movement. Release the trigger before changing between interaction and attack. Changing grip mode with the trigger held, losing tracking or opening the system menu requires a fresh squeeze.
 
-Near a wall, the panel tries a closer position and then either side. If the space is too narrow, step back and select again. A season result offers **Start new season**. If the stereo session ends for three seconds while the game stays open, control returns to the desktop. To reconnect, start a new Link session and relaunch.
+Near a wall, the panel tries a closer position and then either side. If the space is too narrow, step back and select again. A season result offers **Start new season**. On PCVR, if the stereo session ends for three seconds while the game stays open, control returns to the desktop. To reconnect, start a new Link session and relaunch.
 
 ### Greyline base route
 
@@ -56,7 +74,7 @@ Main PIE previews with a simulated controller and a flat camera
 
 ## Scope
 
-The current interaction uses pointing and world-space controls. Driving, jetpack flight, physical object manipulation, manual magazine insertion and the complete management interface remain outside this PCVR pass. Desktop play retains them where already available. No Android build is required.
+The current interaction uses pointing and world-space controls. Driving, jetpack flight, physical object manipulation, manual magazine insertion and the complete management interface remain outside the current Touch controls. Desktop play retains them where already available. The APK is only needed for standalone play.
 
 The controller reads UE 5.8's native OpenXR Touch keys. The project creates its desktop Enhanced Input context at runtime. If a global Enhanced Input default mapping context is introduced, migrate and retest the OpenXR actions at session creation. The native fallback depends on the engine's legacy XR action registration.
 

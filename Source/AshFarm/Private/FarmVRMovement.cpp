@@ -8,6 +8,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "HeadMountedDisplayFunctionLibrary.h"
+#include "Kismet/GameplayStatics.h"
 #include "MotionControllerComponent.h"
 
 FVector2D UFarmVRRig::MoveAxis(FVector2D Stick)
@@ -44,6 +45,33 @@ void UFarmVRRig::Walk(FVector2D Stick)
     Player->AddMovementInput(Yaw.RotateVector(FVector(Input.Y, Input.X, 0)).GetSafeNormal(), Input.Size());
 }
 
+void UFarmVRRig::CrouchInput(bool bEnabled, float Squeeze)
+{
+    auto* Move = Player->GetCharacterMovement();
+    if (!bEnabled || Squeeze <= .32f)
+    {
+        // After a panel or tracking interruption, wait for a neutral grip.
+        bCrouchArmed = bEnabled;
+        if (Move->bWantsToCrouch) Player->UnCrouch();
+    }
+    else if (bCrouchArmed && Squeeze >= .60f && Move->IsMovingOnGround())
+    {
+        bCrouchArmed = false;
+        Player->Crouch();
+    }
+}
+
+void UFarmVRRig::UpdateCrouch(float DeltaSeconds, FVector, FVector)
+{
+    // Follow the actual capsule after movement. CharacterMovement retries
+    // standing on release until there is clearance above the player's head.
+    const bool bLow = Player->GetCharacterMovement()->IsCrouching();
+    if (!bLow && CrouchBlend <= 0.f) return;
+    const float Dt = DeltaSeconds / FMath::Max(.01f, UGameplayStatics::GetGlobalTimeDilation(this));
+    CrouchBlend = FMath::Clamp(CrouchBlend + (bLow ? 1.f : -1.f) * Dt / .24f, 0.f, 1.f);
+    UpdateOriginHeight();
+}
+
 void UFarmVRRig::AlignBody()
 {
     const FVector Foot = Player->GetActorLocation();
@@ -72,14 +100,15 @@ void UFarmVRRig::AlignBody()
     bTouchingWall = bBlocked;
 }
 
-bool UFarmVRRig::Step(float Dt)
+bool UFarmVRRig::Step(float Dt, bool bStereoOnly)
 {
     if (!IsValid(Player) || !PC) return false;
     // Main installs the farm after BeginPlay. Scan after the world starts.
     if (!bSignsReady && GetWorld()->HasBegunPlay()) InstallStationSigns();
-    // Opening the Quest system overlay loses focus, not the stereo session.
+    // A standalone Quest may suspend stereo while asleep. Keep the rig and
+    // let the focus checks below disarm controls until tracking resumes.
     const bool bStereo = StereoActive(*PC);
-    if (bStereo) StereoLostAt = -1.;
+    if (bStereo || bStereoOnly) StereoLostAt = -1.;
     else if (StereoLostAt < 0.) StereoLostAt = FPlatformTime::Seconds();
     else if (FPlatformTime::Seconds() - StereoLostAt >= 3.) return false;
     BodyScan -= Dt;
@@ -124,6 +153,7 @@ bool UFarmVRRig::Step(float Dt)
         SetPanel(true);
         bResultShown = bOpen;
     }
+    CrouchInput(bLeft && !bOpen && !bFinished, PC->GetInputAnalogKeyState(EKeys::OculusTouch_Left_Grip_Axis));
     if (bOpen)
     {
         bMoveArmed = bTurnArmed = false;

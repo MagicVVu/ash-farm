@@ -247,7 +247,10 @@ void Refresh(APlantBed* Bed,UStaticMesh* Mesh)
     const double Scale=Span*Factor/FMath::Max(1.,Bounds.GetSize().X);
     FRandomStream Random(91+Bed->BedID);
     TArray<FTransform> Instances;
-    for (int I=-7;I<=7;++I) for (int J=0;J<(Tall?17:20);++J)
+    // This grid dresses a single interactive bed. Keep the planting footprint
+    // and all six plots while drawing fewer repeated plant meshes in stereo.
+    constexpr int Step = PLATFORM_ANDROID ? 2 : 1;
+    for (int I=-7;I<=7;I+=Step) for (int J=0;J<(Tall?17:20);J+=Step)
     {
         const double Size=Scale*Random.FRandRange(.91f,1.05f);
         FVector Q=P(I*85+Random.FRandRange(-5,5),-760+J*(Tall?95:80)+Random.FRandRange(-6,6),
@@ -817,7 +820,7 @@ static UStaticMeshComponent* Detail(UWorld* W,const TCHAR* Name,int E=0,int N=0,
     Part->SetVisibleInRayTracing(false);
     if (Range)
     {
-        Part->SetCullDistance(Range);
+        Part->SetCullDistance(PLATFORM_ANDROID ? FMath::Min(Range, 2400) : Range);
         // Keep the structural shell in Lumen. Fine dressing still receives light and casts direct shadows.
         Part->SetAffectDistanceFieldLighting(false);
     }
@@ -2082,7 +2085,7 @@ bool Install(UWorld* World)
     Floor->SetWorldTransform(FTransform(FQuat::Identity,P(0,-2000,-51),P(84.4,148.4,1)));
     Floor->SetCollisionProfileName(TEXT("BlockAll"));
     Floor->SetCanEverAffectNavigation(true);
-    for (TActorIterator<ANavMeshBoundsVolume> It(World);It;++It)
+    if (TActorIterator<ANavMeshBoundsVolume> It(World); It)
     {
         It->GetRootComponent()->SetMobility(EComponentMobility::Movable);
         FVector O,H;
@@ -2090,7 +2093,6 @@ bool Install(UWorld* World)
         It->SetActorScale3D(It->GetActorScale3D()*FVector(7300/FMath::Max(1.,H.X),4110/FMath::Max(1.,H.Y),1));
         It->SetActorLocation(P(0,-2000,0));
         if (auto* Nav=FNavigationSystem::GetCurrent<UNavigationSystemV1>(World)) Nav->OnNavigationBoundsUpdated(*It);
-        break;
     }
     Fields(World);
     Groundwork(World);

@@ -55,7 +55,7 @@ namespace StreetCars
                 const V Axis=FRotator(Angle,0,0).Vector();
                 const V Bolt=Axis*(Heavy?7.7:5.2);
                 S.Rod(Zinc,Bolt+N*10,Bolt+N*11.25,.95,6);
-                S.Panel(Heavy?Iron:Zinc,Axis*13.+N*8.2,V(14,3.2,Heavy?6:4),.92,V::ZeroVector,FRotator(Angle,0,0));
+                S.Panel(Heavy?int(Iron):int(Zinc),Axis*13.+N*8.2,V(14,3.2,Heavy?6:4),.92,V::ZeroVector,FRotator(Angle,0,0));
             }
             S.Rod(Zinc,N*10.45,N*11.5,Heavy?5.:3.8,12,.9);
         }
@@ -106,7 +106,8 @@ bool AGreylineRover::MakeStreetShell()
     const FVector P=GetActorLocation();
     const int32 Paint=Street->PaintAt(P);
     Body->SetStaticMesh(Shell(Kind,Paint));
-    Body->SetCullDistance(26000.f);
+    constexpr float FleetRange = PLATFORM_ANDROID ? 5200.f : 26000.f;
+    Body->SetCullDistance(FleetRange);
     const bool Heavy=Kind==EGreylineDrive::Bus || Kind==EGreylineDrive::Van;
     static TWeakObjectPtr<UStaticMesh> Rims[2];
     auto& Rim=Rims[int32(Heavy)];
@@ -116,7 +117,7 @@ bool AGreylineRover::MakeStreetShell()
     {
         Wheel->SetStaticMesh(Rim.Get());
         Wheel->SetRelativeScale3D(FVector(S,Street->TreadWidth/22.f,S));
-        Wheel->SetCullDistance(26000.f);
+        Wheel->SetCullDistance(FleetRange);
     }
     for (int32 I=0;I<2;++I)
         Lamps[I]->SetRelativeLocation(Street->Lamp*FVector(1,I?1:-1,1));

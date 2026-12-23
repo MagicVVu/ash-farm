@@ -20,6 +20,7 @@
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/SkyLight.h"
 #include "Engine/StaticMeshActor.h"
+#include "Engine/StaticMesh.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
@@ -32,6 +33,58 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FeedbackContext.h"
 #include "HAL/PlatformMisc.h"
+
+#if PLATFORM_ANDROID
+namespace
+{
+    void LimitQuestScenery(UWorld* World)
+    {
+        // Districts share a pivot at the farm. Use their real extents so the
+        // nearest street stays visible even when its mesh centre is far away.
+        struct FScenery
+        {
+            TWeakObjectPtr<UStaticMeshComponent> Part;
+            FBox Extent;
+            double Range;
+        };
+        TArray<FScenery> Scenery;
+        for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+        {
+            auto* Part = It->GetStaticMeshComponent();
+            if (!Part || It->IsHidden() || !Part->IsVisible() || !Part->GetStaticMesh()) continue;
+            const FString Name = Part->GetStaticMesh()->GetName();
+            if (Name == TEXT("SM_NY_Erosion") || Name == TEXT("SM_NY_Dust"))
+            {
+                // These are city-wide decorative overlays, never the ground.
+                Part->SetVisibility(false);
+                continue;
+            }
+            if (!Name.StartsWith(TEXT("SM_NY_")) && !Name.StartsWith(TEXT("SM_Basin_")) &&
+                Name != TEXT("SM_Scrub") && Name != TEXT("SM_Outcrops")) continue;
+            const double Range = Name.StartsWith(TEXT("SM_NY_Fit_")) ? 1600. : 10500.;
+            Scenery.Add({Part, Part->Bounds.GetBox(), Range});
+        }
+        if (Scenery.IsEmpty()) return;
+        auto Refresh = [World, Scenery = MoveTemp(Scenery)]()
+        {
+            auto* Player = UGameplayStatics::GetPlayerPawn(World, 0);
+            if (!Player) return;
+            const FVector Eye = Player->GetActorLocation();
+            for (const auto& Item : Scenery)
+            {
+                auto* Part = Item.Part.Get();
+                if (!Part) continue;
+                const double Range = Item.Range + (Part->IsVisible() ? 400. : 0.);
+                const bool Visible = Item.Extent.ComputeSquaredDistanceToPoint(Eye) < FMath::Square(Range);
+                if (Part->IsVisible() != Visible) Part->SetVisibility(Visible);
+            }
+        };
+        Refresh();
+        FTimerHandle Handle;
+        World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(World, MoveTemp(Refresh)), .5f, true);
+    }
+}
+#endif
 
 bool AFarmLedger::PostBalanceDelta(int32 Delta)
 {
@@ -85,6 +138,9 @@ void AFarmGameMode::StartPlay()
         ACityInfectedDirector::Install(GetWorld());
         ANightWatch::Install(GetWorld(),bEstate);
         ACitySiegeDirector::Install(GetWorld());
+#if PLATFORM_ANDROID
+        LimitQuestScenery(GetWorld());
+#endif
         if (auto* Local = Cast<AFarmPlayerController>(PC))
         {
             Local->Basin = GetWorld()->SpawnActor<AEclipseBasin>(AEclipseBasin::Origin, FRotator::ZeroRotator);
@@ -141,11 +197,10 @@ void AFarmGameMode::InitializeLighting()
     // Both atmosphere disks remain visible at dusk. Give the single forward
     // shading slot an unambiguous owner even while the moon is being created.
     Sun->SetForwardShadingPriority(1);
-    for (TActorIterator<ASkyAtmosphere> It(GetWorld()); It; ++It)
+    if (TActorIterator<ASkyAtmosphere> It(GetWorld()); It)
     {
         Atmosphere=It->GetComponent();
         DaySkyLuminance=Atmosphere->SkyLuminanceFactor;
-        break;
     }
     for (TActorIterator<ASkyLight> It(GetWorld()); It; ++It)
     {

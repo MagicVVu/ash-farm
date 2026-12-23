@@ -100,12 +100,14 @@ void AFarmPlayerController::BeginPlay()
     if (!IsLocalPlayerController() || !GetLocalPlayer()) return;
     // PIE can attach stereo after BeginPlay. Never opt a flat viewport into VR.
     bAwaitingStereo = UFarmVRRig::MayStart(*this);
+    bStereoOnly = bAwaitingStereo && PLATFORM_ANDROID;
     if (bAwaitingStereo && TryStartVR()) return;
     CreateDesktopTerminal();
 }
 
 void AFarmPlayerController::CreateDesktopTerminal()
 {
+    if (bStereoOnly) return;
     auto* Type = LoadClass<UFarmTerminal>(nullptr, TEXT("/Game/0_/UI/WBP_Greyline.WBP_Greyline_C"));
     if (!Type) return;
     Terminal = CreateWidget<UFarmTerminal>(this, Type);
@@ -419,7 +421,7 @@ void AFarmPlayerController::CombatProbe()
     Add(TEXT("armory_ready"),Armory && Armory->RestockRemaining()>0.f && Kit &&
         Kit->Owns(EFieldWeapon::Launcher) && Kit->Owns(EFieldWeapon::Laser));
     ABasinPopulation* Population=nullptr;
-    for(TActorIterator<ABasinPopulation> It(GetWorld());It;++It){Population=*It;break;}
+    if (TActorIterator<ABasinPopulation> It(GetWorld()); It) Population = *It;
     const bool bMawReady=Population && Population->EnsureCombatProbeMaw();
     Add(TEXT("maw_ready"),bMawReady);
     ABasinAnimal* Maw=nullptr;
@@ -442,7 +444,7 @@ void AFarmPlayerController::CombatProbe()
     if(Trophy && Kit) IFarmInteractable::Execute_OnFarmInteracted(Trophy,this);
     Add(TEXT("trophy_loot"),Kit && Kit->GetCarryQuantity(TEXT("Maw_Trophy"))==1);
     AAshFarmWarehouse* Warehouse=nullptr;
-    for(TActorIterator<AAshFarmWarehouse> It(GetWorld());It;++It){Warehouse=*It;break;}
+    if (TActorIterator<AAshFarmWarehouse> It(GetWorld()); It) Warehouse = *It;
     auto* Inventory=GetGameInstance()?GetGameInstance()->GetSubsystem<UAshFarmInventorySubsystem>():nullptr;
     const int32 Previous=Inventory ? Inventory->GetQuantity(TEXT("Maw_Trophy")) : 0;
     if(Warehouse) IFarmInteractable::Execute_OnFarmInteracted(Warehouse,this);
@@ -1166,13 +1168,21 @@ void AFarmPlayerController::UpdateExploreView(float DeltaSeconds)
 void AFarmPlayerController::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if (bAwaitingStereo && !TryStartVR() && GetWorld()->GetRealTimeSeconds() > 10.)
-        bAwaitingStereo = false;
+    if (bAwaitingStereo && !TryStartVR())
+    {
+        if (bStereoOnly) return;
+        if (GetWorld()->GetRealTimeSeconds() > 10.) bAwaitingStereo = false;
+    }
     if (VRRig)
     {
-        if (!VRRig->Step(DeltaSeconds))
+        if (!VRRig->Step(DeltaSeconds, bStereoOnly))
         {
             StopVR();
+            if (bStereoOnly)
+            {
+                bAwaitingStereo = true;
+                return;
+            }
             CreateDesktopTerminal();
             UE_LOG(LogTemp, Display, TEXT("AshFarm stereo session ended. Desktop controls restored."));
         }

@@ -16,8 +16,10 @@ bool UFarmVRRig::MayStart(const AFarmPlayerController& Controller)
 {
     const TCHAR* Args = FCommandLine::Get();
     const UWorld* World = Controller.GetWorld();
-    return World && GEngine && GEngine->XRSystem.IsValid() && !FParse::Param(Args, TEXT("nohmd"))
-        && (World->WorldType == EWorldType::PIE || FParse::Param(Args, TEXT("vr")));
+    if (!World || !GEngine || FParse::Param(Args, TEXT("nohmd"))) return false;
+    // Quest launches from its library without -vr. OpenXR may still be starting.
+    return PLATFORM_ANDROID || (GEngine->XRSystem.IsValid() &&
+        (World->WorldType == EWorldType::PIE || FParse::Param(Args, TEXT("vr"))));
 }
 
 bool UFarmVRRig::StereoActive(const AFarmPlayerController& Controller)
@@ -33,9 +35,9 @@ bool AFarmPlayerController::TryStartVR()
 {
     auto* Body = Cast<ACharacter>(GetPawn());
     if (!Body || !UFarmVRRig::StereoActive(*this)) return false;
+    if (!IsFarmVR() && (IsDriving() || IsVaulting() || bJetpackActive || !StandForTravel())) return false;
     bAwaitingStereo = false;
     if (IsFarmVR()) return true;
-    if (IsDriving() || IsVaulting() || bJetpackActive || !StandForTravel()) return false;
     CloseKit();
     StopFire();
     StopAim();
@@ -57,7 +59,8 @@ bool AFarmPlayerController::TryStartVR()
     SetViewTarget(Body);
     VRRig = NewObject<UFarmVRRig>(Body);
     VRRig->Start(*this, *Body);
-    UE_LOG(LogTemp, Display, TEXT("AshFarm PCVR active. Touch controls enabled on this player."));
+    UE_LOG(LogTemp, Display, TEXT("AshFarm %s active. Touch controls enabled on this player."),
+        bStereoOnly ? TEXT("Quest standalone") : TEXT("PCVR"));
     return true;
 }
 
@@ -72,6 +75,7 @@ void AFarmPlayerController::StopVR()
     ClearSelection();
     VRRig->Shutdown();
     VRRig = nullptr;
+    if (bStereoOnly) return;
     if (GetLocalPlayer() && FarmMapping && !IsActorBeingDestroyed())
         if (auto* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
             Input->AddMappingContext(FarmMapping, 0);

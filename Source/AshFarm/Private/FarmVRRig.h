@@ -33,8 +33,8 @@ public:
     static bool MayStart(const AFarmPlayerController& Controller);
     static bool StereoActive(const AFarmPlayerController& Controller);
     void Start(AFarmPlayerController& Controller, ACharacter& Body);
-    // False means stereo has ended and the controller should restore desktop play.
-    bool Step(float DeltaSeconds);
+    // Return false if the rig is invalid or a PC stereo session has ended.
+    bool Step(float DeltaSeconds, bool bStereoOnly);
     void Shutdown();
     bool Trace(FHitResult& Hit) const;
     bool WeaponPose(FTransform& OutGrip) const;
@@ -58,6 +58,9 @@ private:
     void AlignBody();
     void Turn(float Degrees);
     void Walk(FVector2D Stick);
+    void CrouchInput(bool bEnabled, float Squeeze);
+    UFUNCTION()
+    void UpdateCrouch(float DeltaSeconds, FVector OldLocation, FVector OldVelocity);
     void UpdateOriginHeight();
     bool CanPoint() const;
     bool IsHandClear(const FVector& Hand) const;
@@ -90,10 +93,15 @@ private:
     TArray<TWeakObjectPtr<UMeshComponent>> Hidden;
     FVector SelectionPoint = FVector::ZeroVector;
     float PreviousSpeed = 0.f;
+    float PreviousCrouchSpeed = 0.f;
+    float PreviousCrouchHeight = 0.f;
+    float CrouchBlend = 0.f;
     float RefreshIn = 0.f;
     float FlashTime = 0.f;
     float BodyScan = 0.f;
     bool bPlane = false;
+    bool bCouldCrouch = false;
+    bool bCrouchArmed = false;
     bool bOrientToMovement = false;
     bool bMoveArmed = false;
     bool bTurnArmed = true;

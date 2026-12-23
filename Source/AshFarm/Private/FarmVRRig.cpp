@@ -25,6 +25,13 @@ void UFarmVRRig::Start(AFarmPlayerController& Controller, ACharacter& Body)
     PreviousSpeed = Move->MaxWalkSpeed;
     Move->SetPlaneConstraintEnabled(false);
     Move->MaxWalkSpeed = FMath::Min(PreviousSpeed, 185.f);
+    bCouldCrouch = Move->GetNavAgentPropertiesRef().bCanCrouch;
+    PreviousCrouchSpeed = Move->MaxWalkSpeedCrouched;
+    PreviousCrouchHeight = Move->GetCrouchedHalfHeight();
+    Move->GetNavAgentPropertiesRef().bCanCrouch = true;
+    Move->SetCrouchedHalfHeight(65.f);
+    Move->MaxWalkSpeedCrouched = 155.f;
+    Body.OnCharacterMovementUpdated.AddUniqueDynamic(this, &UFarmVRRig::UpdateCrouch);
     DesktopCamera = Body.FindComponentByClass<UCameraComponent>();
     if (DesktopCamera.IsValid()) DesktopCamera->Deactivate();
 
@@ -57,7 +64,13 @@ void UFarmVRRig::UpdateOriginHeight()
     const bool bSeated = StereoActive(*PC) &&
         UHeadMountedDisplayFunctionLibrary::GetTrackingOrigin() == EHMDTrackingOrigin::Local;
     FVector Offset = GetRelativeLocation();
-    Offset.Z = (bSeated ? 164. : 0.) - Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    const double OriginZ = bSeated ? 164. : 0.;
+    // Only add the drop still needed above a physical crouch. Move the entire
+    // tracking space together so neither grip nor the aim ray slips at the wrist.
+    const double Height = OriginZ + (Eyes ? Eyes->GetRelativeLocation().Z : 0.);
+    const double Drop = FMath::Clamp(Height - 110., 0., 54.);
+    Offset.Z = OriginZ - Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()
+        - Drop * FMath::SmoothStep(0.f, 1.f, CrouchBlend);
     SetRelativeLocation(Offset);
 }
 
@@ -81,6 +94,12 @@ void UFarmVRRig::Shutdown()
     if (bTouchingWall && PC->PlayerCameraManager) PC->PlayerCameraManager->StopCameraFade();
     if (auto* Move = Player->GetCharacterMovement())
     {
+        Player->OnCharacterMovementUpdated.RemoveDynamic(this, &UFarmVRRig::UpdateCrouch);
+        Player->UnCrouch();
+        if (Move->IsCrouching()) Move->UnCrouch();
+        Move->GetNavAgentPropertiesRef().bCanCrouch = bCouldCrouch;
+        Move->SetCrouchedHalfHeight(PreviousCrouchHeight);
+        Move->MaxWalkSpeedCrouched = PreviousCrouchSpeed;
         Move->MaxWalkSpeed = PreviousSpeed;
         Move->bOrientRotationToMovement = bOrientToMovement;
         Move->SetPlaneConstraintEnabled(bPlane);

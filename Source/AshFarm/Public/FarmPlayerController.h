@@ -162,6 +162,7 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<class UFarmVRRig> VRRig;
     bool bAwaitingStereo = false;
+    bool bStereoOnly = false;
     bool TryStartVR();
     void StopVR();
     void CreateDesktopTerminal();

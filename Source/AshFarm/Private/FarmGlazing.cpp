@@ -139,6 +139,8 @@ struct FFarmWindowScene
                 Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);
                 if (I==Solid) Mesh->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
                 if (I==Slat || I==Rail) Mesh->SetCullDistances(2100,3000);
+                // Keep the full hit-test and collision range even on a headset.
+                else if (PLATFORM_ANDROID) Mesh->SetCullDistances(3300,4500);
                 else Mesh->SetCullDistances(16000,DistrictDrawCm);
                 Mesh->RegisterComponent();
                 Batch.Mesh=Mesh;
@@ -178,7 +180,7 @@ struct FFarmWindowScene
         }
     }
 
-    void Build(FPanelSet& Set,const FEntry& Entry,bool bBlinds)
+    void Build(FPanelSet& Set,const FEntry& Entry,bool bBlinds,bool bIncludeFrame=true)
     {
         const FOpening& Row=Entry.Opening;
         // Only the close-range pass needs the individual blades and lift
@@ -222,7 +224,7 @@ struct FFarmWindowScene
             const FVector At=Center+U*((X+.5)/Cols-.5)+V*((Y+.5)/Rows-.5);
             const bool bPeak=Row.Kind==1;
             const bool bFrame=Row.Kind<=5;
-            if (bFrame)
+            if (bFrame && bIncludeFrame)
                 Set.Parts[bPeak ? PeakFrame : Frame].Queue(FTransform(Rotation,At,FVector(W/100,H/100,1)));
             const int32 Key=Entry.First+Y*Cols+X;
             const double Trim=bFrame && !bPeak ? .935 : 1.;
@@ -337,12 +339,14 @@ struct FFarmWindowScene
                 const auto* Entries=Grid.Find(Cell);
                 if (!Entries) continue;
                 FPanelSet& Set=Sets.Add(Cell);
-                for (const auto& Entry:*Entries) Build(Set,Entry,bBlinds);
+                // Only streamed city windows omit the separate trim in stereo.
+                // Keep pane IDs, dimensions and the fixed farm/warehouse frames.
+                for (const auto& Entry:*Entries) Build(Set,Entry,bBlinds,!PLATFORM_ANDROID);
                 Flush(Set);
             }
         };
         Nearby(Active,DistrictLoadCm,false);
-        Nearby(Blinds,3950,true);
+        if (!PLATFORM_ANDROID) Nearby(Blinds,3950,true);
     }
 
     void Launch(const FTransform& Pane,const FImpact& Hit,int32 Key);
