@@ -31,6 +31,7 @@ public:
     virtual void OnUnPossess() override;
     UFUNCTION(BlueprintPure, Category="Farm|VR")
     bool IsFarmVR() const { return VRRig != nullptr; }
+    void PrepareRegion(void (*Install)(AFarmPlayerController&));
     bool GetVRWeaponPose(FTransform& OutGrip) const;
     UPROPERTY(BlueprintReadOnly, Transient, Category="Farm|UI")
     TObjectPtr<class UFarmTerminal> Terminal;
@@ -165,6 +166,14 @@ private:
     friend class UFarmVRRig;
     friend class FFarmVRRigTest;
     friend struct FFarmVRStationProbe;
+    TSharedPtr<class SFarmArrival> Arrival;
+    UPROPERTY(Transient)
+    TObjectPtr<class UWidgetComponent> ArrivalPanel;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<class UStaticMesh>> WarmSupplies;
+    void StartArrival();
+    bool TickArrival();
+    void RemoveArrival();
     UPROPERTY(Transient)
     TObjectPtr<class UFarmVRRig> VRRig;
     bool bAwaitingStereo = false;

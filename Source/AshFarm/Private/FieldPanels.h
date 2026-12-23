@@ -122,7 +122,9 @@ namespace AshMotorArt
             {
                 const FName Slot(*FString::Printf(TEXT("Plate%d"),Pair.Key));
                 Channels.GetPolygonGroupMaterialSlotNames()[Pair.Value]=Slot;
-                Out->GetStaticMaterials().Add(FStaticMaterial(Resolve(Pair.Key),Slot));
+                auto& Material=Out->GetStaticMaterials().Emplace_GetRef(Resolve(Pair.Key),Slot);
+                // Runtime fast builds skip UV density analysis. Tri maps 150 cm per UV.
+                Material.UVChannelData=FMeshUVChannelInfo(150.f);
             }
             UStaticMesh::FBuildMeshDescriptionsParams Params;
             Params.bAllowCpuAccess=true;

@@ -4,6 +4,7 @@
 #include "HomesteadStorage.h"
 #include "BasinAnimal.h"
 #include "EclipseBasin.h"
+#include "FarmGlazing.h"
 #include "FarmGameMode.h"
 #include "FarmPlayerController.h"
 #include "ExpeditionLoadout.h"
@@ -121,8 +122,16 @@ void AFarmGameMode::StartPlay()
 #endif
         if (auto* Local = Cast<AFarmPlayerController>(PC))
         {
-            Local->Basin = GetWorld()->SpawnActor<AEclipseBasin>(AEclipseBasin::Origin, FRotator::ZeroRotator);
-            Local->TowerSerpent=ATowerSerpent::Install(GetWorld());
+            Local->PrepareRegion([](AFarmPlayerController& Player)
+            {
+                Player.Basin=Player.GetWorld()->SpawnActor<AEclipseBasin>(AEclipseBasin::Origin, FRotator::ZeroRotator);
+                if (auto* Windows=Player.GetWorld()->GetSubsystem<UFarmWindowSystem>())
+                    Windows->RegisterBasinSkylights(Player.Basin);
+            });
+            Local->PrepareRegion([](AFarmPlayerController& Player)
+            {
+                Player.TowerSerpent=ATowerSerpent::Install(Player.GetWorld());
+            });
             Local->RegisterRover(AGreylineRover::Install(GetWorld(),bEstate));
         }
     }

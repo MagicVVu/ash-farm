@@ -56,6 +56,7 @@ public:
     float SightAlpha() const { return FMath::SmoothStep(0.f,1.f,SightProgress); }
 
 private:
+    friend class AFarmPlayerController;
     friend class FFarmVRRigTest;
     friend struct FFarmVRStationProbe;
     void InstallStationSigns();
@@ -104,6 +105,14 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> LeftHand;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> RightHand;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Grip;
+    UPROPERTY() TObjectPtr<USceneComponent> Stowed;
+    int32 AttachedSlot=INDEX_NONE;
+    FFarmReload ReloadPose;
+    float LastService=0.f;
+    bool bLeftPosed=false, bRightPosed=false;
+    FName ProvisionModel;
+    bool bBottleOpen=false;
+    int32 LabelCount=0;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Support;
     UPROPERTY() TArray<TObjectPtr<USceneComponent>> Reticles;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Provision;

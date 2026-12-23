@@ -7,6 +7,7 @@
 #include "FarmGlazing.generated.h"
 
 struct FFarmWindowScene;
+class AEclipseBasin;
 
 /** One ledger per play world. A facade is resident only while its street is visible. */
 UCLASS()
@@ -20,6 +21,7 @@ public:
     virtual TStatId GetStatId() const override;
 
     void AddPane(AActor* Owner, FVector Center, FVector Across, FVector Up, bool bSolid);
+    void RegisterBasinSkylights(AEclipseBasin* Basin);
 
     /** First intact light along a segment, with opaque world geometry occluding the hit. */
     UFUNCTION(BlueprintCallable, Category="Farm|Glazing")

@@ -58,6 +58,7 @@ struct FCityInteriorScene
         File << N << Total;
         if (!N || N>10000 || Total>100000 || 12+uint64(N)*56+uint64(Total)*28!=uint64(Bytes.Num())) return false;
         Buildings.Reserve(N);
+        Addresses.Reserve(Total);
         for (uint32 I=0;I<N;++I)
         {
             if (File.TotalSize()-File.Tell()<56) return false;
@@ -74,6 +75,7 @@ struct FCityInteriorScene
             B.Rotation=FRotator(0,Yaw,0).Quaternion();
             B.Kind=Kind;
             B.Style=Style;
+            B.Stops.Reserve(Count);
             for (int32 J=0;J<Count;++J)
             {
                 float X,Y,Z,D,W,H;

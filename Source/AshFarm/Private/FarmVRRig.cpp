@@ -222,14 +222,19 @@ void UFarmVRRig::BuildHands()
     RightHand = Item(Right, TEXT("RestR"));
     LeftHand->SetRelativeTransform(RelaxedWrist(true));
     RightHand->SetRelativeTransform(RelaxedWrist(false));
-    // Keep the gun at the grip position but use the Touch aim orientation.
-    Grip = Item(Aim, TEXT("GripR"));
+    // A stationary branch keeps unused meshes out of controller and HMD
+    // transform propagation and late update, while retaining normal teardown.
+    Stowed=NewObject<USceneComponent>(Player);
+    Stowed->SetupAttachment(this);
+    Stowed->SetAbsolute(true,true,true);
+    Stowed->RegisterComponent();
+    Grip = Item(Stowed, TEXT("GripR"));
     Provision=Mesh(Grip,TEXT("/Engine/BasicShapes/Cube.Cube"));
     Support = Item(Grip,TEXT("SupportL"));
-    for (const auto& Gun : FieldWeapons::List) Weapons.Add(Item(Grip,Gun.Asset));
+    for (const auto& Gun : FieldWeapons::List) Weapons.Add(Item(Stowed,Gun.Asset));
     Payloads.Add(nullptr);
     for (const TCHAR* Name : {TEXT("Mag"), TEXT("RocketRound"), TEXT("Cell"), TEXT("EagleMag")})
-        Payloads.Add(Item(Grip,Name));
+        Payloads.Add(Item(Stowed,Name));
     Flash = Item(Grip, TEXT("Flash"));
 
     Beam = Mesh(this, TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -245,7 +250,7 @@ void UFarmVRRig::BuildHands()
     for (int32 I=1; I<Weapons.Num(); ++I)
     {
         const FString Name = FString(FieldWeapons::List[I].Asset) + TEXT("Sight");
-        auto* Lens = Item(Grip,*Name);
+        auto* Lens = Item(Stowed,*Name);
         Lens->SetRelativeLocation(FFarmWeaponMotion::Profile(EFieldWeapon(I)).Sight);
         Reticles.Add(Lens);
     }
@@ -294,6 +299,7 @@ void UFarmVRRig::HandMessage(const FString& Message)
     if (Message!=LastMessage)
     {
         LastMessage=Message;
+        LabelCount=0;
         HandLabel->SetText(FText::FromString(Message));
     }
     HandTime=1.65f;
@@ -311,8 +317,6 @@ void UFarmVRRig::UpdateHands(bool bLeft, bool bRight)
         Result.Blend(A,B,T);
         return Result;
     };
-    const auto LeftPose = Blend(RelaxedWrist(true)*Left->GetComponentTransform(), Hands.Left*Head, Hands.Weight);
-    const auto RightPose = Blend(RelaxedWrist(false)*Right->GetComponentTransform(), Hands.Right*Head, Hands.Weight);
     const int32 Slot = bRight && Kit && !Gesture.Active() ? Motion.Visible : INDEX_NONE;
     const bool Armed = Slot != INDEX_NONE;
     const bool Eating = !Gesture.Provision().IsNone();
@@ -320,20 +324,47 @@ void UFarmVRRig::UpdateHands(bool bLeft, bool bRight)
         CanPoint() && !bSeatedDriver && !PC->IsJetpackActive() && Placement.IsNone()));
     if (Holding)
     {
-        CitySupplyArt::InHand(Provision,Eating ? Gesture.Provision() : Kit->GetHeldItem(),Gesture.BottleOpen());
+        const FName Item=Eating ? Gesture.Provision() : Kit->GetHeldItem();
+        const bool Open=Gesture.BottleOpen();
+        if (ProvisionModel!=Item || bBottleOpen!=Open)
+        {
+            CitySupplyArt::InHand(Provision,Item,Open);
+            ProvisionModel=Item;
+            bBottleOpen=Open;
+            LabelCount=0;
+        }
         if (!Eating)
-            if (const auto* Food=FCitySupplyInfo::FindFood(Kit->GetHeldItem()))
+        {
+            if (LabelCount==Kit->GetHeldCount()) HandTime=1.65f;
+            else if (const auto* Food=FCitySupplyInfo::FindFood(Item))
+            {
                 HandMessage(FString::Printf(TEXT("%s x%d    A  %s    B  Pack"),Food->Label,Kit->GetHeldCount(),
                     Food->Id=="Water"?TEXT("Drink"):TEXT("Eat")));
+                LabelCount=Kit->GetHeldCount();
+            }
+        }
     }
     Provision->SetVisibility(Holding);
-    HandLabel->SetVisibility(!Eating && HandTime>0.f && CanPoint() && !bSeatedDriver && !PC->IsJetpackActive(),true);
-    RightHand->SetVisibility(bRight && !Armed && !Holding);
-    RightHand->SetWorldTransform(RightPose);
+    const bool ShowLabel=!Eating && HandTime>0.f && CanPoint() && !bSeatedDriver && !PC->IsJetpackActive();
+    if (HandLabel->IsVisible()!=ShowLabel) HandLabel->SetVisibility(ShowLabel,true);
+    const bool ShowRight=bRight && !Armed && !Holding;
+    RightHand->SetVisibility(ShowRight);
+    // At rest the controller already supplies the exact wrist transform.
+    if (ShowRight && Hands.Weight>0.f)
+    {
+        RightHand->SetWorldTransform(Blend(RelaxedWrist(false)*Right->GetComponentTransform(),Hands.Right*Head,Hands.Weight));
+        bRightPosed=true;
+    }
+    else if (bRightPosed)
+    {
+        RightHand->SetRelativeTransform(RelaxedWrist(false));
+        bRightPosed=false;
+    }
     Grip->SetVisibility(Armed || Holding);
     // Transfer late update to the head during ADS. Applying a second tracked
     // controller delta here would drag the sight away from the eye.
     USceneComponent* Parent = SightProgress>0.f || Eating ? static_cast<USceneComponent*>(Eyes.Get()) : Aim.Get();
+    if (!Armed && !Holding) Parent=Stowed;
     if (Grip->GetAttachParent()!=Parent)
         Grip->AttachToComponent(Parent,FAttachmentTransformRules::KeepWorldTransform);
     if (Holding)
@@ -343,7 +374,14 @@ void UFarmVRRig::UpdateHands(bool bLeft, bool bRight)
     const auto Weapon = Armed ? EFieldWeapon(Slot) : EFieldWeapon::Knife;
     const auto& Gun = FFarmWeaponMotion::Profile(Weapon);
     const float Service = Armed && Weapon==Kit->GetWeapon() ? Kit->GetServiceProgress() : 0.f;
-    const auto Reload = FFarmReload::Sample(Weapon,Service);
+    // The loaded magazine/cell keeps the same local pose between reloads.
+    const bool ServiceChanged=Slot!=AttachedSlot || Service!=LastService;
+    if (ServiceChanged)
+    {
+        ReloadPose=FFarmReload::Sample(Weapon,Service);
+        LastService=Service;
+    }
+    const auto& Reload=ReloadPose;
     const float Raise = SightAlpha();
     if (Armed)
     {
@@ -353,24 +391,59 @@ void UFarmVRRig::UpdateHands(bool bLeft, bool bRight)
             Base = Blend(Base,FTransform(FVector(40,15,-19))*Head,Reload.Reach);
         Grip->SetWorldTransform(Motion.Offset(Raise)*Reload.Grip*Base);
     }
-    for (int32 I=0; I<Weapons.Num(); ++I)
+    if (Slot!=AttachedSlot)
     {
-        Weapons[I]->SetVisibility(I==Slot);
-        if (I==0) continue;
-        const bool SightVisible = I==Slot && bSighted && Raise>.95f && Motion.Raised>=.99f;
-        Reticles[I]->SetVisibility(SightVisible);
-        Payloads[I]->SetVisibility(I==Slot && Reload.bVisible);
-        if (I==Slot) Payloads[I]->SetRelativeTransform(Reload.Payload);
+        auto Attach=[this](int32 Index,USceneComponent* Root,bool Active)
+        {
+            if (Index==INDEX_NONE) return;
+            Weapons[Index]->AttachToComponent(Root,FAttachmentTransformRules::KeepRelativeTransform);
+            Weapons[Index]->SetVisibility(Active);
+            if (Index==0) return;
+            Reticles[Index]->AttachToComponent(Root,FAttachmentTransformRules::KeepRelativeTransform);
+            Payloads[Index]->AttachToComponent(Root,FAttachmentTransformRules::KeepRelativeTransform);
+            if (!Active)
+            {
+                Reticles[Index]->SetVisibility(false);
+                Payloads[Index]->SetVisibility(false);
+            }
+        };
+        Attach(AttachedSlot,Stowed,false);
+        Attach(Slot,Grip,true);
+        AttachedSlot=Slot;
+    }
+    if (Slot>0)
+    {
+        Reticles[Slot]->SetVisibility(bSighted && Raise>.95f && Motion.Raised>=.99f);
+        if (ServiceChanged)
+        {
+            Payloads[Slot]->SetVisibility(Reload.bVisible);
+            if (Reload.bVisible) Payloads[Slot]->SetRelativeTransform(Reload.Payload);
+        }
     }
     const float Brace = Armed && Gun.SupportX>0.f ? Raise : 0.f;
     const float Assist = FMath::Max(Brace,Reload.Reach);
     LeftHand->SetVisibility(bLeft && Assist<.7f);
     Support->SetVisibility(bLeft && Assist>=.7f);
-    const auto Target = Blend(FTransform(FVector(Gun.SupportX,0,0)),Reload.Left,Reload.Reach);
-    const FTransform CuffToPalm(FVector(8,0,0));
-    const auto Palm = Blend(CuffToPalm*LeftPose,Target*Grip->GetComponentTransform(),Assist);
-    if (Assist>=.7f) Support->SetWorldTransform(Palm);
-    else LeftHand->SetWorldTransform(CuffToPalm.Inverse()*Palm);
+    if (bLeft && Assist>=1.f)
+    {
+        // Already parented to Grip. Full support needs no world-space blend.
+        Support->SetRelativeTransform(Blend(FTransform(FVector(Gun.SupportX,0,0)),Reload.Left,Reload.Reach));
+    }
+    else if (bLeft && (Assist>0.f || Hands.Weight>0.f))
+    {
+        const auto LeftPose=Blend(RelaxedWrist(true)*Left->GetComponentTransform(),Hands.Left*Head,Hands.Weight);
+        const auto Target = Blend(FTransform(FVector(Gun.SupportX,0,0)),Reload.Left,Reload.Reach);
+        const FTransform CuffToPalm(FVector(8,0,0));
+        const auto Palm = Blend(CuffToPalm*LeftPose,Target*Grip->GetComponentTransform(),Assist);
+        if (Assist>=.7f) Support->SetWorldTransform(Palm);
+        else LeftHand->SetWorldTransform(CuffToPalm.Inverse()*Palm);
+        bLeftPosed=true;
+    }
+    else if (bLeftPosed)
+    {
+        LeftHand->SetRelativeTransform(RelaxedWrist(true));
+        bLeftPosed=false;
+    }
     Flash->SetVisibility(Armed && Motion.Age < .046f && Weapon!=EFieldWeapon::Knife);
     if (Flash->IsVisible()) Flash->SetRelativeLocation(Gun.Muzzle);
 }

@@ -13,6 +13,7 @@
 #include "PlantBase.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/StaticMesh.h"
@@ -60,6 +61,7 @@ struct FKit
     AActor* Owner;
     TMap<FString,UInstancedStaticMeshComponent*> Groups;
     bool bStructural;
+    bool bCampusWide=false;
     explicit FKit(AActor* In,bool bCastStructuralShadows=false):Owner(In),bStructural(bCastStructuralShadows) {}
     FKit(const FKit&)=delete;
     FKit& operator=(const FKit&)=delete;
@@ -69,7 +71,11 @@ struct FKit
         // All transforms are local. Register the completed batches once, so the
         // renderer, physics and navigation never see a partially built facade.
         for (const auto& Pair:Groups)
+        {
+            if (auto* Tree=Cast<UHierarchicalInstancedStaticMeshComponent>(Pair.Value))
+                Tree->BuildTreeIfOutdated(false,true);
             Pair.Value->RegisterComponent();
+        }
     }
 
     UInstancedStaticMeshComponent* Batch(const FString& Mat,bool Round=false,bool Solid=false,UStaticMesh* Crop=nullptr)
@@ -78,7 +84,16 @@ struct FKit
         auto*& Part=Groups.FindOrAdd(Key);
         if (!Part)
         {
-            Part=NewObject<UInstancedStaticMeshComponent>(Owner);
+            // The two campus-wide decoration batches span both ends of the
+            // farm. Cull invisible clusters in stereo, keeping all instances.
+            if (PLATFORM_ANDROID && bCampusWide && !Solid && !Crop && Mat!=TEXT("glass"))
+            {
+                auto* Tree=NewObject<UHierarchicalInstancedStaticMeshComponent>(Owner);
+                Tree->bAutoRebuildTreeOnInstanceChanges=false;
+                Tree->bEnableDensityScaling=false;
+                Part=Tree;
+            }
+            else Part=NewObject<UInstancedStaticMeshComponent>(Owner);
             Part->SetupAttachment(Owner->GetRootComponent());
             Part->SetStaticMesh(Crop?Crop:LoadObject<UStaticMesh>(nullptr,Round?
                 TEXT("/Engine/BasicShapes/Cylinder.Cylinder"):TEXT("/Engine/BasicShapes/Cube.Cube")));
@@ -986,8 +1001,17 @@ static void Lift(UWorld* W,FVector At,bool Up,bool IsEast=false,bool Research=fa
 // also exist in the classic farm, which has no stations.
 static bool HasLift(UWorld* World, FName Tag, const FVector& At)
 {
+    // The open VR panel polls the same stop each frame. Revalidate the marker
+    // across travel and PIE worlds, and never cache a miss during construction.
+    static TWeakObjectPtr<AActor> LastLift;
+    if (const auto* Lift = LastLift.Get(); Lift && Lift->GetWorld() == World &&
+        Lift->ActorHasTag(Tag) && Lift->GetActorLocation().Equals(At,2.)) return true;
     for (TActorIterator<AActor> It(World); It; ++It)
-        if (It->ActorHasTag(Tag) && It->GetActorLocation().Equals(At,2.)) return true;
+        if (It->ActorHasTag(Tag) && It->GetActorLocation().Equals(At,2.))
+        {
+            LastLift = *It;
+            return true;
+        }
     return false;
 }
 
@@ -1520,7 +1544,9 @@ static void Specimen(UWorld* W,int N)
     Bubbles->SetCastShadow(false);
     Bubbles->SetVisibleInRayTracing(false);
     constexpr int Count=144;
-    for(int I=0;I<Count;++I) Bubbles->AddInstance(FTransform(FQuat::Identity,FVector::ZeroVector,FVector(.001)));
+    TArray<FTransform> Transforms;
+    Transforms.Init(FTransform(FQuat::Identity,FVector::ZeroVector,FVector(.001)),Count);
+    Bubbles->AddInstances(Transforms,false,false,false);
     Bubbles->RegisterComponent();
     auto* Glow=NewObject<UPointLightComponent>(Host);
     Glow->SetupAttachment(Host->GetRootComponent());
@@ -1531,16 +1557,22 @@ static void Specimen(UWorld* W,int N)
     Glow->RegisterComponent();
     FTimerHandle Pulse;
     const TWeakObjectPtr<UStaticMeshComponent> Fin=Tail;
-    W->GetTimerManager().SetTimer(Pulse,FTimerDelegate::CreateWeakLambda(Host,[Body,Fin,Bubbles,Glow]()
+    // Absolute game time is identical for all timer catch-up calls in one frame.
+    FTimerManagerTimerParameters Timing;
+    Timing.bLoop=true;
+    Timing.bMaxOncePerFrame=true;
+    W->GetTimerManager().SetTimer(Pulse,FTimerDelegate::CreateWeakLambda(Host,
+        [Body,Fin,Bubbles,Glow,Transforms=MoveTemp(Transforms)]() mutable
     {
         if(!IsValid(Body) || !Fin.IsValid()) return;
         const double T=Body->GetWorld()->GetTimeSeconds();
         const double Sway=FMath::Sin(T*.81);
+        const double Breath=FMath::Sin(2.1*T);
         const FVector Offset=P(4*FMath::Cos(T*.63),6*Sway,14*FMath::Sin(T*1.13));
         Body->SetRelativeLocationAndRotation(Offset,FRotator(1.4*Sway,4*Sway,0));
-        Body->SetRelativeScale3D(FVector(1+.013*FMath::Sin(2.1*T),1+.017*FMath::Sin(2.1*T),1));
+        Body->SetRelativeScale3D(FVector(1+.013*Breath,1+.017*Breath,1));
         Fin->SetRelativeLocationAndRotation(Offset,FRotator(2*Sway,4*Sway+9*FMath::Sin(T*1.52-.9),2*Sway));
-        Glow->SetIntensity(6100+1750*FMath::Sin(2.1*T));
+        Glow->SetIntensity(6100+1750*Breath);
         for(int I=0;I<Count;++I)
         {
             const double H=FMath::Fmod(I*137.+T*(39+I%23*3),1190.);
@@ -1548,9 +1580,10 @@ static void Specimen(UWorld* W,int N)
             const double R=145.+I%7*9;
             const FVector Pos=P(R*FMath::Sin(A)-15,R*FMath::Cos(A)+55,H-439);
             const double Size=(.025+.009*(I%6))*FMath::Min(1.,FMath::Min(H,1190.-H)/48.);
-            Bubbles->UpdateInstanceTransform(I,FTransform(FQuat::Identity,Pos,FVector(Size)),false,I==Count-1,true);
+            Transforms[I]=FTransform(FQuat::Identity,Pos,FVector(Size));
         }
-    }),1.f/30,true);
+        Bubbles->BatchUpdateInstancesTransforms(0,Transforms,false,true,true);
+    }),1.f/30,Timing);
 }
 
 static void ResearchDeck(UWorld* W,int N,int I)
@@ -1741,6 +1774,7 @@ static void EastBuildings(UWorld* W)
 static void Campus(UWorld* W)
 {
     FKit K(Assembly(W));
+    K.bCampusWide=true;
     for (int D:{-1,1})
     {
         Windmill(W,D*3530);
@@ -1992,6 +2026,7 @@ static void Mill(UWorld* W)
 static void Groundwork(UWorld* World)
 {
     FKit K(Assembly(World));
+    K.bCampusWide=true;
     FRandomStream R(71235);
     auto Rand=[&](float A,float B){ return R.FRandRange(A,B); };
     auto Patch=[&](const char* M,double E,double N,double Z,double W,double L,double H,double Yaw)

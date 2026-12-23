@@ -92,8 +92,10 @@ struct FCitySupplyScene
     TMap<FIntVector,FDisplay> Visible;
     TMap<FIntPoint,TArray<FSpot>> Streets;
     TArray<FSpot> Upstairs;
+    TSet<TWeakObjectPtr<AActor>> FloorOwners;
     FVector Last=FVector::ZeroVector;
     bool Dirty=true;
+    bool Animating=false;
 
     static FIntPoint Cell(FVector P)
     {
@@ -210,6 +212,8 @@ struct FCitySupplyScene
 
     void Animate(float Seconds)
     {
+        if (!Animating) return;
+        Animating=false;
         for (auto& Pair:Visible)
         {
             auto& Display=Pair.Value;
@@ -217,7 +221,8 @@ struct FCitySupplyScene
             if (!Storage || !Storage->Moving()) continue;
             Storage->Progress=FMath::Clamp(Storage->Progress+(Storage->Open?1.f:-1.f)*Seconds/.38f,0.f,1.f);
             Storage->Position(Display.Item.Get());
-            if (!Storage->Open && !Storage->Moving())
+            if (Storage->Moving()) Animating=true;
+            else if (!Storage->Open)
             {
                 if (auto* Item=Display.Item.Get()) Item->Destroy();
                 Display.Item.Reset();
@@ -227,7 +232,16 @@ struct FCitySupplyScene
 
     void Stream(UWorld* World,const FVector& Player)
     {
-        Dirty|=Upstairs.RemoveAllSwap([](const FSpot& Spot){return !Spot.Floor.IsValid();})>0;
+        // One streamed floor may own dozens of drawers and loose items.
+        // Check its lifetime once, still cleaning up on the exact unload frame.
+        bool Unloaded=false;
+        for (auto It=FloorOwners.CreateIterator();It;++It)
+            if (!(*It).IsValid()) { It.RemoveCurrent(); Unloaded=true; }
+        if (Unloaded)
+        {
+            Upstairs.RemoveAllSwap([](const FSpot& Spot){return !Spot.Floor.IsValid();});
+            Dirty=true;
+        }
         if (!Dirty && FVector::DistSquared(Player,Last)<3600.) return;
         Last=Player;
         Dirty=false;
@@ -253,6 +267,7 @@ struct FCitySupplyScene
     {
         auto& Storage=*Display.Storage;
         if (Storage.Moving()) return;
+        Animating=true;
         Storage.Open=!Storage.Open;
         auto PlayFront=[World](const FStorageMotion& Part, float Gain)
         {
@@ -300,6 +315,7 @@ struct FCitySupplyScene
         const FVector Camera=Eye;
         if (Aim) Eye=Aim->GetLocation();
         const FVector Dir=Aim ? Aim->GetRotation().GetForwardVector() : Rotation.Vector();
+        const FVector PlayerPosition=Pawn->GetActorLocation();
         double Best=PC.IsFirstPerson()?300.:650.;
         FDisplay* Result=nullptr;
         for (auto& Pair:Visible)
@@ -307,7 +323,7 @@ struct FCitySupplyScene
             auto& Display=Pair.Value;
             auto Test=[&](const FTransform& Pose,FVector Extent,bool Panel)
             {
-                if (FVector::DistSquared(Pose.GetLocation(),Pawn->GetActorLocation())>FMath::Square(250.)) return;
+                if (FVector::DistSquared(Pose.GetLocation(),PlayerPosition)>FMath::Square(250.)) return;
                 const FVector Start=Pose.InverseTransformPosition(Eye);
                 FVector Hit,Normal;
                 float Time;
@@ -320,6 +336,9 @@ struct FCitySupplyScene
             };
             if (const auto* Storage=Display.Storage.Get())
             {
+                // Open trays can move into range even when the closed face is out of reach.
+                if (!Storage->Open && Storage->Progress<=0 &&
+                    FVector::DistSquared(Storage->Closed.GetLocation(),PlayerPosition)>FMath::Square(250.)) continue;
                 if (Storage->Closed.InverseTransformPosition(Eye).X>=0) continue;
                 const auto Size=Storage->Front.Size;
                 // Both the recess and the moving face remain usable after opening.
@@ -402,6 +421,7 @@ void UCitySupplies::Tick(float Seconds)
 void UCitySupplies::Place(AActor* Floor,const FTransform& Pose,ECitySupply Kind,int32 Quantity)
 {
     if (!Scene || !IsValid(Floor) || Quantity<=0) return;
+    Scene->FloorOwners.Add(Floor);
     Scene->Upstairs.Add(FCitySupplyScene::FSpot{Pose,Kind,Quantity,false,Floor,{}});
     Scene->Dirty=true;
 }
@@ -410,6 +430,7 @@ void UCitySupplies::PlaceStorage(AActor* Owner,const FTransform& Pose,FVector2D 
     ECitySupply Kind,int32 Count,UStaticMeshComponent* ExistingFront)
 {
     if (!Scene || !IsValid(Owner) || Count<0) return;
+    Scene->FloorOwners.Add(Owner);
     Scene->Upstairs.Add(FCitySupplyScene::FSpot{Pose,Kind,Count,false,Owner,{Size,Door,ExistingFront}});
     Scene->Dirty=true;
 }

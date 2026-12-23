@@ -209,11 +209,13 @@ bool UFarmVRRig::UpdateRay(bool bTracked, bool bPressed, bool bReleased)
             SetPanel(false);
             return false;
         }
-        if (bPoint && IsHandClear(From))
+        if (bPoint)
         {
+            // Reject rays outside the panel before tracing for occlusion.
             Hit = PanelHit(*Screen, From, Forward);
             FHitResult Glass;
-            if (Hit.bBlockingHit && (GetWorld()->LineTraceTestByChannel(From, Hit.ImpactPoint, ECC_Visibility,
+            if (Hit.bBlockingHit && (!IsHandClear(From) ||
+                GetWorld()->LineTraceTestByChannel(From, Hit.ImpactPoint, ECC_Visibility,
                 FCollisionQueryParams(SCENE_QUERY_STAT(FarmVRPanelOcclusion), true, Player.Get())) ||
                 FarmVR::IntactPane(GetWorld(), From, Hit.ImpactPoint, Glass)))
                 Hit = FHitResult();
@@ -254,7 +256,7 @@ bool UFarmVRRig::UpdateRay(bool bTracked, bool bPressed, bool bReleased)
         // controller happens to point at an item, lift or terminal.
         bAttack = true;
     }
-    else if (bPoint && CanPoint() && IsHandClear(From))
+    else if (Placement.IsNone() && bPoint && CanPoint() && IsHandClear(From))
     {
         auto* Supplies = GetWorld()->GetSubsystem<UCitySupplies>();
         const FTransform Pose = Aim->GetComponentTransform();
@@ -288,12 +290,12 @@ bool UFarmVRRig::UpdateRay(bool bTracked, bool bPressed, bool bReleased)
     Tip->SetVisibility(bPointer && Hit.bBlockingHit);
     if (!bPointer) return bAttack;
     const double Distance = Hit.bBlockingHit ? Hit.Distance : (bOpen ? 110. : 170.);
-    Beam->SetWorldLocationAndRotation(From + Forward*(Distance*.5), Forward.Rotation());
-    Beam->SetWorldScale3D(FVector(Distance*.01, .0014, .0014));
+    Beam->SetWorldTransform(FTransform(Forward.Rotation(),From + Forward*(Distance*.5),
+        FVector(Distance*.01,.0014,.0014)));
     if (Hit.bBlockingHit)
     {
-        Tip->SetWorldLocation(Hit.ImpactPoint - Forward*.5);
-        Tip->SetWorldScale3D(FVector(FMath::Clamp(Distance*.00011, .011, .034)));
+        Tip->SetWorldTransform(FTransform(Tip->GetComponentQuat(),Hit.ImpactPoint - Forward*.5,
+            FVector(FMath::Clamp(Distance*.00011,.011,.034))));
     }
     return false;
 }

@@ -316,6 +316,12 @@ FVector Build(AActor* Item,ECitySupply Kind)
     return Attach(Item,Model(Kind),Kind==ECitySupply::Rifle || Kind==ECitySupply::Laser);
 }
 
+UStaticMesh* WarmFood(int32 Slot)
+{
+    ECitySupply Kind;
+    return FCitySupplyInfo::FindFood(FCitySupplyInfo::Food(Slot).Id,&Kind) ? Model(Kind) : nullptr;
+}
+
 void InHand(UStaticMeshComponent* Part,FName Id,bool bOpenBottle)
 {
     ECitySupply Kind;

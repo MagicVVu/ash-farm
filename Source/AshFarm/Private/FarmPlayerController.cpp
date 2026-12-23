@@ -103,8 +103,11 @@ void AFarmPlayerController::BeginPlay()
     // PIE can attach stereo after BeginPlay. Never opt a flat viewport into VR.
     bAwaitingStereo = UFarmVRRig::MayStart(*this);
     bStereoOnly = bAwaitingStereo && PLATFORM_ANDROID;
-    if (bAwaitingStereo && TryStartVR()) return;
-    CreateDesktopTerminal();
+    if (!bAwaitingStereo || !TryStartVR()) CreateDesktopTerminal();
+    if (UGameplayStatics::GetCurrentLevelName(this,true)==TEXT("Main") &&
+        (GetWorld()->WorldType==EWorldType::Game || VRRig || bAwaitingStereo) &&
+        !IsRunningCommandlet() && !IsRunningDedicatedServer())
+        StartArrival();
 }
 
 void AFarmPlayerController::CreateDesktopTerminal()
@@ -131,6 +134,7 @@ void AFarmPlayerController::OnPossess(APawn* InPawn)
 
 void AFarmPlayerController::OnUnPossess()
 {
+    RemoveArrival();
     CloseKit();
     if (VRRig) bAwaitingStereo = true;
     StopVR();
@@ -1179,6 +1183,7 @@ void AFarmPlayerController::Tick(float DeltaSeconds)
         if (bStereoOnly) return;
         if (GetWorld()->GetRealTimeSeconds() > 10.) bAwaitingStereo = false;
     }
+    if (Arrival && TickArrival()) return;
     if (VRRig)
     {
         if (!VRRig->Step(DeltaSeconds, bStereoOnly))
@@ -1308,6 +1313,7 @@ void AFarmPlayerController::Tick(float DeltaSeconds)
 
 void AFarmPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    RemoveArrival();
     StopVR();
     CloseKit();
     if (MountGhost) CancelBuildMode();

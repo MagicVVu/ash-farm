@@ -35,11 +35,23 @@ struct FBatch
     TWeakObjectPtr<FBatchedMesh> Mesh;
     TArray<int32> Keys;
     TArray<FTransform> Pending;
+    // Adjacent panes in the schedule usually belong to one facade. Reject
+    // whole runs before asking the ISM for individual instance transforms.
+    static constexpr int32 RunSize=16;
+    TArray<FBox> Runs;
 
     void Queue(const FTransform& T,int32 Key=INDEX_NONE)
     {
         Pending.Add(T);
         if (Key!=INDEX_NONE) Keys.Add(Key);
+    }
+
+    void QueueCityPane(const FTransform& T,int32 Key,const FVector& Half)
+    {
+        if (Keys.Num()%RunSize==0) Runs.Emplace(ForceInit);
+        Runs.Last()+=T.GetLocation()-Half;
+        Runs.Last()+=T.GetLocation()+Half;
+        Queue(T,Key);
     }
 };
 
@@ -107,7 +119,7 @@ struct FFarmWindowScene
     TSet<TWeakObjectPtr<UPrimitiveComponent>> Skylights;
     FVector LastEye=FVector::ZeroVector;
     int32 NextKey=0;
-    bool bReady=false, bStarted=false, bPlaced=false;
+    bool bReady=false, bStarted=false, bPlaced=false, bHasRoofLights=false;
 
     void Flush(FPanelSet& Set)
     {
@@ -142,10 +154,12 @@ struct FFarmWindowScene
                 // Keep the full hit-test and collision range even on a headset.
                 else if (PLATFORM_ANDROID) Mesh->SetCullDistances(3300,4500);
                 else Mesh->SetCullDistances(16000,DistrictDrawCm);
-                Mesh->RegisterComponent();
                 Batch.Mesh=Mesh;
             }
+            // Register the initial batch with its instances already present.
+            // Subsequent fractures append to the existing component.
             Mesh->AddInstances(Batch.Pending,false,false,false);
+            if (!Mesh->IsRegistered()) Mesh->RegisterComponent();
             Batch.Pending.Empty();
         }
     }
@@ -180,7 +194,7 @@ struct FFarmWindowScene
         }
     }
 
-    void Build(FPanelSet& Set,const FEntry& Entry,bool bBlinds,bool bIncludeFrame=true)
+    void Build(FPanelSet& Set,const FEntry& Entry,bool bBlinds,bool bCity=false)
     {
         const FOpening& Row=Entry.Opening;
         // Only the close-range pass needs the individual blades and lift
@@ -219,19 +233,23 @@ struct FFarmWindowScene
         const FQuat Rotation=FRotationMatrix::MakeFromXY(U,V).ToQuat();
         const int32 Cols=Row.Columns,Rows=Row.Rows;
         const double W=U.Size()/Cols,H=V.Size()/Rows;
+        const bool bPeak=Row.Kind==1;
+        const bool bFrame=Row.Kind<=5;
+        const double Trim=bFrame && !bPeak ? .935 : 1.;
+        const EPart Part=bPeak ? Peak : Row.Kind==5 ? RoofLight : (Row.Finish&128) ? Solid :
+            (Row.Finish%4==1 ? Smoke : Clear);
+        // A full untrimmed rectangle, including a margin for ISM float storage,
+        // also encloses the smaller triangular panes and the inset glass.
+        const FVector Half=Rotation.GetAxisX().GetAbs()*(W*.5)+Rotation.GetAxisY().GetAbs()*(H*.5)+FVector(1.);
         for (int32 Y=0;Y<Rows;++Y) for (int32 X=0;X<Cols;++X)
         {
             const FVector At=Center+U*((X+.5)/Cols-.5)+V*((Y+.5)/Rows-.5);
-            const bool bPeak=Row.Kind==1;
-            const bool bFrame=Row.Kind<=5;
-            if (bFrame && bIncludeFrame)
+            if (bFrame && (!bCity || !PLATFORM_ANDROID))
                 Set.Parts[bPeak ? PeakFrame : Frame].Queue(FTransform(Rotation,At,FVector(W/100,H/100,1)));
             const int32 Key=Entry.First+Y*Cols+X;
-            const double Trim=bFrame && !bPeak ? .935 : 1.;
             const FTransform Transform(Rotation,At,FVector(W*Trim/100,H*Trim/100,bPeak ? 1. : .012));
-            const EPart Part=bPeak ? Peak : Row.Kind==5 ? RoofLight : (Row.Finish&128) ? Solid :
-                (Row.Finish%4==1 ? Smoke : Clear);
             if (Broken.Contains(Key)) Fracture(Set,Transform,Key,bPeak);
+            else if (bCity) Set.Parts[Part].QueueCityPane(Transform,Key,Half);
             else Set.Parts[Part].Queue(Transform,Key);
         }
     }
@@ -268,6 +286,24 @@ struct FFarmWindowScene
         }
     }
 
+    void BindSkylights(AEclipseBasin* Basin)
+    {
+        // Before the schedule loads the original glass must stay visible.
+        // Read() handles existing actors, while delayed spawns call us directly.
+        if (!bHasRoofLights || !IsValid(Basin) || Basin->GetWorld()!=World) return;
+        TInlineComponentArray<UStaticMeshComponent*> Components(Basin);
+        for (auto* Part:Components)
+        {
+            const UStaticMesh* Asset=Part->GetStaticMesh();
+            if (!Asset || (Asset->GetFName()!=TEXT("SM_TideHouse") &&
+                           Asset->GetFName()!=TEXT("SM_FluxHouse")) || Skylights.Contains(Part)) continue;
+            const int32 Slot=Part->GetMaterialIndex(TEXT("glass"));
+            if (Slot==INDEX_NONE) continue;
+            Part->SetMaterial(Slot,Vacant);
+            Skylights.Add(Part);
+        }
+    }
+
     bool Read()
     {
         TArray<uint8> Bytes;
@@ -284,25 +320,13 @@ struct FFarmWindowScene
             if (Row.Kind>=16) { Station.Add(FEntry{Row,0}); continue; }
             // Older schedules included wall surfaces without pane IDs.
             if (Row.Kind==2 || Row.Kind==3) continue;
+            if (Row.Kind==5) bHasRoofLights=true;
             Grid.FindOrAdd(CellAt(FVector(Row.Center))).Add(FEntry{Row,NextKey});
             NextKey+=Row.Columns*Row.Rows;
         }
         const int32 Before=NextKey;
         StationGlass(Station);
-        for (TActorIterator<AEclipseBasin> It(World);It;++It)
-        {
-            TInlineComponentArray<UStaticMeshComponent*> Components(*It);
-            for (auto* Part:Components)
-            {
-                const UStaticMesh* Asset=Part->GetStaticMesh();
-                if (!Asset || (Asset->GetFName()!=TEXT("SM_TideHouse") &&
-                               Asset->GetFName()!=TEXT("SM_FluxHouse"))) continue;
-                const int32 Slot=Part->GetMaterialIndex(TEXT("glass"));
-                if (Slot==INDEX_NONE) continue;
-                Part->SetMaterial(Slot,Vacant);
-                Skylights.Add(Part);
-            }
-        }
+        for (TActorIterator<AEclipseBasin> It(World);It;++It) BindSkylights(*It);
         UE_LOG(LogTemp,Display,TEXT("GLAZING_CLERESTORIES %d"),Skylights.Num());
         UE_LOG(LogTemp,Display,TEXT("GLAZING_SCHEDULE panes=%d farm=%d warehouse=%d sectors=%d"),
                NextKey,Estate.Num(),NextKey-Before,Grid.Num());
@@ -341,7 +365,7 @@ struct FFarmWindowScene
                 FPanelSet& Set=Sets.Add(Cell);
                 // Only streamed city windows omit the separate trim in stereo.
                 // Keep pane IDs, dimensions and the fixed farm/warehouse frames.
-                for (const auto& Entry:*Entries) Build(Set,Entry,bBlinds,!PLATFORM_ANDROID);
+                for (const auto& Entry:*Entries) Build(Set,Entry,bBlinds,true);
                 Flush(Set);
             }
         };
@@ -386,8 +410,16 @@ bool FFarmWindowScene::Trace(FVector Start,FVector End,FHitResult& Wall,bool bPr
             const double Reach=bOwnBox || (Part==RoofLight && bSkylight) ? Best : FMath::Min(Best,Limit);
             if (!Mesh || !FMath::LineBoxIntersection(Mesh->Bounds.GetBox().ExpandBy(1.),Start,Start+D*Reach,D*Reach))
                 continue;
+            const bool bUseRuns=Batch.Keys.Num()>FBatch::RunSize && !Batch.Runs.IsEmpty() &&
+                Mesh->GetComponentTransform().Equals(FTransform::Identity);
             for (int32 I=0;I<Batch.Keys.Num();++I)
             {
+                if (bUseRuns && I%FBatch::RunSize==0 &&
+                    !FMath::LineBoxIntersection(Batch.Runs[I/FBatch::RunSize],Start,Start+D*Reach,D*Reach))
+                {
+                    I+=FBatch::RunSize-1;
+                    continue;
+                }
                 FTransform T;
                 if (!Mesh->GetInstanceTransform(I,T,true)) continue;
                 const FVector N=T.GetRotation().GetAxisZ();
@@ -440,8 +472,19 @@ bool FFarmWindowScene::Trace(FVector Start,FVector End,FHitResult& Wall,bool bPr
     }
     const int32 Key=Batch.Keys[Hit.Index];
     if (!Mesh->RemoveInstance(Hit.Index)) return false;
-    if (Mesh->SupportsRemoveSwap()) Batch.Keys.RemoveAtSwap(Hit.Index,1,EAllowShrinking::No);
-    else Batch.Keys.RemoveAt(Hit.Index);
+    if (Mesh->SupportsRemoveSwap())
+    {
+        // The last pane inherits the broken pane's slot. Union its old run
+        // into the destination so subsequent rays can still reach it.
+        if (!Batch.Runs.IsEmpty() && Hit.Index/FBatch::RunSize!=(Batch.Keys.Num()-1)/FBatch::RunSize)
+            Batch.Runs[Hit.Index/FBatch::RunSize]+=Batch.Runs[(Batch.Keys.Num()-1)/FBatch::RunSize];
+        Batch.Keys.RemoveAtSwap(Hit.Index,1,EAllowShrinking::No);
+    }
+    else
+    {
+        Batch.Keys.RemoveAt(Hit.Index);
+        Batch.Runs.Reset();
+    }
     Broken.Add(Key);
     Fracture(*Hit.Set,Local,Key,Hit.Part==Peak);
     Flush(*Hit.Set);
@@ -543,6 +586,15 @@ void UFarmWindowSystem::AddPane(AActor* Owner,FVector Center,FVector Across,FVec
         Scene->Build(Scene->Fixed[0],Entry,false);
         Scene->Flush(Scene->Fixed[0]);
     }
+}
+
+void UFarmWindowSystem::RegisterBasinSkylights(AEclipseBasin* Basin)
+{
+    if (!Scene || !Scene->bReady || !Scene->Owner.IsValid()) return;
+    const int32 Before=Scene->Skylights.Num();
+    Scene->BindSkylights(Basin);
+    if (Scene->Skylights.Num()!=Before)
+        UE_LOG(LogTemp,Display,TEXT("GLAZING_CLERESTORIES %d"),Scene->Skylights.Num());
 }
 
 void UFarmWindowSystem::Tick(float DeltaTime)

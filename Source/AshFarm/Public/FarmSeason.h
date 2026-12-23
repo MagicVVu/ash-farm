@@ -22,6 +22,7 @@ public:
     UPROPERTY(Config, BlueprintReadOnly,Category="Session")
     int32 PreferredSpeed=1;
     bool bPlayed=false;
+    bool bArrivalShown=false;
     int32 PreviousScore=0;
 };
 

@@ -4,6 +4,10 @@ Standalone Quest and Windows PCVR share the Main map, OpenXR rig, Touch controls
 
 ## Standalone Quest 3S
 
+On first entry to Main, a sunrise marks an eight-second warm-up. The game sets up the basin, tower encounter and station signs, then prepares the ten food and water models. Controls return after the warm-up and queued work finish. Restarting a season in the same session skips this screen.
+
+![Sunrise and countdown during startup in Main](Arrival.png)
+
 Use the standalone APK for routine Quest 3S testing. Launch **Ash Farm** from the headset's app library under **Unknown Sources**. Link and the PC are unnecessary after installation. The app starts directly in VR. If you take off the headset, the game keeps the VR rig and suspends interaction while tracking is unavailable. Release both grips and triggers and centre both sticks when putting it back on.
 
 The standalone build uses mobile multiview, no dynamic shadows and fewer plant meshes per plot. It culls distant districts, parked cars and window detail, and omits the city dust ribbons and decorative surface wear. Crop simulation, collision and pane hit tests use the same rules as on the PC. For a visual check, face the fields and turn toward the south gate, then compare the medical centre and the first city street. Watch for missing ground, vanishing doors or a large frame-time change as you turn.
@@ -44,6 +48,8 @@ If UnrealPak reports that Zen is healthy but AutomationTool cannot read its log 
 
 ![Backpack in the Main map at the start of the season](Backpack.png)
 
+The demo pack includes all nine foods, five seed types, water, medical supplies, ammunition, materials and a display trophy. Empty hands rest in a half fist with the wrists angled down from the tracked grips. Turn either controller to roll the corresponding hand.
+
 All five weapons are available immediately. Press A for the carbine (30 loaded, 60 spare) or B for the launcher (1 loaded, 4 spare). Holster first, then assign the Desert Eagle (7 loaded, 21 spare), knife or laser in the backpack. The courtyard armory refills ammunition and medkits. Choosing the same weapon in the opposite slot swaps the two. Slot changes never fire a shot. The depot has a separate stock list. Use **Carrot seed +1** or **Cabbage seed +1** at the depot to replace a depleted starter seed, even when the radio desk is unavailable. Building materials are a shared count and use no depot space.
 
 **Sights and recoil.** Squeeze the right grip with a gun drawn to line up the optic with your right eye. Steer with small wrist movements. Look for a split bar on the carbine, a chevron on the Desert Eagle, a cyan cross on the laser and a range ladder on the launcher. The hands and reticle kick briefly on each shot. The headset view stays steady. A live shot pulses the right controller. The knife has no sight.
@@ -58,7 +64,7 @@ All five weapons are available immediately. Press A for the carbine (30 loaded, 
 
 Point at a nearby item to see the cyan ray and amber dot. A squeeze that picked something up cannot start firing when the item disappears. Release the trigger to attack again. The panel stays in front of the opening position while you look around. Close it to resume stick movement. Recentre both sticks after changing travel modes or losing tracking.
 
-**Driving** — Use the left stick to drive, reverse and steer. Release the trigger and centre the stick to brake. Holding the left trigger increases the vehicle's forward speed limit by 70%, reduces steering input to 35% and adds a small vibration at speed. Pull back to override nitro. Release the left grip to return from the rear view. Mounted weapons use the right controller and are disabled while looking back.
+**Driving** — Use the left stick to drive, reverse and steer. Release the trigger and centre the stick to brake. Ground vehicles absorb steps through the suspension while the headset tracks your head directly. Holding the left trigger increases the vehicle's forward speed limit by 70%, reduces steering input to 35% and adds a small vibration at speed. Pull back to override nitro. Release the left grip to return from the rear view. Mounted weapons use the right controller and are disabled while looking back.
 
 **Flight controls** — The jetpack and VTOL start in gear 2. Each squeeze of the left grip advances one gear, wrapping from 5 to 1. The gear briefly appears in view. The left trigger provides forward thrust with the stick centred. Pull back to override it. The right stick controls lift independently. Land the VTOL before exiting. Release the trigger and grip after changing modes or losing tracking to rearm them.
 

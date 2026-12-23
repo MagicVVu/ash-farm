@@ -48,7 +48,14 @@ struct FFarmVRStationProbe
         if (!Rig || !Rig->Panel) return;
         TGuardValue<TObjectPtr<UFarmVRRig>> Active(PC->VRRig, Rig);
         TGuardValue<TObjectPtr<UFarmTerminal>> NoDesktopUI(PC->Terminal, nullptr);
-        if (Args[0]=="Stop") { Rig->Shutdown(); return; }
+        if (Args[0]=="Stop") { PC->RemoveArrival(); Rig->Shutdown(); return; }
+        if (Args[0]=="Arrival")
+        {
+            if (Args.Num()==2 && Args[1]=="Start") PC->StartArrival();
+            if (PC->Arrival) PC->TickArrival();
+            PC->UpdateCameraManager(1.f/60.f);
+            return;
+        }
         if (Args[0]=="Hands" && Args.Num()==3)
         {
             TGuardValue<bool> Tracked(Rig->bProbeHandTracked,true);

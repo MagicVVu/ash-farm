@@ -123,6 +123,9 @@ namespace Basin::CityArt
                 if (!Material) return nullptr;
                 Attributes.GetPolygonGroupMaterialSlotNames()[Pair.Value]=Model->AddMaterial(Material);
             }
+            // Runtime fast builds skip UV density analysis. Face maps .02 UV per cm.
+            for (auto& Slot:Model->GetStaticMaterials())
+                Slot.UVChannelData=FMeshUVChannelInfo(50.f);
             UStaticMesh::FBuildMeshDescriptionsParams Params;
             Params.bMarkPackageDirty=false;
             Params.bCommitMeshDescription=false;

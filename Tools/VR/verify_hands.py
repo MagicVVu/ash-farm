@@ -1,5 +1,6 @@
 """Rendered Main hand close-ups with real rig components and fixed Touch poses."""
 from pathlib import Path
+import time
 import unreal
 
 root = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
@@ -29,8 +30,27 @@ def exercise():
     command("Start")
     pc.set_actor_tick_enabled(False)
     try:
+        base_panels = len(body.get_components_by_class(unreal.WidgetComponent))
+        started = time.monotonic()
+        command("Arrival Start")
+        check("Arrival panel", len(body.get_components_by_class(unreal.WidgetComponent)), base_panels+1)
+        sampled = False
+        while len(body.get_components_by_class(unreal.WidgetComponent)) > base_panels:
+            command("Arrival")
+            elapsed = time.monotonic()-started
+            if not sampled and elapsed >= 3.5:
+                yield from screenshot(ui, "Arrival")
+                sampled = True
+            if elapsed > 12:
+                raise AssertionError("Startup panel has not cleared")
+            yield
+        check("Eight second warmup", 7.99 <= elapsed < 9, True)
         hand()
         yield from screenshot(ui, "Rest")
+        command("Inventory")
+        yield from screenshot(ui, "Backpack")
+        command("Close")
+        hand()
         hand("Vitals")
         panels = body.get_components_by_class(unreal.WidgetComponent)
         check("One visible readout", sum(p.is_visible() for p in panels), 1)
