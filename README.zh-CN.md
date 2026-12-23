@@ -194,4 +194,4 @@ Main 保留六块原有床位，床位 0、1 在运行时分别自动种植胡�
 
 ## 素材
 
-`Content/PolygonFarm` 是项目使用的第三方美术素材。来源与署名见[项目首页](README.md#inside-the-project)，复用前请核对相应许可。
+`Content/PolygonFarm` 是项目使用的第三方美术素材。来源与署名见[项目首页](README.md#code-and-assets)，复用前请核对相应许可。

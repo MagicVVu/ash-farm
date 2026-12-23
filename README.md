@@ -2,121 +2,124 @@
 
 **CS423 · Designing for Virtual Environments · Group 16**
 
-Unreal Engine 5.8 · C++ · OpenXR · Meta Quest 3S · Windows x64
+## Download and play
 
-[Play on Quest](#quest-3s) · [Play on PC](#windows-pc) · [Try the interactions](#first-harvest) · [PCVR](#pcvr) · [Build from source](#source-project) · [Models and code](#inside-the-project) · [中文手册](README.zh-CN.md)
-
-![The black dragon above the four towers of Greyline Base in Brooklyn](Docs/Farmstead/Onyx/Dragon.png)
-
-Six planted beds surround the main path at Greyline Base. Grow a crop under glass, search Brooklyn for supplies, then follow Route 04 to the Old Basin. The same farm can be explored at a desk or at ground level in VR.
-
-| Where you are playing | Start here | What you need |
+| Platform | Get the game | What to open |
 | --- | --- | --- |
-| **Team’s Quest 3S** | Open **Ash Farm** in the headset library | The APK is already installed. Use both Touch controllers. |
-| **Windows PC** | [Download the Windows game](https://github.com/MagicVVu/ash-farm/releases/download/cs423-02b189c/AshFarm-Windows-x64.zip) | Extract the entire ZIP. No editor or headset required. |
-| **PC with a linked Quest** | [PCVR setup](#pcvr) | A Link session and a Windows OpenXR runtime |
-| **Reviewing the project** | [UE project ZIP](https://github.com/MagicVVu/ash-farm/archive/refs/heads/main.zip) · [Code and models](#inside-the-project) | The project ZIP contains the editable files. Use the Windows game above to play directly. |
+| **Windows PC** | **[Download the Windows game · 1.10 GB](https://github.com/MagicVVu/ash-farm/releases/download/cs423-02b189c/AshFarm-Windows-x64.zip)** | Extract the whole ZIP. Run **AshFarm.exe**. No headset or Unreal Editor required. |
+| **Team’s Meta Quest 3S** | **Already installed on the headset** | [Open Ash Farm in the headset library](#quest-3s). No PC, cable or download required. |
+| **PCVR with Quest Link** | [Same Windows game](https://github.com/MagicVVu/ash-farm/releases/download/cs423-02b189c/AshFarm-Windows-x64.zip) | [Connect Link first](#pcvr), then start the game with `-vr`. |
+| **Another Quest 3S** | [Download the UE project](https://github.com/MagicVVu/ash-farm/archive/refs/heads/main.zip) | [Build and install an APK over USB](Docs/VR/README.md#building-and-updating-over-usb). The release contains the Windows build only. |
+| **Source and models** | [Download project ZIP](https://github.com/MagicVVu/ash-farm/archive/refs/heads/main.zip) · [Browse C++](Source/AshFarm) · [Model files](ArtSource) | [Build from source](#source-project) to open the editable project in Unreal Engine 5.8. |
 
-## Quest 3S
+[Install and launch](#install-and-launch) · [First harvest](#first-harvest) · [Controls](#controls) · [Project overview](#project-overview) · [Code and assets](#code-and-assets)
 
-**Use the supplied headset on its own.** Leave Quest Link closed. There is no need to download an APK, connect a USB cable or install Unreal Engine. For another headset, follow the [standalone build and installation steps](Docs/VR/README.md#building-and-updating-over-usb).
+## Install and launch
 
-1. Wake the headset and both controllers. Open **App Library** and find **Ash Farm**. If it is absent from the regular list, select the **Unknown Sources** filter.
-2. Launch **Ash Farm**. Wait through the sunrise while the world loads. On a first launch the **Touch Controls** panel opens. Use **A** for the next page, **B** for the previous page, then squeeze the **right grip** on the side to close it. If this headset has been used before, you may go straight to the farm.
-3. Move with the **left stick** in the direction you are looking. Flick the **right stick** left or right for a 30° turn. Let it return to centre between turns.
-4. Walk across a short side path to a planting bed. Aim the right controller at the soil. When the cyan ray ends in an amber dot, squeeze the **right trigger** with your index finger. Release it before selecting a panel button. Try the [first harvest](#first-harvest).
-5. Close panels with the **right grip** before walking away. With empty hands, squeeze it again to open the backpack. Select **Controls** to revisit the guide.
+### Windows PC
 
-| On foot | Touch controls |
+1. On the [release page](https://github.com/MagicVVu/ash-farm/releases/tag/cs423-02b189c), expand **Assets** and download **AshFarm-Windows-x64.zip**. Skip the automatic **Source code** downloads if you just want to play.
+2. Choose **Extract All**. Open the extracted folder and run **AshFarm.exe** beside `START_HERE.txt`. Keep the `Engine` and `AshFarm` subfolders together with the executable.
+3. Wait for the sunrise to finish. Scroll through **Keyboard and mouse controls** and press **Esc** or click **Close**. You start in the overhead farm view. Select **Guide** at the bottom of the screen to reopen the instructions.
+
+If Windows reports a missing Visual C++ runtime, run the included `Engine\Extras\Redist\en-us\vc_redist.x64.exe`. The game uses DirectX 12 with hardware ray tracing off. For a DirectX 11 fallback, open PowerShell in the extracted folder and run `.\AshFarm.exe -d3d11 -nohmd`.
+
+### Quest 3S
+
+1. Put on **the team’s headset** and wake both Touch controllers. Stay in standalone mode with Quest Link closed.
+2. Open **App Library** and select **Ash Farm**. If the icon is missing from the regular list, switch the library filter to **Unknown Sources**. The APK is already installed on this device.
+3. In **Touch Controls**, use **A** for the next page and **B** for the previous page. Squeeze the **right grip** on the side of the controller to close the panel. If someone has already read the guide, the farm may appear directly.
+4. To reopen the guide, holster your weapon, squeeze the **right grip** and select **Controls** in the backpack. If tracking was interrupted, release both grips and triggers and centre both sticks.
+
+**Installing on another Quest 3S.** Download the [source project](https://github.com/MagicVVu/ash-farm/archive/refs/heads/main.zip) on a Windows PC. Follow the [Android setup guide](Docs/VR/README.md#building-and-updating-over-usb) for UE 5.8.4. Connect the headset by USB, allow USB debugging and run `./Tools/VR/PackageQuest.ps1 -Install` in PowerShell from the project root. Once installed, disconnect the cable and open the game from the headset library.
+
+| Windows · first launch | Quest · Touch guide |
 | --- | --- |
-| Move faster / check vitals | Hold the left trigger while walking / hold the left grip |
-| Use an object, open a cabinet or take supplies | Point and squeeze the right trigger. Open the door first, then select the item inside. |
-| Food or water in hand | **A** uses one portion. **B** stores the rest in the backpack. |
-| Draw or holster | **A** or **B** selects a weapon slot. Press the same button again to put it away. |
-| Aim / fire / reload | Right grip toggles sights. Aim away from interactable objects and pull the right trigger to fire. Click the right stick to reload. |
-| Drive / fly | **X** boards a nearby vehicle or exits when stopped. **Y** starts the jetpack. Hold the right stick down to land. Pressing **Y** in flight cuts thrust. |
+| ![Keyboard and mouse controls over the farm](Docs/Review/guide0.png) | ![The first Touch Controls page with a controller pointer](Docs/VR/Controls.png) |
 
-**If input stops**, close the current panel, release both triggers and grips, and centre the sticks. Step closer if the pointer misses. Aiming at intact glass blocks pickup. If you have just put the headset back on, wait for tracking to return.
+*Windows images come from the packaged game. The Touch interface is shown in an Unreal Editor preview with simulated controllers.*
 
-[Touch guide preview](Docs/VR/Controls.png) · [Backpack](Docs/VR/Backpack.png) · [Detailed Quest guide](Docs/VR/README.md)
+### PCVR
 
-<details>
-<summary>Explore the base in VR</summary>
+Use this optional mode to run the game on a PC and view it through the headset. For the preinstalled app, follow [Quest 3S](#quest-3s) instead.
 
-Find the glowing lift pad inside the entrance marked **04 / SEED VAULT**. Stand on the pad and pull the right trigger. Release the trigger, point at the command deck button and squeeze again. Stay on the pad until the view changes. Use the same control to return to the lobby. For a second destination, visit Joy at the ground-floor counter of the medical centre.
-
-The images below show the in-game panels in an editor preview with simulated controllers.
-
-| First launch | Backpack |
-| --- | --- |
-| ![Touch controls showing the pointer and movement](Docs/VR/Controls.png) | ![Backpack with weapon slots and supplies](Docs/VR/Backpack.png) |
-
-</details>
-
-## Windows PC
-
-1. Download **[AshFarm-Windows-x64.zip](https://github.com/MagicVVu/ash-farm/releases/download/cs423-02b189c/AshFarm-Windows-x64.zip)** from the [Windows release](https://github.com/MagicVVu/ash-farm/releases/tag/cs423-02b189c). The automatically generated **Source code** archives are for development.
-2. Use **Extract All** to a writable folder such as `C:\Games\`. Keep `AshFarm.exe`, `Engine` and the `AshFarm` subfolder together.
-3. Open `AshFarm-Windows-x64` and double-click **AshFarm.exe**. Wait for the sunrise to finish. Scroll through **Keyboard and mouse controls** and click **Close** or press **Esc**. Select **Guide** at the bottom of the farm view to read it again.
-4. Start in the overhead farm view. **Left-click** a bed to inspect it. Use the panel buttons or **E** to act. **Right-click** open ground to walk there. Scroll to zoom.
-
-| On foot | Keyboard and mouse |
-| --- | --- |
-| Change view | **G** toggles first person. **V** toggles the shoulder view from the farm. |
-| Move and explore | **WASD** moves, **Shift** sprints, **Space** jumps, **Ctrl** crouches. Walk towards a low wall and jump to vault. |
-| Interact | Aim at an object and press **E**. Open a drawer, then aim at the contents and press **E** again. |
-| Backpack / supplies | **B** opens the backpack. With food in hand, **1** eats one portion and **2** stores the rest. |
-| Weapons | **1** or **2** draws or holsters a weapon. Right-click toggles aim, left-click fires and **R** reloads. |
-| Drive / fly | **F** enters or exits a stopped vehicle. **G** switches the driving camera. **J** starts the jetpack, **Space** climbs and **Ctrl** descends to land. |
-
-**Troubleshooting.** If Windows reports a missing Visual C++ runtime, run the bundled `Engine\Extras\Redist\en-us\vc_redist.x64.exe` and try again. The Windows download uses DirectX 12 with hardware ray tracing off for compatibility. To try the DirectX 11 fallback, open PowerShell in the extracted folder and run `.\AshFarm.exe -d3d11 -nohmd`.
-
-[Keyboard guide preview](Docs/VR/Keyboard.png) · [Vehicle controls](Docs/Rover/README.md) · [Inventory and supplies](Docs/Supplies.md)
+1. Open Meta Horizon Link on the PC. Set it as the active OpenXR runtime. Start USB Link or Air Link from the headset and connect to the PC.
+2. Open PowerShell in the folder containing **AshFarm.exe** and run `.\AshFarm.exe -vr`. From the editable project, use [Play-Quest-PCVR.cmd](Play-Quest-PCVR.cmd) or **VR Preview**.
+3. Check for stereo vision and the cyan controller pointer. If the game stays on the monitor, close it, confirm the Link session and reopen it. [OpenXR setup and troubleshooting](Docs/VR/README.md#pcvr-launch)
 
 ## First harvest
 
-Start on the central path. Pick an uncovered bed with a growing crop. You can inspect a crop and build a greenhouse without waiting for a full harvest.
+Choose one of the six planted beds without a greenhouse. On Quest, walk to the edge of the bed and aim at the soil. Squeeze the **right trigger** when the cyan ray ends in an amber dot. Release it between selections. On Windows, stay in the [overhead farm view](Docs/Review/farm.png).
 
-| Action | Quest 3S | Windows farm view | What to look for |
+| Interaction | Windows | Quest 3S | Visible result |
 | --- | --- | --- | --- |
-| **Inspect** | Point at a bed and pull the trigger. | Click the bed once. | The panel identifies the crop and shows its growth and watering count. |
-| **Change the environment** | Select **Cover / 3 mats**. | Click **Fit greenhouse** or press **U**. | A greenhouse appears over that bed. Three materials are spent and the growth bonus reads **+25%**. |
-| **Water** | Select **Water / 1 bottle**. | Click **Water**. | At 50% growth the crop needs a second watering. The count changes from 1/2 to 2/2 and the backpack loses one bottle. |
-| **Select and store** | Point at the ripe crop, pull the trigger and press **B** to pack it. | Click **Harvest** and press **2** to pack it. | The crop leaves the field. Open the backpack to see the increased quantity. |
+| **Inspect an object** | Left-click a bed. | Point at a bed and pull the trigger. | The panel identifies the crop, its growth and watering count. |
+| **Change the environment** | Choose **Fit greenhouse** or press **U**. | Choose **Cover / 3 mats**. | A greenhouse appears over the selected bed. Three materials are spent. Growth gains a 25% bonus. |
+| **Water the crop** | Click **Water**. | Select **Water / 1 bottle**. | At 50% growth, the second watering changes the count from 1/2 to 2/2 and uses one bottle. |
+| **Harvest and store** | Choose **Harvest** once ripe, then press **2**. | Select **Harvest**, close the panel with the **right grip**, then press **B** to pack the crop. | The bed clears. Open the backpack to see the increased quantity. |
 
-The six starter beds have already received their first watering. The well holds utility water. Crop watering uses **bottled water in the backpack**. For a quicker pickup, open a cabinet in a street building, take a ration and pack it.
+If the Quest panel is closed, you can also point at a ripe crop and pull the right trigger to pick it directly. Press **B** to pack it.
 
-| Bed 00 before watering · 6 bottles | Same bed after watering · 5 bottles |
+All six beds have already been watered once. Irrigation uses bottles from the backpack. The pump maintains a separate utility water reserve. To try a pickup without waiting for a harvest, open a cabinet in a street building, select a ration inside and pack it.
+
+## Controls
+
+In the Windows farm view, right-click open ground to walk there and scroll to zoom. **G** switches to first person and back. **V** switches between the farm and shoulder views.
+
+| Action | Windows on foot | Quest Touch |
+| --- | --- | --- |
+| Walk and turn | **WASD** and mouse in first person | Left stick to walk. Flick right stick to turn 30°, then centre it. |
+| Sprint | Hold **Shift** | Hold left trigger while walking |
+| Inspect, open or take | Aim and press **E** | Point and squeeze right trigger |
+| Backpack | **B** | Right grip with empty hands. Close panels before walking. |
+| Eat / pack an item in hand | **1** / **2** | **A** / **B** |
+| Draw or holster a weapon | **1** or **2** | **A** or **B**, when no supplies are in hand |
+| Aim / fire / reload | Right-click / left-click / **R** | Right grip / right trigger / click right stick |
+| Enter or exit a vehicle | **F** when stopped | **X** when stopped |
+| Jetpack | **J** to start, **Space** to climb, **Ctrl** to descend | **Y** to start, right stick up or down for altitude |
+
+Hold descent to land. Toggling the jetpack off in midair causes a fall. On Quest, hold the **left grip** on foot to check vitals. During flight, squeeze it once to advance a gear. When aiming a gun on Quest, point away from interactive objects before firing.
+
+| Windows · backpack and loadout | Quest · backpack preview |
 | --- | --- |
-| ![Desktop field inspection shows one of two waterings at half growth](Docs/Review/NeedsWater.png) | ![The panel now reads Watering complete and the backpack has one fewer bottle](Docs/Review/Watered.png) |
+| ![Windows inventory with two weapon slots, food and building materials](Docs/Review/backpack.png) | ![Touch inventory, weapon selection and controls shortcut](Docs/VR/Backpack.png) |
 
-## PCVR
+[Full Touch controls](Docs/VR/README.md#touch-controls) · [Keyboard guide](Docs/Review/guide0.png)
 
-Use this optional route if the **PC** should render both eyes. The preinstalled standalone app on the team's headset runs independently.
+## Project overview
 
-1. On a VR-capable PC, open Meta Horizon Link and make it the active OpenXR runtime. Start a USB Link or Air Link session in the headset before opening the game.
-2. In the extracted Windows game folder, open PowerShell and run `.\AshFarm.exe -vr`. With the editable project and build tools installed, you can instead run [Play-Quest-PCVR.cmd](Play-Quest-PCVR.cmd) or use **VR Preview** in the editor.
-3. Look for a stereo view and a tracked cyan pointer. Use the [Quest controls](#quest-3s). If the game stays on the monitor, close it, confirm that Link is active and relaunch. Use `.\AshFarm.exe -nohmd` for desktop only.
+Ash Farm is a single-player survival and farming game set in a ruined New York. The player starts at Greyline Base in Brooklyn with a seven-day recovery goal. The fields supply food, city buildings hold supplies and the Old Basin is the source of the spreading contamination.
 
-[OpenXR and Link setup](Docs/VR/README.md#pcvr-launch) · [Standalone Quest packaging for developers](Docs/VR/README.md#building-and-updating-over-usb)
+![First-person view from the path between the crops towards the seed vault](Docs/Review/first-person.png)
 
-## Source project
+**Greyline Base.** Follow the central path to the entrance marked **04 / SEED VAULT**. Stand on the glowing lift pad and select the command deck. Back at ground level, tend crops, assign workers and place defences before the infected reach the gates at night.
 
-1. [Download the editable project](https://github.com/MagicVVu/ash-farm/archive/refs/heads/main.zip) or clone `https://github.com/MagicVVu/ash-farm.git`. Extract to a short path such as `C:\UE\AshFarm`.
-2. Install Unreal Engine **5.8** and Visual Studio with **Game development with C++**, MSVC and a Windows SDK. The imported meshes and maps are included. Blender is optional.
+**New York.** Search apartments and shops, open drawers and break individual window panes. A truck, motorcycles, a tank, a vertical take-off aircraft and a five-speed jetpack provide different views of the same streets. Giant creatures can damage relay buildings in stages. Players can use recovered materials to rebuild them.
+
+![Jetpack flight above the bridge and New York skyline in the Windows release](Docs/Review/skyline.png)
+
+**The Old Basin.** Follow Route 04 south from the city. A ring road connects three territories around the Astral Regent. In the sanctuary, open the gate, restore the utilities and activate the altar. Watch the guardian’s attack cues to time a dodge or counter.
+
+**Interaction design.** Desktop players can inspect a plot from above. VR players approach the same plot and select it with a tracked controller. Both actions update the same crop and inventory systems. The standalone headset reduces distant detail and dynamic shadows to limit rendering work.
+
+## Code and assets
+
+| Area | Project files |
+| --- | --- |
+| World layout | [New York](Docs/Look/NYC.svg) · [Basin plan](Docs/Caldera/Plan.svg) · [Territories](Docs/Caldera/Territories.svg) · [City generation](Source/AshFarm/Private/BasinCityArt.cpp) |
+| Team modelling | [Seed depot](ArtSource/Greyline/Greyline.blend) · [Rover](ArtSource/Rover/Rover.blend) · [Wildlife](ArtSource/Fauna) · [Basin models](ArtSource/Caldera) · [Flight poses](ArtSource/Survivor/Flight) |
+| Interaction | [Controller tracking](Source/AshFarm/Private/FarmVRRig.cpp) · [VR panels](Source/AshFarm/Private/FarmVRPanel.cpp) · [Planting beds](Source/AshFarm/Private/PlantBed.cpp) · [Greenhouses](Source/AshFarm/Private/GreenhouseCoverComponent.cpp) |
+| Production and tests | [Audio](Tools/Audio/README.md) · [Automated tests](Source/AshFarm/Private/Tests) · [Integration checks](Tools/Integration/verify_main.py) · [VR tests](Tools/VR) |
+
+Third-party resources include [PolygonFarm props](Content/PolygonFarm), [Epic’s Manny rig](ArtSource/Survivor/README.md), [Quaternius assets](ArtSource/Combat/ASSET_SOURCES.md) and [Poly Haven materials](ArtSource/Greyline/Wallcoverings/README.md).
+
+### Source project
+
+1. [Download the UE project](https://github.com/MagicVVu/ash-farm/archive/refs/heads/main.zip) or clone `https://github.com/MagicVVu/ash-farm.git`. Extract to a short path such as `C:\UE\AshFarm`.
+2. Install Unreal Engine **5.8** and Visual Studio with **Game development with C++**, MSVC and a Windows SDK. Imported meshes and maps are included. Blender is optional.
 3. Open [AshFarm.uproject](AshFarm.uproject) and accept the module rebuild. If needed, generate Visual Studio project files and build **AshFarmEditor** for **Development Editor / Win64**.
-4. Open `/Game/0_/Maps/Main` and press **Play**. Parts of the city, farm and basin are created at runtime. Allow the initial shader compilation to finish.
+4. Open `/Game/0_/Maps/Main` and press **Play**. The city, farm and basin finish loading at runtime.
 
-The [Windows release](https://github.com/MagicVVu/ash-farm/releases/tag/cs423-02b189c) uses [game revision 02b189c](https://github.com/MagicVVu/ash-farm/tree/02b189cda2223c0f164bfbfbf8264e1bea9fe22e) and UE 5.8.3. To match its render settings, disable hardware ray tracing and ray tracing proxies in a separate packaging copy. The development project retains its original renderer settings.
+The [Windows release](https://github.com/MagicVVu/ash-farm/releases/tag/cs423-02b189c) uses [game revision 02b189c](https://github.com/MagicVVu/ash-farm/tree/02b189cda2223c0f164bfbfbf8264e1bea9fe22e) and UE 5.8.3. Hardware ray tracing and ray tracing proxies are disabled in the Windows package. The editable project keeps its original renderer settings.
 
-## Inside the project
-
-| Explore | Design and implementation |
-| --- | --- |
-| [New York and Greyline Base](Docs/Look/NYC.svg) | [Station architecture](Docs/Farmstead/Onyx/README.md) · [Street interiors](Docs/Storeys/README.md) · [City generation](Source/AshFarm/Private/BasinCityArt.cpp) |
-| [The Old Basin](Docs/Caldera/Plan.svg) | [Three territories](Docs/Caldera/Territories.svg) · [Caldera models](ArtSource/Caldera) · [Landmark construction](Tools/Caldera/effigy.py) |
-| [Team model files](ArtSource) | [Seed depot](ArtSource/Greyline/Greyline.blend) · [Rover](ArtSource/Rover/Rover.blend) · [Animal families](ArtSource/Fauna) · [Flight poses](ArtSource/Survivor/Flight) |
-| [Gameplay source](Source/AshFarm/Private) | [Touch controllers and pointer](Source/AshFarm/Private/FarmVRRig.cpp) · [VR panels](Source/AshFarm/Private/FarmVRPanel.cpp) · [Field simulation](Source/AshFarm/Private/PlantBed.cpp) · [Greenhouse](Source/AshFarm/Private/GreenhouseCoverComponent.cpp) |
-| [Automated checks](Source/AshFarm/Private/Tests) | [Integration runner](Tools/Integration/verify_main.py) · [VR tests](Tools/VR) · [Audio system](Tools/Audio/README.md) |
-
-**Asset credits.** The project uses [PolygonFarm props](Content/PolygonFarm), [Epic’s Manny rig](ArtSource/Survivor/README.md), [Quaternius assets](ArtSource/Combat/ASSET_SOURCES.md) and [external surface materials](ArtSource/Greyline/Wallcoverings/README.md). See the [Chinese development guide](README.zh-CN.md) for additional build notes, milestones and scene references.
+[Development notes in Chinese](README.zh-CN.md)
