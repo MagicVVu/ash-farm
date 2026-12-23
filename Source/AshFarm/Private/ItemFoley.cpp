@@ -21,6 +21,7 @@ namespace ItemFoley
             {"Weapon_Launcher", {"PickLauncher",NAME_None}},
             {"Weapon_Laser",    {"PickLaser",   NAME_None}},
             {"Ammo_556",        {"PickAmmo",    NAME_None}},
+            {"Ammo_50AE",       {"PickAmmo",    NAME_None}},
             {"Ammo_Rocket",     {"PickRocket",  NAME_None}},
             {"Seed_Carrot",     {"SeedCarrot",  "SowCarrot"}},
             {"Seed_Cabbage",    {"SeedCabbage", "SowCabbage"}},

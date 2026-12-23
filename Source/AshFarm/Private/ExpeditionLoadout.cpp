@@ -2,6 +2,7 @@
 #include "CityInfected.h"
 #include "CitySupplies.h"
 #include "CitySupplyArt.h"
+#include "FieldWeaponInfo.h"
 #include "AshFarmFoley.h"
 #include "ItemFoley.h"
 
@@ -26,8 +27,10 @@ namespace Expedition
 {
     constexpr int32 MagazineSize = 30;
     constexpr int32 LauncherCapacity = 1;
+    constexpr int32 PistolCapacity = 7;
     constexpr int32 MaxCartridges = 300;
     constexpr int32 MaxRockets = 10;
+    constexpr int32 MaxPistolRounds = 70;
     constexpr int32 MaxMedkits = 6;
 
     AFarmPlayerController* ControllerFor(const AActor* Owner)
@@ -56,6 +59,7 @@ UExpeditionLoadoutComponent::UExpeditionLoadoutComponent()
     PrimaryComponentTick.bCanEverTick = true;
     RifleRounds = Expedition::MagazineSize;
     Rockets = Expedition::LauncherCapacity;
+    PistolRounds = Expedition::PistolCapacity;
 }
 
 void UExpeditionLoadoutComponent::BeginPlay()
@@ -96,10 +100,10 @@ void UExpeditionLoadoutComponent::TickComponent(float Seconds, ELevelTick Type, 
     if (!bInHands && ReloadAudio.IsValid()) StopReloadAudio();
     HitFlash = FMath::Max(0.f, HitFlash - Seconds * 6.f);
     DamageFlash = FMath::Max(0.f, DamageFlash - Seconds * 3.f);
-    if (CoolingDelay == 0.f)
+    if (CoolingDelay == 0.f && !(IsReloading() && Equipped == EFieldWeapon::Laser))
     {
-        Heat = FMath::Max(0.f, Heat - Seconds * .40f);
-        if (bOverheated && Heat <= .2f)
+        Heat = FMath::Max(0.f, Heat - Seconds * LaserCoolingRate);
+        if (bOverheated && Heat <= LaserRestartHeat)
         {
             bOverheated = false;
             if (Equipped == EFieldWeapon::Laser && bInHands)
@@ -203,7 +207,7 @@ bool UExpeditionLoadoutComponent::CanAct() const
 
 bool UExpeditionLoadoutComponent::Owns(EFieldWeapon Slot) const
 {
-    return Slot <= EFieldWeapon::Laser;
+    return int32(Slot) < FieldWeapons::Count;
 }
 
 void UExpeditionLoadoutComponent::StowWeapon()
@@ -306,34 +310,34 @@ bool UExpeditionLoadoutComponent::PressSlot(int32 Slot)
 
 FString UExpeditionLoadoutComponent::GetWeaponName() const
 {
-    switch (Equipped)
-    {
-        case EFieldWeapon::Rifle: return TEXT("Carbine");
-        case EFieldWeapon::Launcher: return TEXT("Rocket launcher");
-        case EFieldWeapon::Laser: return TEXT("Laser cannon");
-        default: return TEXT("Field knife");
-    }
+    return FieldWeapons::Get(Equipped).Label;
 }
 
 int32 UExpeditionLoadoutComponent::GetCapacity() const
 {
     return Equipped == EFieldWeapon::Rifle ? Expedition::MagazineSize
+        : Equipped == EFieldWeapon::DesertEagle ? Expedition::PistolCapacity
         : Equipped == EFieldWeapon::Launcher ? Expedition::LauncherCapacity : 0;
 }
 
 int32 UExpeditionLoadoutComponent::GetMagazine() const
 {
-    return Equipped == EFieldWeapon::Rifle ? RifleRounds : Equipped == EFieldWeapon::Launcher ? Rockets : 0;
+    return Equipped == EFieldWeapon::Rifle ? RifleRounds
+        : Equipped == EFieldWeapon::DesertEagle ? PistolRounds
+        : Equipped == EFieldWeapon::Launcher ? Rockets : 0;
 }
 
 int32 UExpeditionLoadoutComponent::GetReserve() const
 {
-    return Equipped == EFieldWeapon::Rifle ? RifleStock : Equipped == EFieldWeapon::Launcher ? RocketStock : 0;
+    return Equipped == EFieldWeapon::Rifle ? RifleStock
+        : Equipped == EFieldWeapon::DesertEagle ? PistolStock
+        : Equipped == EFieldWeapon::Launcher ? RocketStock : 0;
 }
 
 float UExpeditionLoadoutComponent::ReloadDuration() const
 {
-    return Equipped == EFieldWeapon::Launcher ? 2.2f : 1.45f;
+    if (Equipped == EFieldWeapon::Laser) return 1.05f;
+    return Equipped == EFieldWeapon::Launcher ? 2.2f : Equipped == EFieldWeapon::DesertEagle ? 1.15f : 1.45f;
 }
 
 float UExpeditionLoadoutComponent::GetReloadProgress() const
@@ -341,10 +345,25 @@ float UExpeditionLoadoutComponent::GetReloadProgress() const
     return IsReloading() ? 1.f - ReloadTime / ReloadDuration() : 0.f;
 }
 
+float UExpeditionLoadoutComponent::GetServiceProgress() const
+{
+    if (IsReloading()) return GetReloadProgress();
+    if (Equipped != EFieldWeapon::Laser || !bOverheated) return 0.f;
+    constexpr float Duration = LaserLockDelay + (1.f - LaserRestartHeat) / LaserCoolingRate;
+    const float Remaining = CoolingDelay + (Heat - LaserRestartHeat) / LaserCoolingRate;
+    return FMath::Clamp(1.f - Remaining / Duration, 0.f, 1.f);
+}
+
 bool UExpeditionLoadoutComponent::Reload()
 {
-    if (!CanAct() || bHolstered || IsReloading() || GetMagazine() >= GetCapacity()) return false;
-    if (GetReserve() <= 0)
+    if (!CanAct() || bHolstered || IsReloading()) return false;
+    if (Equipped == EFieldWeapon::Laser)
+    {
+        // A manual vent cannot bypass a full thermal lock.
+        if (bOverheated || Heat <= 0.f) return false;
+    }
+    else if (GetMagazine() >= GetCapacity()) return false;
+    else if (GetReserve() <= 0)
     {
         if (GetMagazine() == 0) UAshFarmFoley::Play(this, FWeaponFoley::Bank(Equipped).Empty, .48f);
         return false;
@@ -365,6 +384,8 @@ void UExpeditionLoadoutComponent::FinishReload()
     ReloadAudio.Reset();
     if (Equipped == EFieldWeapon::Rifle) Expedition::Fill(RifleRounds, RifleStock, GetCapacity());
     if (Equipped == EFieldWeapon::Launcher) Expedition::Fill(Rockets, RocketStock, GetCapacity());
+    if (Equipped == EFieldWeapon::DesertEagle) Expedition::Fill(PistolRounds, PistolStock, GetCapacity());
+    if (Equipped == EFieldWeapon::Laser) Heat = CoolingDelay = 0.f;
 }
 
 void UExpeditionLoadoutComponent::SetWeaponHidden(bool bHide)
@@ -383,10 +404,7 @@ void UExpeditionLoadoutComponent::AttachWeapon()
     if (Appearance && Appearance->GetAppearanceMesh()) Body = Appearance->GetAppearanceMesh();
     if (!Body || !Body->GetSkeletalMeshAsset()) return;
 
-    const TCHAR* Model = TEXT("Knife");
-    if (Equipped == EFieldWeapon::Rifle) Model = TEXT("Rifle");
-    if (Equipped == EFieldWeapon::Launcher) Model = TEXT("Rocket");
-    if (Equipped == EFieldWeapon::Laser) Model = TEXT("Laser");
+    const TCHAR* Model = FieldWeapons::Get(Equipped).Asset;
     const FString Package = FString::Printf(TEXT("/Game/0_/Combat/Arsenal/SM_FP_%s"), Model);
     UStaticMesh* Mesh = FPackageName::DoesPackageExist(Package)
         ? LoadObject<UStaticMesh>(nullptr, *(Package + TEXT(".SM_FP_") + Model)) : nullptr;
@@ -522,6 +540,8 @@ bool UExpeditionLoadoutComponent::RestoreNeed(FName ResourceId)
     double& Reserve=Drink?Thirst:Hunger;
     Reserve=FMath::Min(100.,Reserve+Food->Restore);
     if (Reserve>CriticalNeed) (Drink?ThirstDamageTime:HungerDamageTime)=0.f;
+    LastConsumed=ResourceId;
+    ++ConsumedSerial;
     ItemFoley::Use(this,ResourceId);
     return true;
 }
@@ -583,6 +603,8 @@ void UExpeditionLoadoutComponent::Recover()
     RifleStock = Expedition::MaxCartridges - RifleRounds;
     Rockets = Expedition::LauncherCapacity;
     RocketStock = Expedition::MaxRockets - Rockets;
+    PistolRounds = Expedition::PistolCapacity;
+    PistolStock = Expedition::MaxPistolRounds - PistolRounds;
     Heat = 0.f;
     CoolingDelay = 0.f;
     bOverheated = false;
@@ -601,7 +623,8 @@ void UExpeditionLoadoutComponent::Recover()
 int32 UExpeditionLoadoutComponent::Loot(FName ResourceId, int32 Quantity)
 {
     if (ResourceId.IsNone() || Quantity <= 0 || !CanAct()) return 0;
-    if (ResourceId == TEXT("Weapon_Rifle") || ResourceId == TEXT("Weapon_Launcher") || ResourceId == TEXT("Weapon_Laser"))
+    if (ResourceId == TEXT("Weapon_Rifle") || ResourceId == TEXT("Weapon_Launcher") ||
+        ResourceId == TEXT("Weapon_Laser") || ResourceId == TEXT("Weapon_DesertEagle"))
     {
         // Guns are permanent equipment. A resupply never changes either slot.
         return 0;
@@ -610,6 +633,12 @@ int32 UExpeditionLoadoutComponent::Loot(FName ResourceId, int32 Quantity)
     {
         const int32 Added = Expedition::Collect(RifleStock, Quantity, Expedition::MaxCartridges - RifleRounds);
         if (RifleRounds == 0 && !IsReloading()) Expedition::Fill(RifleRounds, RifleStock, Expedition::MagazineSize);
+        return Added;
+    }
+    if (ResourceId == TEXT("Ammo_50AE"))
+    {
+        const int32 Added = Expedition::Collect(PistolStock, Quantity, Expedition::MaxPistolRounds - PistolRounds);
+        if (PistolRounds == 0 && !IsReloading()) Expedition::Fill(PistolRounds, PistolStock, Expedition::PistolCapacity);
         return Added;
     }
     if (ResourceId == TEXT("Ammo_Rocket"))
@@ -670,6 +699,7 @@ int32 UExpeditionLoadoutComponent::DepositAll(UAshFarmInventorySubsystem* Invent
 int32 UExpeditionLoadoutComponent::GetCarryQuantity(FName ResourceId) const
 {
     if (ResourceId=="Ammo_556") return GetAmmo();
+    if (ResourceId=="Ammo_50AE") return PistolRounds+PistolStock;
     if (ResourceId=="Ammo_Rocket") return Rockets+RocketStock;
     if (ResourceId=="Medkit") return Medkits;
     if (ResourceId=="Materials")

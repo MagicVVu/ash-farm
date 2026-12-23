@@ -69,7 +69,7 @@ def exercise():
     panel, = pawn.get_components_by_class(unreal.WidgetComponent)
     check("VR panel exists", bool(panel), True)
     check("Robot shell hidden from headset", outfit.get_editor_property("owner_no_see"), True)
-    hands = {"SM_FP_OpenL", "SM_FP_OpenR", "SM_FP_GripR"}
+    hands = {"SM_FP_RestL", "SM_FP_RestR", "SM_FP_GripR", "SM_FP_SupportL"}
     parts = [part.get_editor_property("static_mesh") for part in
              pawn.get_components_by_class(unreal.StaticMeshComponent)]
     gloves = {mesh.get_name():mesh for mesh in parts if mesh and mesh.get_name() in hands}

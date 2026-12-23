@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "FarmWeaponMotion.h"
 #include "Components/SceneComponent.h"
 #include "Components/WidgetInteractionComponent.h"
 #include "FarmVRRig.generated.h"
@@ -51,6 +52,8 @@ public:
     void HandMessage(const FString& Message);
     bool Trace(FHitResult& Hit) const;
     bool WeaponPose(FTransform& OutGrip) const;
+    bool Sighted() const { return bSighted; }
+    float SightAlpha() const { return FMath::SmoothStep(0.f,1.f,SightProgress); }
 
 private:
     friend class FFarmVRRigTest;
@@ -61,6 +64,11 @@ private:
     void AdvanceTransfer(float Dt);
     void BuildHands();
     void BuildPanel();
+    void UpdateVitals(float Dt);
+    void HapticPulse(float Strength, float Duration);
+    void AdvanceHaptics(float Dt, bool bTracked);
+    void UpdateSight(bool bAim, float Dt);
+    FTransform RaisedPose(EFieldWeapon Weapon) const;
     void UpdateHands(bool bLeft, bool bRight);
     void SetPanel(bool bOpen);
     void SelectTarget(const FHitResult& Hit);
@@ -78,7 +86,6 @@ private:
     void AlignBody();
     void Turn(float Degrees);
     void Walk(FVector2D Stick);
-    void CrouchInput(bool bEnabled, float Squeeze);
     UFUNCTION()
     void UpdateCrouch(float DeltaSeconds, FVector OldLocation, FVector OldVelocity);
     void UpdateOriginHeight();
@@ -97,17 +104,23 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> LeftHand;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> RightHand;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Grip;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Support;
+    UPROPERTY() TArray<TObjectPtr<USceneComponent>> Reticles;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Provision;
     UPROPERTY() TObjectPtr<UTextRenderComponent> HandLabel;
     FName Placement;
     float HandTime=0.f;
     FString LastMessage;
-    UPROPERTY() TObjectPtr<UStaticMeshComponent> Magazine;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Payloads;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Flash;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Weapons;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Beam;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Tip;
     UPROPERTY() TObjectPtr<UWidgetComponent> Screen;
+    UPROPERTY() TObjectPtr<UWidgetComponent> Vitals;
+    float VitalsRefresh = 0.f;
+    TArray<int32,TInlineAllocator<12>> DisplayedVitals;
+    bool bShowVitals = false;
     UPROPERTY() TObjectPtr<UFarmVRPanel> Panel;
     UPROPERTY() TObjectPtr<UFarmVRPointer> Pointer;
     TWeakObjectPtr<UCameraComponent> DesktopCamera;
@@ -123,11 +136,15 @@ private:
     float PreviousCrouchHeight = 0.f;
     float CrouchBlend = 0.f;
     float RefreshIn = 0.f;
-    float FlashTime = 0.f;
+    FFarmWeaponMotion Motion;
+    float HapticTime = 0.f;
+    float SightProgress = 0.f;
+    bool bSighted = false;
+    FRotator SightNeutral = FRotator::ZeroRotator;
+    EFieldWeapon SightWeapon = EFieldWeapon::Knife;
     float BodyScan = 0.f;
     bool bPlane = false;
     bool bCouldCrouch = false;
-    bool bCrouchArmed = false;
     bool bOrientToMovement = false;
     bool bMoveArmed = false;
     bool bLiftArmed = false;

@@ -5,6 +5,7 @@
 #include "AshFarmInventorySubsystem.h"
 #include "BasinEcology.h"
 #include "CombatTypes.h"
+#include "CityInfected.h"
 #include "Components/BoxComponent.h"
 #include "Engine/World.h"
 #include "ExpeditionCache.h"
@@ -57,6 +58,69 @@ bool FCombatMawBehaviour::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmRocketBlastTest,
+    "AshFarm.Combat.RocketBlast",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFarmRocketBlastTest::RunTest(const FString& Parameters)
+{
+    FTestWorldWrapper Fixture;
+    if (!Fixture.CreateTestWorld(EWorldType::Game)) return false;
+    auto* World = Fixture.GetTestWorld();
+    auto* Body = World->SpawnActor<ACharacter>(FVector(0,0,100),FRotator::ZeroRotator);
+    auto* PC = World->SpawnActor<AFarmPlayerController>();
+    if (!Body || !PC || !Fixture.BeginPlayInTestWorld()) return false;
+    PC->Possess(Body);
+    PC->SetViewTarget(Body);
+    auto* Kit = PC->GetExpeditionLoadout();
+    if (!Kit || !Kit->Equip(EFieldWeapon::Launcher)) return false;
+    auto Tick = [Kit](float Dt) { Kit->TickComponent(Dt,LEVELTICK_All,&Kit->PrimaryComponentTick); };
+    FVector Eye;
+    FRotator Aim;
+    PC->GetPlayerViewPoint(Eye,Aim);
+    const auto Point = [&](double X, double Y)
+    {
+        return Body->GetPawnViewLocation()+Aim.RotateVector(FVector(X,Y,0));
+    };
+    auto* Wall = World->SpawnActor<AActor>();
+    auto* Box = NewObject<UBoxComponent>(Wall);
+    Wall->SetRootComponent(Box);
+    Box->InitBoxExtent(FVector(4,900,900));
+    Box->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+    Box->SetWorldLocationAndRotation(Point(300,0),Aim);
+    Box->RegisterComponent();
+    FRandomStream Random(32);
+    const auto Spawn = [&](double X, double Y)
+    {
+        auto* Target = World->SpawnActor<ACityInfected>(Point(X,Y)-FVector(0,0,100),FRotator::ZeroRotator);
+        Target->bRaider=true;
+        Target->Configure(3,Random);
+        return Target;
+    };
+    auto* Near = Spawn(220,120);
+    auto* Far = Spawn(220,-355);
+    auto* Behind = Spawn(390,110);
+    auto* Outside = Spawn(230,570);
+    TestTrue(TEXT("Fire into thin cover"),Kit->Fire());
+    Tick(.1f);
+    TestFalse(TEXT("Cover detonates the projectile"),Kit->HasRocketInFlight());
+    TestTrue(TEXT("Shooter injured"),Kit->GetHealth()>0.f && Kit->GetHealth()<100.f);
+    TestTrue(TEXT("Multiple creatures hit with falloff"),Near->GetHealth()<Far->GetHealth() && Far->GetHealth()<Far->GetMaxHealth());
+    TestEqual(TEXT("No splash through cover"),Behind->GetHealth(),Behind->GetMaxHealth());
+    TestEqual(TEXT("Outside blast radius"),Outside->GetHealth(),Outside->GetMaxHealth());
+    const float Injured=Kit->GetHealth(), Once=Near->GetHealth();
+    TestTrue(TEXT("Reload after splash"),Kit->Reload());
+    Tick(2.3f);
+    TestTrue(TEXT("No repeated damage during visual trails"),Kit->GetHealth()==Injured && Near->GetHealth()==Once);
+    Box->SetWorldLocation(Point(780,0));
+    auto* Direct = Spawn(610,0);
+    TestTrue(TEXT("Second rocket"),Kit->Fire());
+    Tick(.2f);
+    TestEqual(TEXT("Direct strike is not also a splash"),Direct->GetHealth(),Direct->GetMaxHealth()-200.f);
+    TestEqual(TEXT("Shooter safe at distance"),Kit->GetHealth(),Injured);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FExpeditionFieldKit,
     "AshFarm.Combat.FieldKit",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -80,7 +144,7 @@ bool FExpeditionFieldKit::RunTest(const FString& Parameters)
     };
 
     TestTrue(TEXT("All weapons available before looting"), Kit->Owns(EFieldWeapon::Knife) && Kit->HasRifle()
-        && Kit->Owns(EFieldWeapon::Launcher) && Kit->Owns(EFieldWeapon::Laser));
+        && Kit->Owns(EFieldWeapon::Launcher) && Kit->Owns(EFieldWeapon::Laser) && Kit->Owns(EFieldWeapon::DesertEagle));
     TestEqual(TEXT("Carbine in A"), Kit->GetSlotWeapon(0), EFieldWeapon::Rifle);
     TestEqual(TEXT("Launcher in B"), Kit->GetSlotWeapon(1), EFieldWeapon::Launcher);
     TestTrue(TEXT("Start with empty hands"),Kit->IsHolstered() && !Kit->Fire());
@@ -105,15 +169,18 @@ bool FExpeditionFieldKit::RunTest(const FString& Parameters)
         return Value;
     };
     Cache->Configure(TEXT("TestLocker"), {
+        Entry(TEXT("Weapon_DesertEagle"),1,ECombatLootKind::Weapon),
         Entry(TEXT("Weapon_Laser"),1,ECombatLootKind::Weapon),
         Entry(TEXT("Weapon_Launcher"),1,ECombatLootKind::Weapon),
         Entry(TEXT("Weapon_Rifle"),1,ECombatLootKind::Weapon),
         Entry(TEXT("Ammo_556"),60,ECombatLootKind::Ammunition),
+        Entry(TEXT("Ammo_50AE"),14,ECombatLootKind::Ammunition),
         Entry(TEXT("Ammo_Rocket"),4,ECombatLootKind::Ammunition)}, 60.f);
     IFarmInteractable::Execute_OnFarmInteracted(Cache,PC);
     IFarmInteractable::Execute_OnFarmInteracted(Cache,PC);
     TestTrue(TEXT("Pickup survives during cooldown"), !Cache->bCollected && Cache->RestockRemaining()>0.f);
     TestEqual(TEXT("One grant of rounds per cooldown"), Kit->GetAmmo(), 150);
+    TestEqual(TEXT("One grant of .50 AE per cooldown"), Kit->GetCarryQuantity(TEXT("Ammo_50AE")), 42);
     TestEqual(TEXT("One grant of rockets per cooldown"), Kit->GetCarryQuantity(TEXT("Ammo_Rocket")), 9);
     TestTrue(TEXT("Duplicate weapons preserve slots"), Kit->GetSlotWeapon(0)==EFieldWeapon::Knife
         && Kit->GetSlotWeapon(1)==EFieldWeapon::Launcher);
@@ -124,6 +191,7 @@ bool FExpeditionFieldKit::RunTest(const FString& Parameters)
     TestTrue(TEXT("Partial reload"), Kit->Reload());
     Advance(.7f);
     TestTrue(TEXT("Mid-reload"), Kit->GetReloadProgress()>.4f && Kit->GetReloadProgress()<.6f);
+    TestEqual(TEXT("Ballistic service tracks reload"), Kit->GetServiceProgress(), Kit->GetReloadProgress());
     TestFalse(TEXT("No shots while reloading"), Kit->Fire());
     Kit->Cycle(-1);
     TestFalse(TEXT("Switch cancels reload"), Kit->IsReloading());
@@ -136,6 +204,7 @@ bool FExpeditionFieldKit::RunTest(const FString& Parameters)
     TestEqual(TEXT("Pack reports loaded and spare rounds"), Kit->GetCarryQuantity(TEXT("Ammo_556")), 300);
 
     Kit->Equip(EFieldWeapon::Laser);
+    TestFalse(TEXT("Cold laser cannot vent"), Kit->Reload());
     for (int32 I=0; I<12; ++I)
     {
         TestTrue(TEXT("Beam pulse"), Kit->Fire());
@@ -143,10 +212,53 @@ bool FExpeditionFieldKit::RunTest(const FString& Parameters)
     }
     TestTrue(TEXT("Laser latches at peak heat"), Kit->IsOverheated());
     TestFalse(TEXT("Overheat blocks fire"), Kit->Fire());
+    TestFalse(TEXT("Manual vent cannot shorten thermal lock"), Kit->Reload());
+    const float LockStart = Kit->GetServiceProgress();
+    TestTrue(TEXT("Automatic vent starts during thermal lock"), LockStart>0.f && !Kit->IsReloading());
+    Advance(1.f);
+    TestTrue(TEXT("Automatic vent advances"), Kit->GetServiceProgress()>LockStart && Kit->IsOverheated());
+    TestTrue(TEXT("Switch weapon during thermal lock"), Kit->Equip(EFieldWeapon::Rifle));
+    TestEqual(TEXT("Stowed laser cannot animate rifle"), Kit->GetServiceProgress(),0.f);
+    TestTrue(TEXT("Switching back resumes auto vent"), Kit->Equip(EFieldWeapon::Laser)
+        && Kit->GetServiceProgress()>LockStart && !Kit->Reload());
     Advance(3.f);
     TestFalse(TEXT("Cools while idle"), Kit->IsOverheated());
+    TestEqual(TEXT("Automatic vent cleared"), Kit->GetServiceProgress(),0.f);
     TestEqual(TEXT("Beam draws no ballistic ammunition"), Kit->GetAmmo(), 300);
     TestEqual(TEXT("Only successful attacks increment serial"), Kit->GetShotSerial(), 14);
+
+    TestTrue(TEXT("Manual laser vent"), Kit->Fire() && Kit->Reload());
+    Advance(.5f);
+    TestTrue(TEXT("Venting blocks firing and repeated requests"), Kit->IsReloading()
+        && Kit->GetServiceProgress()>.4f && Kit->GetServiceProgress()<.6f && !Kit->Fire() && !Kit->Reload());
+    TestTrue(TEXT("Switching cancels vent without resetting heat"), Kit->Equip(EFieldWeapon::Rifle)
+        && !Kit->IsReloading() && Kit->GetHeat()>0.f);
+    TestTrue(TEXT("Restart manual vent"), Kit->Equip(EFieldWeapon::Laser) && Kit->Reload());
+    Advance(1.1f);
+    TestTrue(TEXT("Venting clears heat and consumes no cartridges"), !Kit->IsReloading()
+        && Kit->GetHeat()==0.f && Kit->GetServiceProgress()==0.f && Kit->GetAmmo()==300);
+
+    TestTrue(TEXT("Select Desert Eagle from the pack"), Kit->AssignSlot(1,EFieldWeapon::DesertEagle)
+        && Kit->PressSlot(1) && Kit->GetWeaponName()==TEXT("Desert Eagle"));
+    TestTrue(TEXT("Pistol starts loaded"), Kit->GetCapacity()==7 && Kit->GetMagazine()==7 && Kit->GetReserve()==35);
+    const int32 BeforePistol=Kit->GetShotSerial();
+    for (int32 I=0; I<7; ++I)
+    {
+        TestTrue(TEXT("Fire pistol"), Kit->Fire());
+        TestFalse(TEXT("Pistol blocks second shot during recovery"), Kit->Fire());
+        Advance(.33f);
+    }
+    TestTrue(TEXT("Empty trigger starts a reload"), !Kit->Fire() && Kit->IsReloading());
+    TestEqual(TEXT("Only live rounds trigger feedback"), Kit->GetShotSerial(), BeforePistol+7);
+    TestEqual(TEXT("No rifle ammunition spent by pistol"), Kit->GetAmmo(), 300);
+    Advance(.55f);
+    TestTrue(TEXT("Pistol holster interrupts reload"), Kit->PressSlot(1) && Kit->IsHolstered() && !Kit->IsReloading());
+    TestTrue(TEXT("Draw and manually reload pistol"), Kit->PressSlot(1) && Kit->GetMagazine()==0 && Kit->Reload());
+    Advance(1.2f);
+    TestTrue(TEXT("Reload preserves .50 AE total"), Kit->GetMagazine()==7 && Kit->GetReserve()==28);
+    TestEqual(TEXT("Pistol carry limit includes magazine"), Kit->Loot(TEXT("Ammo_50AE"),999), 35);
+    TestTrue(TEXT("Spend one before extraction"), Kit->Fire());
+    Advance(.33f);
 
     // Perpendicular to the actual camera, including the test world's default view.
     FVector Eye;
@@ -200,6 +312,7 @@ bool FExpeditionFieldKit::RunTest(const FString& Parameters)
     TestEqual(TEXT("Selection retained"), Kit->GetWeapon(), EFieldWeapon::Launcher);
     TestEqual(TEXT("No simulated shot at spawn"), Kit->GetShotSerial(), ShotsBeforeDeath);
     TestTrue(TEXT("Launcher fully supplied"), Kit->GetMagazine()==1 && Kit->GetReserve()==9);
+    TestEqual(TEXT("Stowed Desert Eagle fully supplied"), Kit->GetCarryQuantity(TEXT("Ammo_50AE")), 70);
     TestEqual(TEXT("No surplus rockets"), Kit->Loot(TEXT("Ammo_Rocket"),1),0);
     TestEqual(TEXT("No free medkits"), Kit->GetMedkits(),1);
     TestEqual(TEXT("Cargo preserved"), Kit->GetCarryQuantity(TEXT("Materials")),InitialMaterials+7);
@@ -252,6 +365,37 @@ bool FExpeditionStarterRecovery::RunTest(const FString& Parameters)
         Kit->GetSlotWeapon(0)==EFieldWeapon::Launcher && Kit->GetSlotWeapon(1)==EFieldWeapon::Rifle);
     TestTrue(TEXT("Starter launcher replenished"), Kit->PressSlot(0) && Kit->GetWeapon()==EFieldWeapon::Launcher
         && Kit->GetMagazine()==1 && Kit->GetReserve()==9);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FExpeditionProvisionUse,
+    "AshFarm.Combat.ProvisionUse",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FExpeditionProvisionUse::RunTest(const FString& Parameters)
+{
+    FTestWorldWrapper Fixture;
+    if (!Fixture.CreateTestWorld(EWorldType::Game)) return false;
+    auto* World = Fixture.GetTestWorld();
+    auto* Visitor = World->SpawnActor<ACharacter>(FVector(0,0,100), FRotator::ZeroRotator);
+    auto* PC = World->SpawnActor<AFarmPlayerController>();
+    if (!Visitor || !PC || !Fixture.BeginPlayInTestWorld()) return false;
+    PC->Possess(Visitor);
+    auto* Kit = PC->GetExpeditionLoadout();
+    if (!TestNotNull(TEXT("Loadout installed"), Kit)) return false;
+
+    TestFalse(TEXT("Full gauge prevents drinking from pack"), Kit->ConsumeProvision("Water"));
+    TestTrue(TEXT("A bottle can go towards watering"), Kit->SpendBottle());
+    TestTrue(TEXT("B stores held portions"), Kit->TakeInHand("Food_Bread",2) && Kit->PressSlot(1));
+    TestEqual(TEXT("Neither storage nor watering starts an animation"), Kit->GetConsumedSerial(), 0);
+    TestTrue(TEXT("A eats last held apple"), Kit->TakeInHand("Food_Apple",1) && Kit->PressSlot(0));
+    TestTrue(TEXT("Consumed ID survives clearing the hand"), Kit->GetHeldItem().IsNone()
+        && Kit->GetLastConsumed()=="Food_Apple" && Kit->GetConsumedSerial()==1);
+    for (int32 I=0; I<4; ++I) Kit->ExertForClimb(true);
+    TestTrue(TEXT("Drink one from pack"), Kit->ConsumeProvision("Water"));
+    TestTrue(TEXT("Exactly one drink animation"), Kit->GetLastConsumed()=="Water" && Kit->GetConsumedSerial()==2);
+    TestFalse(TEXT("Second drink refused"), Kit->ConsumeProvision("Water"));
+    TestEqual(TEXT("Refusal cannot repeat animation"), Kit->GetConsumedSerial(), 2);
     return true;
 }
 

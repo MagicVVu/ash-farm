@@ -5,6 +5,7 @@ from array import array
 from math import cos, exp, log10, sin, sqrt, tanh, tau
 from pathlib import Path
 from random import Random
+import argparse
 import sys
 import wave
 
@@ -98,6 +99,21 @@ def rifle():
     c.write(.8)
 
 
+def desert_eagle():
+    c = Cue("DesertEagle",.63)
+    # A single heavy report with two distinct metal contacts as the slide
+    # travels back and returns. Leave headroom for environmental reflections.
+    c.layer(0,1.16,.00028,.01,5020,2160,.01,q=.72)
+    c.layer(.001,1.27,.00052,.029,1330,366,.021,q=.77)
+    c.layer(.002,1.05,.0011,.049,180,71,.011)
+    c.layer(.004,1.19,.002,.054,314,102,.029,q=.8)
+    c.layer(.026,.35,.002,.082,776,270,.057,q=.83)
+    c.latch(.046,.32,.68)
+    c.latch(.103,.25,.97)
+    c.reflections(.31)
+    c.write(.84)
+
+
 def rocket():
     c = Cue("Rocket",.98)
     c.latch(0,.71,.64)
@@ -178,6 +194,11 @@ def heal():
 
 
 if __name__ == "__main__":
+    cues = {fn.__name__.title().replace("_",""):fn for fn in
+            (rifle,rocket,laser,knife,reload,pickup,heal,desert_eagle)}
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--cues",nargs="+",choices=cues)
+    args = parser.parse_args()
     OUT.mkdir(parents=True,exist_ok=True)
-    for make in (rifle,rocket,laser,knife,reload,pickup,heal):
-        make()
+    for name in args.cues or cues:
+        cues[name]()

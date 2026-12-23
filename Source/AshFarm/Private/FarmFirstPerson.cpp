@@ -2,6 +2,8 @@
 #include "CitySupplyArt.h"
 #include "FieldPack.h"
 #include "FarmVRRig.h"
+#include "GreylineRover.h"
+#include "FieldWeaponInfo.h"
 #include "Engine/GameViewportClient.h"
 #include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/Layout/SBox.h"
@@ -24,27 +26,35 @@ namespace FieldView
     // still travel to the optical axis, regardless of the relaxed carry pose.
     constexpr float WalkFov = 94.f;
     constexpr float HandFov = 88.f;
-    enum EPart { Knife, Rifle, Rocket, Laser, Grip, Support, Left, Right, Flash, Mag, Count };
-    constexpr const TCHAR* Names[]={TEXT("Knife"),TEXT("Rifle"),TEXT("Rocket"),TEXT("Laser"),
-        TEXT("GripR"),TEXT("SupportL"),TEXT("OpenL"),TEXT("OpenR"),TEXT("Flash"),TEXT("Mag")};
-    static_assert(UE_ARRAY_COUNT(Names)==Count);
-    struct FMount
-    {
-        FVector Hip, Sight, Muzzle;
-        float SupportX, Kick;
-    };
-    // Hand, sight and muzzle sockets are measured from the weapon grip in cm.
-    const FMount Mounts[]={
-        {{39,19,-17},{39,19,-17},{0,0,0},0,0},
-        {{39,17,-23},{0,0,17},{65,0,10},27,1},
-        {{42,22,-26},{0,-11,16},{58,0,14},30,2.1f},
-        {{40,18,-26},{0,0,20},{61,0,11},28,.43f}
-    };
+    enum EPart { Knife, Rifle, Rocket, Laser, Eagle, Grip, Support, Left, Right, RestL, RestR,
+        Flash, Mag, Round, Cell, EagleMag, Count };
+    constexpr const TCHAR* Parts[]={TEXT("GripR"),TEXT("SupportL"),TEXT("OpenL"),TEXT("OpenR"),
+        TEXT("RestL"),TEXT("RestR"),TEXT("Flash"),TEXT("Mag"),TEXT("RocketRound"),TEXT("Cell"),TEXT("EagleMag")};
+    static_assert(FieldWeapons::Count==Grip && UE_ARRAY_COUNT(Parts)+Grip==Count);
+    const FVector Hip[]={{39,19,-17},{39,17,-23},{42,22,-26},{40,18,-26},{42,15,-16}};
+    constexpr float Zoom[]={WalkFov,64.f,56.f,61.f,70.f};
     float Bell(float T)
     {
         const float S=FMath::Sin(PI*FMath::Clamp(T,0.f,1.f));
         return S*S;
     }
+}
+
+void AFarmPlayerController::AdvanceGesture(const UExpeditionLoadoutComponent& Kit, float Dt)
+{
+    Gesture.Advance(Dt);
+    const FName Vehicle = IsDriving() ? Rover->GetVehicleType() : bJetpackActive ? FName("Jetpack") : NAME_None;
+    if (HandVehicle!=Vehicle)
+    {
+        Gesture.Travel(Vehicle.IsNone() ? HandVehicle : Vehicle,!Vehicle.IsNone());
+        HandVehicle=Vehicle;
+    }
+    if (Consumption!=Kit.GetConsumedSerial())
+    {
+        Consumption=Kit.GetConsumedSerial();
+        if (Vehicle.IsNone()) Gesture.Consume(Kit.GetLastConsumed());
+    }
+    if (Kit.IsDowned()) Gesture={};
 }
 
 bool AFarmPlayerController::IsIncapacitated() const
@@ -216,11 +226,15 @@ void AFarmPlayerController::EnterFieldView()
     Camera->SetFirstPersonFieldOfView(HandFov);
     PriorLook=Camera->GetComponentRotation();
     if (auto* Kit=GetExpeditionLoadout()) ShotNumber=Kit->GetShotSerial();
-    DrawnWeapon=INDEX_NONE;
+    WeaponMotion={};
+    Gesture={};
+    HandVehicle=NAME_None;
+    if (auto* Kit=GetExpeditionLoadout()) Consumption=Kit->GetConsumedSerial();
     if (ViewParts.Num()==Count && IsValid(ViewParts[0]) && ViewParts[0]->GetOwner()==GetPawn()) return;
     ViewParts.Reset();
-    for (const TCHAR* Name : Names)
+    for (int32 Index=0; Index<Count; ++Index)
     {
+        const TCHAR* Name=Index<Grip ? FieldWeapons::List[Index].Asset : Parts[Index-Grip];
         const FString Id=FString::Printf(TEXT("SM_FP_%s"),Name);
         auto* Piece=NewObject<UStaticMeshComponent>(GetPawn(),FName(*Id));
         Piece->SetupAttachment(Camera);
@@ -252,9 +266,9 @@ void AFarmPlayerController::StowHands()
     if (HandProvision) HandProvision->SetVisibility(false);
     for (const auto& Part : ViewParts)
         if (IsValid(Part) && Part->IsVisible()) Part->SetVisibility(false);
-    DrawnWeapon=INDEX_NONE;
+    WeaponMotion={};
     StepOffsetZ=0.f;
-    SightProgress=AimAlpha=ShotTime=Stride=Run=AirLift=0.f;
+    SightProgress=AimAlpha=Stride=Run=AirLift=0.f;
     ViewLag=FVector2D::ZeroVector;
 }
 
@@ -277,7 +291,7 @@ void AFarmPlayerController::ExitFieldView()
 void AFarmPlayerController::TickFlightHands(float Dt)
 {
     using namespace FieldView;
-    if (DrawnWeapon!=INDEX_NONE) StowHands();
+    if (WeaponMotion.Visible!=INDEX_NONE || !ViewParts[Left]->IsVisible()) StowHands();
     const auto* Pilot=GetPawn()->FindComponentByClass<UCharacterAppearanceComponent>();
     const float Bank=Pilot ? Pilot->FlightBank() : 0.f;
     const FVector Velocity=GetPawn()->GetVelocity()*UGameplayStatics::GetGlobalTimeDilation(this);
@@ -333,7 +347,8 @@ void AFarmPlayerController::TickFieldView(float Dt)
     else if (bTriggerHeld && ReachTime<=0.f && HealTime<=0.f) Kit->Fire(nullptr,true);
     // An empty magazine can start reloading inside Fire. Keep the trigger
     // held for automatic weapons but require a new sight command afterwards.
-    if (Kit->IsHolstered() || Kit->IsReloading() || Kit->GetWeapon()==EFieldWeapon::Knife) StopAim();
+    if (Kit->IsHolstered() || Kit->IsReloading() || Kit->GetWeapon()==EFieldWeapon::Knife ||
+        (Kit->GetWeapon()==EFieldWeapon::Laser && Kit->IsOverheated())) StopAim();
     Kit->SetWeaponHidden(bFirstPerson || IsDriving() || bJetpackActive || IsVaulting());
     Dt/=FMath::Max(.01f,UGameplayStatics::GetGlobalTimeDilation(this));
     HealTime=FMath::Max(0.f,HealTime-Dt);
@@ -357,6 +372,32 @@ void AFarmPlayerController::TickFieldView(float Dt)
         return;
     }
     if (ViewParts.Num()!=Count) return;
+    AdvanceGesture(*Kit,Dt);
+    if (Kit->GetShotSerial()!=ShotNumber) Gesture={};
+    if (Gesture.Active() && !IsDriving() && !IsVaulting() && !bBuildMode && !bKitMenu && !bMenu)
+    {
+        StowHands();
+        Camera->SetFieldOfView(WalkFov);
+        Camera->SetFirstPersonFieldOfView(HandFov);
+        const auto Hands=Gesture.Sample();
+        const bool Eating=!Gesture.Provision().IsNone();
+        const auto Present=[this,&Hands](int32 Index,const FTransform& Target,const FTransform& Start)
+        {
+            FTransform Pose;
+            Pose.Blend(Start,Target,Hands.Weight);
+            ViewParts[Index]->SetRelativeTransform(Pose);
+            ViewParts[Index]->SetVisibility(true);
+        };
+        Present(RestL,Hands.Left,FTransform(FRotator(15,11,-17),FVector(34,-18,-22)));
+        Present(Eating?Grip:RestR,Hands.Right,Eating ? FTransform(FRotator(-4,-16,3),FVector(42,16,-13)) :
+            FTransform(FRotator(15,-11,17),FVector(34,18,-22)));
+        if (Eating)
+        {
+            CitySupplyArt::InHand(HandProvision,Gesture.Provision(),Gesture.BottleOpen());
+            HandProvision->SetVisibility(true);
+        }
+        return;
+    }
     if (bDown || IsDriving() || bBuildMode || bKitMenu || (bMenu && ReachTime<=0.f)
         || (GetHUD() && !GetHUD()->bShowHUD) || (Terminal && Terminal->GetVisibility()==ESlateVisibility::Collapsed))
     {
@@ -372,7 +413,7 @@ void AFarmPlayerController::TickFieldView(float Dt)
     }
     if (IsVaulting())
     {
-        if (DrawnWeapon!=INDEX_NONE) StowHands();
+        StowHands();
         Camera->SetFieldOfView(WalkFov);
         Camera->SetFirstPersonFieldOfView(HandFov);
         for (const int32 Hand : {Left,Right})
@@ -386,17 +427,25 @@ void AFarmPlayerController::TickFieldView(float Dt)
         }
         return;
     }
-    if (Kit->IsHolstered())
+    WeaponMotion.Advance(Kit->IsHolstered() ? INDEX_NONE : int32(Kit->GetWeapon()),Dt);
+    if (ShotNumber!=Kit->GetShotSerial())
     {
-        if (DrawnWeapon!=INDEX_NONE) StowHands();
+        ShotNumber=Kit->GetShotSerial();
+        if (!Kit->IsHolstered()) WeaponMotion.Fired(Kit->GetWeapon());
+    }
+    if (WeaponMotion.Visible==INDEX_NONE)
+    {
+        StowHands();
+        PriorLook=Camera->GetComponentRotation();
         Camera->SetFieldOfView(WalkFov);
         Camera->SetFirstPersonFieldOfView(HandFov);
         const bool Holding=Kit->GetHeldCount()>0;
         const float Reach=Bell(ReachTime/.49f);
-        ViewParts[Left]->SetVisibility(true);
-        ViewParts[Left]->SetRelativeLocationAndRotation(FVector(34+Reach*15,-18+Reach*8,-22+Reach*13),FRotator(15,11,-17));
-        ViewParts[Right]->SetVisibility(!Holding);
-        ViewParts[Right]->SetRelativeLocationAndRotation(FVector(34,18,-22),FRotator(15,-11,17));
+        auto* Palm=ViewParts[Reach>.12f?Left:RestL].Get();
+        Palm->SetVisibility(true);
+        Palm->SetRelativeLocationAndRotation(FVector(34+Reach*15,-18+Reach*8,-22+Reach*13),FRotator(15,11,-17));
+        ViewParts[RestR]->SetVisibility(!Holding);
+        ViewParts[RestR]->SetRelativeLocationAndRotation(FVector(34,18,-22),FRotator(15,-11,17));
         ViewParts[Grip]->SetVisibility(Holding);
         HandProvision->SetVisibility(Holding);
         if (Holding)
@@ -407,23 +456,13 @@ void AFarmPlayerController::TickFieldView(float Dt)
         return;
     }
     HandProvision->SetVisibility(false);
-    const int32 Slot=static_cast<int32>(Kit->GetWeapon());
-    const FMount& Mount=Mounts[Slot];
-    if (DrawnWeapon!=Slot)
-    {
-        DrawnWeapon=Slot;
-        FlightSpeedAlpha=FlightBrace=0.f;
-        PriorLook=Camera->GetComponentRotation();
-        DrawTime=.32f;
-        ShotTime=0.f;
-    }
-    DrawTime=FMath::Max(0.f,DrawTime-Dt);
-    ShotTime=FMath::Max(0.f,ShotTime-Dt);
-    if (ShotNumber!=Kit->GetShotSerial()) { ShotTime=.44f; ShotNumber=Kit->GetShotSerial(); }
-    const float Age=.44f-ShotTime;
+    const int32 Slot=WeaponMotion.Visible;
+    const auto& Mount=FFarmWeaponMotion::Profile(EFieldWeapon(Slot));
+    FlightSpeedAlpha=FlightBrace=0.f;
     const bool Blade=Slot==Knife;
-    const bool Aim=bAiming && !Blade && !Kit->IsReloading() && HealTime<=0.f && ReachTime<=0.f && DrawTime<=.08f;
-    SightProgress=FMath::Clamp(SightProgress+(Aim ? Dt/.22f : -Dt/.18f),0.f,1.f);
+    const bool Aim=bAiming && !Blade && !Kit->IsReloading() && HealTime<=0.f && ReachTime<=0.f &&
+        !WeaponMotion.bLowering && WeaponMotion.Raised>.72f;
+    SightProgress=FMath::Clamp(SightProgress+(Aim ? Dt/Mount.AimSeconds : -Dt/.18f),0.f,1.f);
     AimAlpha=FMath::SmoothStep(0.f,1.f,SightProgress);
     const float Free=1.f-AimAlpha;
 
@@ -451,40 +490,35 @@ void AFarmPlayerController::TickFieldView(float Dt)
     // Move the eye and both hands together by less than a centimetre per step.
     // Absorb a hard landing vertically so the player's aim never pitches away.
     StepOffsetZ=-Free*(Step*(.32f+Run*.26f)+Kit->LandingKick()*1.4f);
-    Camera->SetFieldOfView(FMath::Lerp(WalkFov+Run*3.f,Slot==Rocket?56.f:64.f,AimAlpha));
+    Camera->SetFieldOfView(FMath::Lerp(WalkFov+Run*3.f,FieldView::Zoom[Slot],AimAlpha));
     Camera->SetFirstPersonFieldOfView(FMath::Lerp(HandFov,72.f,AimAlpha));
-    const float Draw=FMath::Square(DrawTime/.32f);
+    const float Draw=1.f-WeaponMotion.Raised;
     const float Reach=Bell(ReachTime/.49f);
     const float Healing=Bell(HealTime/.95f);
-    const float Reload=Kit->GetReloadProgress();
-    const float Tilt=Bell(Reload);
-    const float Kick=ShotTime>0.f ? FMath::Exp(-Age*17.f)*Mount.Kick : 0.f;
-    const float Slash=Blade ? Bell(FMath::Pow(Age/.44f,.67f)) : 0.f;
-    FVector Pos=FMath::Lerp(Mount.Hip,FVector(34,-Mount.Sight.Y,-Mount.Sight.Z),AimAlpha);
-    Pos+=FVector(-Kick*2.7+Slash*16.,(Swing-ViewLag.X*1.25+Run*2.)*Free+Reach*6.-Slash*24.,
-        (Lift-ViewLag.Y-Run*2.)*Free-Draw*24.-Reach*12.-Healing*30.+Tilt*3.+Slash*5.);
-    FRotator Rot((Blade?-38. : 2.)*Free+Kick*3.1-Run*Free*8.-Draw*22.-Slash*39.+Tilt*10.,
-        (Blade?-22. : -6.)*Free-Slash*28.-Tilt*15.,
-        ((Blade?2. : 1.)+ViewLag.X*2.+Swing*1.2)*Free+Tilt*33.+Slash*61.-Draw*22.);
-    const FTransform GripPose(Rot,Pos);
+    const auto Reload=FFarmReload::Sample(EFieldWeapon(Slot),WeaponMotion.bLowering?0.f:Kit->GetServiceProgress());
+    FVector Pos=FMath::Lerp(Hip[Slot],FVector(Mount.EyeRelief,-Mount.Sight.Y,-Mount.Sight.Z),AimAlpha);
+    Pos+=FVector(0,(Swing-ViewLag.X*1.25+Run*2.)*Free+Reach*6.,
+        (Lift-ViewLag.Y-Run*2.)*Free-Reach*12.-Healing*30.);
+    const FRotator Rot((Blade?-38. : 2.)*Free-Run*Free*8.,(Blade?-22. : -6.)*Free,
+        ((Blade?2. : 1.)+ViewLag.X*2.+Swing*1.2)*Free);
+    const FTransform GripPose=WeaponMotion.Offset(AimAlpha)*Reload.Grip*FTransform(Rot,Pos);
     bool Show[Count]{};
     auto Pose=[this,&Show](int32 I,const FTransform& Transform)
     {
         Show[I]=true;
         ViewParts[I]->SetRelativeTransform(Transform);
     };
-    auto Socket=[&](FVector Point) { return FTransform(Rot,GripPose.TransformPosition(Point)); };
     if (Healing<.63f)
     {
         Pose(Slot,GripPose);
         Pose(Grip,GripPose);
-        if (Slot==Rifle) Pose(Mag,Socket(FVector(13,0,-.5f-25.f*Bell((Reload-.18f)/.62f))));
-        if (!Blade && Age<.062f) Pose(Flash,Socket(Mount.Muzzle));
+        if (Reload.bVisible) Pose(Mag+Slot-Rifle,Reload.Payload*GripPose);
+        if (!Blade && WeaponMotion.Age<.062f) Pose(Flash,FTransform(Mount.Muzzle)*GripPose);
     }
-    if (Blade || ReachTime>0.f || HealTime>0.f)
+    if (Blade || (Slot==Eagle && Reload.Reach<=0.f) || ReachTime>0.f || HealTime>0.f)
     {
         const float Open=FMath::Max(Reach,Healing);
-        Pose(Left,FTransform(FRotator(14.*Reach,17.+19.*Healing,-24.*Open),
+        Pose(Open>0.f ? Left : RestL,FTransform(FRotator(14.*Reach,17.+19.*Healing,-24.*Open),
             FVector(35.+Reach*14.,-19.+Reach*10.+Healing*8.-Swing-ViewLag.X,
                 -16.+Reach*8.+Healing*6.+Lift-ViewLag.Y-Draw*14.)));
         if (HealTime>0.f)
@@ -493,10 +527,11 @@ void AFarmPlayerController::TickFieldView(float Dt)
     else
     {
         // Release the front grip, follow the magazine, then reseat the palm.
-        const float Release=FMath::Clamp(Tilt*2.8f,0.f,1.f);
-        const FVector Hand=FMath::Lerp(FVector(Mount.SupportX,0,0),FVector(Slot==Rocket?7:13,-2,
-            -7.-23.*Bell((Reload-.18f)/.62f)),Release);
-        Pose(Support,Socket(Hand));
+        const auto Ready=Slot==Eagle ? FTransform(FVector(42,-16,-20)) :
+            FTransform(FVector(Mount.SupportX,0,0))*GripPose;
+        FTransform Palm;
+        Palm.Blend(Ready,Reload.Left*GripPose,Reload.Reach);
+        Pose(Support,Palm);
     }
     for (int32 I=0;I<Count;++I)
         if (ViewParts[I]->IsVisible()!=Show[I]) ViewParts[I]->SetVisibility(Show[I]);

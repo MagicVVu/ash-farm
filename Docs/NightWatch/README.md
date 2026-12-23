@@ -58,7 +58,7 @@ The test moved the viewpoint 250 m from the farm for wave two. All 30 batches st
 - Select a bed to check its watering schedule. Supply one bottle at planting and another at 50% growth. The six starting beds already have their first watering. The well tracks its own reserve.
 - Open **Build** for materials and jobs. The tools for the night shift sit below the farm projects. **Hazards** lists coverage and repair status.
 - Open **Fauna** to choose a group and a member. Use **Guide** for controls and field notes.
-- Press **B** or middle-click to open the pack. Assign unlocked weapons to slots **1** and **2**. On Quest, use the right grip to open the pack, then **A** or **B** to draw or stow the assigned weapon. Use **Stock** in management view to retrieve warehouse items. The cockpit dials in Truck 06 are physical props. The lower strip reports live vehicle speed.
+- Press **B** or middle-click to open the pack. Assign unlocked weapons to slots **1** and **2**. On Quest, open the pack with the right grip while your gun is stowed. Use **A** or **B** to draw or stow the assigned weapon. With a gun drawn, the right grip toggles the sight. Use **Stock** in management view to retrieve warehouse items. The cockpit dials in Truck 06 are physical props. The lower strip reports live vehicle speed.
 
 The [Ledger check](../../Tools/Integration/verify_ledger.py) selects the pump and a bed, checks both waterings, previews a shelter and requests a replacement seed. It also checks that the season summary waits until the last harvest leaves the player’s hand. The [archived report](Ledger.json) and fieldbook show an earlier interface. Run the test below for current images in `Saved/Integration/Ledger`.
 

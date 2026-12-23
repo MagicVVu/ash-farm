@@ -190,6 +190,24 @@ def exercise():
     check("spawn protection", kit.take_hit(15., None), False)
     yield from hold(.5)
     check("spawn protection silent", injuries(), before)
+
+    # Exercise the actual blast path too. One nearby explosion should
+    # produce one impact and one pain response after protection expires.
+    if not pc.is_first_person():
+        yield from input_action(pc, "FarmFirstPersonView")
+        yield from hold(.45)
+    yield from stand()
+    yield from hold(3.)
+    yield from input_action(pc, "FarmGear2")
+    yield from hold(.55)
+    boom.set_world_rotation(unreal.Rotator(pitch=-57, yaw=0, roll=0), False, True)
+    yield from frames(6)
+    blast_cues = ("RocketBlast", "HitArmor", "HurtHeavy")
+    expected = [count(cue) + 1 for cue in blast_cues]
+    yield from input_action(pc, "FarmSelect")
+    yield from until(lambda: not kit.has_rocket_in_flight(), "close rocket impact", 10)
+    check("close blast causes heavy injury", 0. < kit.get_health() < 75., True)
+    check("one blast, impact and pain", [count(cue) for cue in blast_cues], expected)
     yield from stop()
 
 

@@ -42,6 +42,7 @@ public:
 private:
     friend class ACityInfectedDirector;
     friend class FFarmBreachTest;
+    friend class FFarmRocketBlastTest;
     friend class ANightWatch;
     enum class ERoute : uint8 { Street, Gate, Approach, Brace, Climb, Crest, Drop, Vault, Inside };
     enum class EStrike : uint8 { Player, Gate, Facility };

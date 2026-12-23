@@ -127,6 +127,18 @@ namespace GreylineField
                     Block(60,13,8,4,Paint);
                     break;
                 case 4:
+                    Block(14,4,39,7,Paint);
+                    Block(16,2,4,2,Paint);
+                    Block(48,2,3,2,Accent);
+                    Block(36,11,15,2,Paint);
+                    Stroke(24,10,20,21,9,Paint);
+                    Stroke(24,11,21,20,5,Accent);
+                    Block(27,15,9,2,Paint);
+                    Block(34,11,2,6,Paint);
+                    for (int I=0;I<4;++I) Stroke(18+3*I,5,17+3*I,9,1,Ink);
+                    Block(35,6,15,1,Ink);
+                    break;
+                case 5:
                     for (int I=20;I<49;I+=10)
                     {
                         Block(I+2,2,3,6,Accent);
@@ -134,7 +146,7 @@ namespace GreylineField
                         Block(I,18,7,2,Paint);
                     }
                     break;
-                case 5:
+                case 6:
                     Block(27,0,14,3,Accent);
                     Block(18,3,32,18,Paint);
                     Block(24,3,2,18,Accent);

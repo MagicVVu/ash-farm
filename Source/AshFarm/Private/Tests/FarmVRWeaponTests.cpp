@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "../FarmVRWeapon.h"
+#include "FarmWeaponMotion.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmVRWeaponPoseTest,
     "AshFarm.VR.WeaponPose",
@@ -28,6 +29,29 @@ bool FFarmVRWeaponPoseTest::RunTest(const FString& Parameters)
     CheckPose(EFieldWeapon::Rifle, FVector(18, 95, 150));
     CheckPose(EFieldWeapon::Launcher, FVector(18, 88, 154));
     CheckPose(EFieldWeapon::Laser, FVector(18, 91, 151));
+    CheckPose(EFieldWeapon::DesertEagle, FVector(18, 53, 148));
+    for (int32 I=0; I<=int32(EFieldWeapon::DesertEagle); ++I)
+    {
+        FFarmWeaponMotion Motion;
+        const auto Slot = EFieldWeapon(I);
+        const auto& Profile = FFarmWeaponMotion::Profile(Slot);
+        Motion.Advance(I,Profile.DrawSeconds*.5f);
+        const auto Draw=Motion.Offset(0.f);
+        TestTrue(TEXT("Halfway out of holster"), Motion.Visible==I && !Draw.Equals(FTransform::Identity));
+        Motion.Advance(I,Profile.DrawSeconds);
+        TestTrue(TEXT("Grip reaches neutral"), Motion.Offset(0.f).Equals(FTransform::Identity));
+        Motion.Advance(INDEX_NONE,Profile.StowSeconds*.5f);
+        TestTrue(TEXT("Return follows a separate arc"), Motion.Visible==I && !Motion.Offset(0.f).Equals(Draw));
+        Motion.Advance(INDEX_NONE,Profile.StowSeconds);
+        TestEqual(TEXT("Holstered weapon disappears"),Motion.Visible,INDEX_NONE);
+        if (Slot==EFieldWeapon::Knife) continue;
+        const auto A=FFarmReload::Sample(Slot,0.f);
+        const auto B=FFarmReload::Sample(Slot,.45f);
+        const auto C=FFarmReload::Sample(Slot,1.f);
+        TestTrue(TEXT("Hand and payload move together"),B.bVisible && B.Reach==1.f &&
+            !A.Payload.Equals(B.Payload) && B.Left.IsValid() && B.Grip.IsValid());
+        TestTrue(TEXT("Grip resets after loading"),C.Grip.Equals(FTransform::Identity) && C.Reach==0.f);
+    }
     return true;
 }
 

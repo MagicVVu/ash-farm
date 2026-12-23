@@ -32,19 +32,25 @@ If UnrealPak reports that Zen is healthy but AutomationTool cannot read its log 
 | --- | --- |
 | Left stick | Walk in the direction you are looking, up to 1.85 m/s |
 | Hold left trigger | Sprint while walking with the stick, up to 4.25 m/s. On the ground in a vehicle, engage nitro. In flight, accelerate forward |
-| Left grip | On foot, hold to crouch and walk at up to 1.55 m/s. In a ground vehicle, hold to look back. In flight, squeeze once per gear |
+| Left grip | On foot, hold for health, stamina, food, water, medkits and the selected weapon’s ammunition or heat. Release to hide. In a ground vehicle, hold to look back. In flight, squeeze once per gear |
 | Right stick left or right | Turn 30° once, then return to neutral |
 | X | Board a nearby vehicle or exit when stopped and landed. Leave clearance beside the vehicle |
 | Y | Start the jetpack or cut thrust. Cutting thrust in the air causes a fall |
 | A / B | Draw the weapon assigned to slot A or B. Press the same button to holster. With food or water in hand, A consumes one and B packs the rest |
-| Right grip (side button) | Squeeze once to open the backpack. Release and squeeze again to close it or any other panel |
+| Right grip (side button) | With a firearm drawn, squeeze to raise the sight to the right eye. Squeeze again to lower it. With empty hands, a knife or supplies, toggle the backpack. A squeeze also closes open panels |
 | Right trigger | Take food, water or a ripe harvest into the right hand, open a cabinet, interact or select a panel button. Aim away from interactions to fire a drawn weapon. Hold to repeat with the carbine or laser |
-| Right stick click | Reload the equipped firearm |
+| Right stick click | Reload the equipped firearm or vent a warm laser |
 | Backpack | Point at A or B to assign any weapon. Select a ration, vegetable or medkit to use one. Select **Build** to spend building materials. |
 
 ![Backpack in the Main map at the start of the season](Backpack.png)
 
-All four weapons are available immediately. Press A for the carbine (30 loaded, 60 spare) or B for the launcher (1 loaded, 4 spare). Assign the knife or laser in the backpack. The courtyard armory refills ammunition and medkits. Choosing the same weapon in the opposite slot swaps the two. Slot changes never fire a shot. The depot has a separate stock list. Use **Carrot seed +1** or **Cabbage seed +1** at the depot to replace a depleted starter seed, even when the radio desk is unavailable. Building materials are a shared count and use no depot space.
+All five weapons are available immediately. Press A for the carbine (30 loaded, 60 spare) or B for the launcher (1 loaded, 4 spare). Holster first, then assign the Desert Eagle (7 loaded, 21 spare), knife or laser in the backpack. The courtyard armory refills ammunition and medkits. Choosing the same weapon in the opposite slot swaps the two. Slot changes never fire a shot. The depot has a separate stock list. Use **Carrot seed +1** or **Cabbage seed +1** at the depot to replace a depleted starter seed, even when the radio desk is unavailable. Building materials are a shared count and use no depot space.
+
+**Sights and recoil.** Squeeze the right grip with a gun drawn to line up the optic with your right eye. Steer with small wrist movements. Look for a split bar on the carbine, a chevron on the Desert Eagle, a cyan cross on the laser and a range ladder on the launcher. The hands and reticle kick briefly on each shot. The headset view stays steady. A live shot pulses the right controller. The knife has no sight.
+
+**Reloads.** Click the right stick to exchange the carbine or pistol magazine, load a rocket through the rear of the tube or vent a warm laser. At maximum heat the laser vents automatically. Holding the trigger down on the carbine fires through a 30-round magazine and resumes after reloading if spare rounds remain. Release the trigger between pistol or launcher shots.
+
+**Blast radius.** Rockets burst on impact. Sparks spread up to 4.6 m and nearby creatures take less damage farther from the impact. Solid cover blocks the blast. A close hit can injure or down the shooter.
 
 **Fields.** Point at a planted bed and choose **Water**. A new plot needs one bottle at planting and one at half growth. Each of the six established plots needs just the second bottle. Dry plots wait for you. Point at the ripe bed and pull the trigger once to take the harvest directly into your hand.
 
@@ -72,6 +78,18 @@ The lift signs and Joy's trigger prompt are local to the VR session. Regular des
 
 Main PIE previews with a simulated controller and a flat camera
 
+| Left grip on foot | Assigning the Desert Eagle to a slot |
+|---|---|
+| ![Health and ammunition at a glance](Vitals.png) | ![Five available weapons](Weapons.png) |
+
+| Desert Eagle sight | Changing the carbine magazine |
+|---|---|
+| ![A chevron marks the aiming point](DesertEagleSight.png) | ![Left hand pulling the magazine free](RifleReload.png) |
+
+| Rocket impact at close range | Climbing into Truck 06 |
+|---|---|
+| ![Sparks spreading from the impact](Blast.png) | ![Reaching for the grab rail](Board.png) |
+
 | Driving toward the south gate | Holding the left grip | Shifting the jetpack to fifth gear |
 |---|---|---|
 | ![Truck cab](TravelCab.png) | ![Rear view toward the farm](TravelRear.png) | ![Flight gear readout](TravelGear5.png) |
@@ -90,7 +108,7 @@ Main PIE previews with a simulated controller and a flat camera
 - Harvest a ripe bed. Plant a carrot, check seed inventory, irrigate and confirm that soil moisture rises while the well reserve falls. Try greenhouse installation when timber is available.
 - Select the warehouse terminal and choose **Pack rations** to transfer one serving at a time. Close the terminal with the right grip, release and squeeze again to open the field inventory. Use **Eat and drink** when a reserve runs low. Check the counts before and after. Try the residence light switch, then operate the gate from its control box.
 - Aim at a nearby city supply and squeeze the trigger. Intact glass blocks the pointer. Fire at the pane, then release and squeeze again to collect the supply. Hold the trigger after pickup and confirm that no shot follows.
-- Collect equipment at the armory. Test a shot into cover, a reload and loss of tracking with the trigger held. Test crouching and turning away from the centre of the tracking space.
+- Collect equipment at the armory. Test a shot into cover, a reload and loss of tracking with the trigger held. Hold the left grip while walking and firing, then release it and check that the status panel disappears.
 - Check both eyes in the headset and record CPU, render and GPU frame times at the well, in a city street and at the south gate at midnight. For 72 Hz the frame budget is 13.89 ms, for 90 Hz it is 11.11 ms.
 
 ## Scope
@@ -101,10 +119,15 @@ The controller reads UE 5.8's native OpenXR Touch keys. The project creates its 
 
 ## Verification
 
+The [hand and weapon integration run](HandChecks.json) passed 909 checks across 12 Main suites on UE 5.8.4. The images above use a flat editor camera and simulated Touch poses. The audio suite checks mixer events with speaker output muted.
+
+On a Quest 3S updated over USB, the first launch during sleep timed out. A cold start with the headset awake reached Main and logged `AshFarm Quest standalone active` and `Touch controls enabled on this player`. A short sample showed 20–37 FPS at a 72 Hz display setting. The device log also contains UV channel warnings seen in the previous build. Check physical vibration strength, binocular alignment and comfort while wearing the headset.
+
 Run `AshFarm.VR` for component lifecycle, snap turn, movement, tracking loss, weapon pose and station access checks. Run `AshFarm.` for the wider UE automation suite.
 
-To repeat the Main checks, set `ASHFARM_INTEGRATION_SUITES=VRTravel,VRStations,VRPanel,Ledger,SeedLab,Gate,Sanctuary,Arsenal,Traversal,Flight,MotorPool,Rover,VehicleFire`. Start a dedicated Development Editor with `-FarmVRProbe`, open Main in a flat viewport with PIE stopped, then run [verify_main.py](../../Tools/Integration/verify_main.py). The runner creates a new PIE world for each suite. Check `Saved/Integration/checks.json` and the individual reports or set `ASHFARM_INTEGRATION_OUTPUT` to choose another folder.
+To repeat the Main checks, set `ASHFARM_INTEGRATION_SUITES=VRHands,VRTravel,VRStations,VRPanel,Ledger,SeedLab,Gate,Sanctuary,Arsenal,Traversal,Flight,MotorPool,Rover,VehicleFire`. Start a dedicated Development Editor with `-FarmVRProbe`, open Main in a flat viewport with PIE stopped, then run [verify_main.py](../../Tools/Integration/verify_main.py). The runner creates a new PIE world for each suite. Check `Saved/Integration/checks.json` and the individual reports or set `ASHFARM_INTEGRATION_OUTPUT` to choose another folder.
 
+- [VRHands](../../Tools/VR/verify_hands.py) checks the idle pose, status panel, four sights and reloads, rocket splash, eating, drinking and truck transitions using simulated Touch poses.
 - [VRTravel](../../Tools/VR/verify_travel.py) simulates boarding the truck, switching to the rear view and returning to the cab, using nitro with a centred stick, braking, exiting and cycling through all five jetpack gears.
 - [VRStations](../../Tools/VR/verify_stations.py) uses a simulated aim pose, the game's collision traces and the actual world-space widget. It moves the test character between sites and advances a test crop. It checks all 17 landings, cancellation, treatment and seed recovery through replanting. The probe only runs in an editor PIE session with the explicit command-line flag and refuses to run in stereo.
 - [VRPanel](../../Tools/VR/verify_panel.py) checks the panel layouts on a flat viewport. With `-FarmVRProbe`, it also packs and consumes water and food. [Sanctuary](../../Tools/Farmstead/verify_sanctuary.py) exercises the keyboard routes, clinic and six fields.

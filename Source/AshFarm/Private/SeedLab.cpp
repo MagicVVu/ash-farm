@@ -30,9 +30,8 @@ bool ASeedLab::Unlocked(UWorld* World,FName Row)
     for (int32 I=0;I<3;++I)
         if (Crops[I].Row==Row)
         {
-            for (TActorIterator<ASeedLab> It(World);It;++It)
-                return It->Stage(I)==ERecoveryStage::Archived;
-            return false;
+            TActorIterator<ASeedLab> FirstLab(World);
+            return FirstLab && FirstLab->Stage(I)==ERecoveryStage::Archived;
         }
     return false;
 }

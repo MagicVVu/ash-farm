@@ -17,9 +17,11 @@ struct FWeaponFoley
             {TEXT("KnifeDraw"), TEXT("KnifeStow"), TEXT("KnifeFire"), NAME_None, NAME_None, .51f},
             {TEXT("CarbineDraw"), TEXT("CarbineStow"), TEXT("CarbineFire"), TEXT("CarbineReload"), TEXT("CarbineEmpty"), .56f},
             {TEXT("RocketDraw"), TEXT("RocketStow"), TEXT("RocketFire"), TEXT("RocketReload"), TEXT("RocketEmpty"), .71f},
-            {TEXT("LaserDraw"), TEXT("LaserStow"), TEXT("LaserFire"), TEXT("LaserReload"), TEXT("LaserEmpty"), .34f}
+            {TEXT("LaserDraw"), TEXT("LaserStow"), TEXT("LaserFire"), TEXT("LaserReload"), TEXT("LaserEmpty"), .34f},
+            {TEXT("DesertEagleDraw"), TEXT("DesertEagleStow"), TEXT("DesertEagleFire"),
+             TEXT("DesertEagleReload"), TEXT("DesertEagleEmpty"), .64f}
         };
-        static_assert(UE_ARRAY_COUNT(Voices) == int32(EFieldWeapon::Laser) + 1);
+        static_assert(UE_ARRAY_COUNT(Voices) == int32(EFieldWeapon::DesertEagle) + 1);
         return Voices[int32(Slot)];
     }
 

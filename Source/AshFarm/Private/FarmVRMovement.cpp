@@ -47,20 +47,34 @@ void UFarmVRRig::Walk(FVector2D Stick)
     Player->AddMovementInput(Yaw.RotateVector(FVector(Input.Y, Input.X, 0)).GetSafeNormal(), Input.Size());
 }
 
-void UFarmVRRig::CrouchInput(bool bEnabled, float Squeeze)
+void UFarmVRRig::HapticPulse(float Strength, float Duration)
 {
-    auto* Move = Player->GetCharacterMovement();
-    if (!bEnabled || Squeeze <= .32f)
+    if (Duration <= 0.f) return;
+    HapticTime = Duration;
+    if (PC->GetLocalPlayer()) PC->SetHapticsByValue(.65f, Strength, EControllerHand::Right);
+}
+
+void UFarmVRRig::AdvanceHaptics(float Dt, bool bTracked)
+{
+    if (HapticTime <= 0.f) return;
+    HapticTime = bTracked ? FMath::Max(0.f, HapticTime-Dt) : 0.f;
+    if (!HapticTime && PC && PC->GetLocalPlayer())
+        PC->SetHapticsByValue(0.f, 0.f, EControllerHand::Right);
+}
+
+void UFarmVRRig::UpdateSight(bool bAim, float Dt)
+{
+    const auto* Kit = PC->GetExpeditionLoadout();
+    if (!bAim || !CanPoint() || !Kit || Kit->IsHolstered() || Kit->GetWeapon()!=SightWeapon ||
+        bSeatedDriver || PC->IsJetpackActive() || !Placement.IsNone())
     {
-        // After a panel or tracking interruption, wait for a neutral grip.
-        bCrouchArmed = bEnabled;
-        if (Move->bWantsToCrouch) Player->UnCrouch();
+        bSighted = false;
+        SightProgress = 0.f;
+        return;
     }
-    else if (bCrouchArmed && Squeeze >= .60f && Move->IsMovingOnGround())
-    {
-        bCrouchArmed = false;
-        Player->Crouch();
-    }
+    if (Kit->IsReloading() || (SightWeapon==EFieldWeapon::Laser && Kit->IsOverheated())) bSighted = false;
+    const float Time = FFarmWeaponMotion::Profile(SightWeapon).AimSeconds;
+    if (Time > 0.f) SightProgress = FMath::Clamp(SightProgress + (bSighted ? Dt : -1.3f*Dt)/Time,0.f,1.f);
 }
 
 void UFarmVRRig::UpdateCrouch(float DeltaSeconds, FVector, FVector)
@@ -165,7 +179,7 @@ void UFarmVRRig::LeftControls(float Dt, const FFarmTouchInput& Input, bool bEnab
     if (bChanged)
     {
         // A press belongs to just one mode, even across a panel or tracking loss.
-        bAccelerateArmed = bAccelerate = bSideArmed = bRearView = bCrouchArmed = false;
+        bAccelerateArmed = bAccelerate = bSideArmed = bRearView = bShowVitals = false;
         LeftMode = Mode;
     }
     bool bShift = false;
@@ -180,12 +194,13 @@ void UFarmVRRig::LeftControls(float Dt, const FFarmTouchInput& Input, bool bEnab
         if (Input.LeftGrip <= .32f)
         {
             bSideArmed = true;
-            bRearView = false;
+            bRearView = bShowVitals = false;
         }
         else if (bSideArmed && Input.LeftGrip >= .60f)
         {
             bSideArmed = false;
             bRearView = Mode==ETravel::Ground;
+            bShowVitals = Mode==ETravel::Foot;
             bShift = bFlying;
         }
     }
@@ -198,7 +213,6 @@ void UFarmVRRig::LeftControls(float Dt, const FFarmTouchInput& Input, bool bEnab
     else GearTime = bFlying ? FMath::Max(0.f, GearTime-Dt) : 0.f;
     if (GearLabel->IsVisible() != (GearTime>0.f)) GearLabel->SetVisibility(GearTime>0.f,true);
 
-    CrouchInput(Mode==ETravel::Foot, Input.LeftGrip);
     auto* Move = Player->GetCharacterMovement();
     const auto* Kit = PC->GetExpeditionLoadout();
     PC->bSprinting = Mode==ETravel::Foot && bAccelerate && bMoveArmed &&
@@ -211,6 +225,9 @@ void UFarmVRRig::HandleTouch(float Dt, const FFarmTouchInput& Input, bool bFinis
 {
     const bool bControls = bFocused && !bTouchingWall;
     const bool bPlay = bControls && !bFinished;
+    auto* Kit = PC->GetExpeditionLoadout();
+    const float Seconds = Dt / FMath::Max(.01f, UGameplayStatics::GetGlobalTimeDilation(this));
+    AdvanceHaptics(Seconds, bPlay && Input.bAim && !bOpen);
     HandTime=FMath::Max(0.f,HandTime-Dt);
     if (!bPlay) Placement=NAME_None;
     const bool bWasDown = bTrigger;
@@ -232,7 +249,23 @@ void UFarmVRRig::HandleTouch(float Dt, const FFarmTouchInput& Input, bool bFinis
             bRequireRelease=true;
             HandTime=0;
         }
-        else if (!bSeatedDriver && !bFinished) SetPanel(!bOpen);
+        else if (bOpen && !bFinished) SetPanel(false);
+        else if (!bSeatedDriver && !bFinished)
+        {
+            if (!PC->IsJetpackActive() && Kit && !Kit->IsHolstered() && Kit->GetWeapon()!=EFieldWeapon::Knife)
+            {
+                if (Input.bAim && !Kit->IsReloading())
+                {
+                    bSighted = !bSighted;
+                    if (bSighted)
+                    {
+                        SightWeapon = Kit->GetWeapon();
+                        SightNeutral = Eyes->GetComponentQuat().UnrotateVector(Aim->GetForwardVector()).Rotation();
+                    }
+                }
+            }
+            else SetPanel(true);
+        }
     }
     if (bFinished && Input.bAim && !bResultShown)
     {
@@ -247,7 +280,6 @@ void UFarmVRRig::HandleTouch(float Dt, const FFarmTouchInput& Input, bool bFinis
     }
     const bool bFoot = bPlay && !bOpen && !bSeatedDriver && !PC->IsJetpackActive();
     LeftControls(Dt, Input, bPlay && !bOpen && Input.bLeft);
-    FlashTime = FMath::Max(0.f, FlashTime - Dt);
     if (!Input.bLeft || !bPlay || bOpen) bMoveArmed = false;
     if (!Input.bRight || !bPlay || bOpen) bTurnArmed = false;
     if (bSeatedDriver)
@@ -286,11 +318,12 @@ void UFarmVRRig::HandleTouch(float Dt, const FFarmTouchInput& Input, bool bFinis
             RefreshIn = .12f;
         }
     }
-    auto* Kit = PC->GetExpeditionLoadout();
     if (bFoot && Kit && Placement.IsNone())
     {
         if (Input.A != Input.B)
         {
+            bSighted = false;
+            PC->Gesture = {};
             const bool WasHolding=Kit->GetHeldCount()>0;
             if (!Kit->PressSlot(Input.A?0:1)) HandMessage(WasHolding?TEXT("Pack full"):TEXT("Choose a weapon in the pack"));
             else if (WasHolding) HandMessage(Input.A?TEXT("Consumed"):TEXT("Stored in backpack"));
@@ -299,17 +332,30 @@ void UFarmVRRig::HandleTouch(float Dt, const FFarmTouchInput& Input, bool bFinis
         }
         if (Input.Reload && Kit->Reload()) bRequireRelease = true;
     }
+    UpdateSight(bPlay && Input.bAim, Seconds);
     const bool bPressed = bTrigger && !bWasDown && !bRequireRelease;
     // Resolve the hand target before attacking. A pickup may destroy its
     // actor immediately, but that squeeze must never turn into automatic fire.
     const bool bAttack = UpdateRay(Input.bAim && (bFoot || bOpen), bPressed, !bTrigger);
     bWeaponDrawn = bFoot && Kit && !Kit->IsHolstered() && bAttack && Placement.IsNone();
+    if (Kit) PC->AdvanceGesture(*Kit, Seconds);
+    if (!bPlay) PC->Gesture = {};
+    if (!bFoot || !Input.bAim || bOpen || !Placement.IsNone() || PC->Gesture.Active()) Motion = {};
+    else Motion.Advance(Kit && !Kit->IsHolstered() ? int32(Kit->GetWeapon()) : INDEX_NONE, Seconds);
     if (bTrigger && !bAttack && !bSeatedDriver) bRequireRelease = true;
     if (bWeaponDrawn && bTrigger && !bRequireRelease)
     {
         const auto Slot = Kit->GetWeapon();
         const bool bRepeat = Slot == EFieldWeapon::Rifle || Slot == EFieldWeapon::Laser;
-        if ((bPressed || bRepeat) && Kit->Fire(nullptr,!bPressed)) FlashTime = .05f;
+        if ((bPressed || bRepeat) && Kit->Fire(nullptr,!bPressed))
+        {
+            PC->Gesture = {};
+            Motion.Fired(Slot);
+            const auto& Gun = FFarmWeaponMotion::Profile(Slot);
+            HapticPulse(Gun.Vibration, Gun.Pulse);
+        }
+        if (Kit->IsReloading() || (Slot==EFieldWeapon::Laser && Kit->IsOverheated())) bSighted = false;
     }
+    UpdateVitals(Seconds);
     UpdateHands(Input.bLeft, Input.bRight);
 }

@@ -898,6 +898,7 @@ void AFarmPlayerController::UpdateRover(float DeltaSeconds)
     bVehicleShot = false;
     Rover->Drive(Dt,bMenu?0.f:float(DriveInput.X),bMenu?0.f:float(DriveInput.Y),
         bMenu || (Rover->Aircraft()?IsInputKeyDown(EKeys::LeftShift):bBrakeRequested));
+    if (bFirstPerson) Rover->PoseCabinHands(Gesture);
     DriveInput = FVector2D::ZeroVector;
     bBrakeRequested = false;
 }

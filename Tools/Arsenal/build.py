@@ -3,11 +3,13 @@ The source is right handed: forward +X, left +Y, up +Z. FBX flips Y for UE.
 """
 from pathlib import Path
 from math import sin, cos, tau, radians
+import argparse
 import sys
 import json
 
 import bpy
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -77,8 +79,10 @@ def bolt(x, y, z, sign, r=.32):
     cyl("dark",(x,y+sign*.13,z),(x,y+sign*.17,z),r*.57,6)
 
 
-def glove(left, open_hand):
-    part(("Open" if open_hand else "Support" if left else "Grip") + ("L" if left else "R"))
+def glove(left, pose):
+    part(pose + ("L" if left else "R"))
+    open_hand = pose in ("Open", "Rest")
+    relaxed = pose == "Rest"
     side = 1 if left else -1
     # In a gripping pose the centre of the vertical grip is the pivot. In a
     # reaching pose the wrist itself is the pivot, for natural wrist rotation.
@@ -124,6 +128,8 @@ def glove(left, open_hand):
         for k in joints:
             geo.indices[start+14*k:start+14*(k+2)] = [geo.slots.index("rubber")]*28
     if open_hand:
+        palm = s.groups[group]
+        wrist_end = len(palm.vertices)
         sweep("rubber",[(-2,0,0,2.7,3.25),(0,0,0,2.8,3.3),(2,0,.4,2.55,3.8),
                         (5,0,.64,2.21,4.44),(8,0,.25,1.81,4.5),(10,0,-.25,1,3.85)],22)
         box("enamel",(4.8,0,2.53),(6.1,6.9,.75),.36,(0,5,0))
@@ -133,13 +139,38 @@ def glove(left, open_hand):
         for i,length in enumerate((8.8,9.45,8.66,6.8)):
             y = -3.1+i*2.08
             w = (1,.99,.96,.85)[i]
-            finger([(8.5+length*t, y*(1+.58*t),.35-1.42*t-1.77*t*t-(i*.11)*t)
-                    for t in (0,.24,.37,.45,.65,.76,.9,.97,1)],w)
             box("enamel",(7.7,y*side,1.96),(2.65,1.84,.93),.4,(0,18,0))
-            box("enamel",(10.47,y*side*1.14,.85),(1.85,1.49,.73),.32,(0,18,side*y*3))
-        finger([(1,-1.7,-.5),(2,-3.3,-.56),(3.6,-4.88,-1),(5,-5.7,-1.46),
-                (6,-6.49,-1.92),(7.7,-6.92,-2.36),(9,-7.2,-2.7),
-                (9.5,-7.23,-2.95),(9.8,-7.23,-3)],1.42)
+            if relaxed:
+                # The index rests on the trigger. The shorter fingers curl
+                # progressively farther around the imaginary controller.
+                angle = (28,39,44,50)[i]
+                x,z = 8.45,.16
+                path = [(x,y,z)]
+                for fraction, pitch in ((.23,angle),(.16,angle+9),(.13,angle+48),
+                                        (.15,angle+58),(.12,angle+91),(.1,angle+99),
+                                        (.07,angle+102),(.04,angle+105)):
+                    x += length*fraction*cos(radians(pitch))
+                    z -= length*fraction*sin(radians(pitch))
+                    path.append((x,y,z))
+                finger(path,w)
+                box("enamel",(path[1][0]+.64,y*side,path[1][2]+.76),
+                    (1.86,1.53*w,.73),.3,(0,angle+5,0))
+            else:
+                finger([(8.5+length*t, y*(1+.58*t),.35-1.42*t-1.77*t*t-(i*.11)*t)
+                        for t in (0,.24,.37,.45,.65,.76,.9,.97,1)],w)
+                box("enamel",(10.47,y*side*1.14,.85),(1.85,1.49,.73),.32,(0,18,side*y*3))
+        if relaxed:
+            finger([(1,-1.7,-.5),(2,-3.3,-.56),(3.6,-4.64,-.94),(5,-5.1,-1.7),
+                    (6,-5.2,-2.53),(6.9,-5.04,-3.78),(7.33,-4.7,-4.48),
+                    (7.42,-4.55,-4.83),(7.48,-4.44,-5.02)],1.4)
+            # Turn the palm inward, keeping the wrist pivot and cuff fixed.
+            a = radians(-64*side)
+            palm.vertices[wrist_end:] = [(x,y*cos(a)-z*sin(a),y*sin(a)+z*cos(a))
+                                         for x,y,z in palm.vertices[wrist_end:]]
+        else:
+            finger([(1,-1.7,-.5),(2,-3.3,-.56),(3.6,-4.88,-1),(5,-5.7,-1.46),
+                    (6,-6.49,-1.92),(7.7,-6.92,-2.36),(9,-7.2,-2.7),
+                    (9.5,-7.23,-2.95),(9.8,-7.23,-3)],1.42)
     else:
         sweep("rubber",[(-7,side*3,-.5,3.23,2.72),(-5,side*3,-.4,3.67,2.53),
                          (-2.8,side*3.1,0,4.37,2.1),(.1,side*3.1,.08,4.4,1.95),
@@ -345,6 +376,137 @@ def laser():
         box("dark",(58.88,4.72*cos(a),11+4.72*sin(a)),(4.08,.72,1.53),.31,(45*i,0,0))
 
 
+def desert_eagle():
+    part("DesertEagle")
+    handle()
+    # The long fixed barrel has a flat top and broad, tapering shoulders.
+    # Loft directly along X to retain the facets at the muzzle.
+    def jacket(mat, stations):
+        verts, faces = [], []
+        for i,(x,width,base,top,flat) in enumerate(stations):
+            for y,z in ((width-.27,base),(width,base+.27),(width,top-.91),(flat,top),
+                        (-flat,top),(-width,top-.91),(-width,base+.27),(.27-width,base)):
+                verts.append((x,y,z))
+            if i:
+                for j in range(8):
+                    a,b = (i-1)*8+j,(i-1)*8+(j+1)%8
+                    faces.append((a,b,b+8,a+8))
+        faces.extend((tuple(reversed(range(8))),tuple(range(len(verts)-8,len(verts)))))
+        s.prism(group,mat,verts,faces)
+
+    jacket("zinc",[(-4.46,1.62,6.66,9.34,.91),(-4.13,1.89,6.32,9.73,1.18),
+                   (7.55,1.89,6.32,9.73,1.18),(7.85,1.75,6.43,9.6,1.06)])
+    jacket("steel",[(7.65,1.78,6.4,9.52,1),(8.16,1.78,6.4,9.52,1)])
+    jacket("zinc",[(8.02,1.81,6.22,9.68,1.12),(9.6,1.81,6.22,9.68,1.12),
+                   (11.1,1.58,6.22,9.6,.93),(22.42,1.44,6.46,9.53,.86),
+                   (22.63,1.27,6.59,9.35,.75)])
+    ring("dark",22.76,.48,8,1.08,.68,sides=24)
+    ring("zinc",22.94,.12,8,.96,.69,sides=24)
+    cyl("rubber",(22.61,0,8),(22.66,0,8),.7,24)
+    box("steel",(9,0,5.94),(25.26,3.49,1.01),.24)
+    box("dark",(15.54,0,5.4),(11.63,2.68,.65),.18)
+    box("steel",(15.23,0,9.71),(13.74,1.72,.48),.13)
+    for i in range(8):
+        box("dark",(9.36+1.53*i,0,9.94),(.52,1.76,.12),.045)
+    box("dark",(21.44,0,10.11),(.83,.53,.63),.09)
+    # Cutout, slide serrations, thumb safeties and exposed hammer.
+    box("dark",(5,-1.79,8.14),(3.82,.27,1.24),.12)
+    box("steel",(5.35,-1.93,8.15),(2.96,.15,.86),.07)
+    box("dark",(-4.53,0,7.83),(.35,2.38,1.98),.11)
+    box("steel",(-4.98,0,7.94),(1.22,1.06,2.39),.24,(0,18,0))
+    box("dark",(-5.62,0,8.95),(1.66,1.06,.65),.16,(0,18,0))
+    for d in (-1,1):
+        for i in range(7):
+            box("steel",(-3.59+.49*i,1.9*d,7.68),(.22,.12,2.13),.04,(0,15,0))
+        box("dark",(-2.68,d*1.97,8.53),(2.16,.49,.61),.1,(0,-15,0))
+        bolt(-2.03,2.22*d,8.68,d,.31)
+        box("orange",(-.88,d*1.95,8.61),(.34,.12,.36),.06)
+        bolt(2.58,d*1.76,5.92,d,.37)
+        box("dark",(4.67,d*1.78,5.93),(2.37,.19,.48),.08)
+        for i in range(3):
+            box("orange",(12.16+i*.69,d*1.59,8.12),(.31,.13,1.27),.05,(0,29,0))
+    # Square guard and curved trigger just in front of GripR's index finger.
+    box("steel",(4.52,0,1.86),(5.07,1.28,.52),.13)
+    box("steel",(7.09,0,3.71),(.64,1.29,4.12),.14,(0,8,0))
+    sweep("dark",[(4.53,0,5.52,.42,.42),(4.29,0,4.5,.4,.36),
+                  (4.45,0,3.54,.4,.31),(5.12,0,2.78,.31,.26)],12,(0,1,0))
+    # Low, open reflex hood with amber registration marks and a 3 cm
+    # clear window. The in-game reticle is centred on (0,0,12).
+    box("dark",(0,0,10.03),(4.43,4.16,.83),.18)
+    box("steel",(-.56,0,10.48),(2.87,4.02,.42),.1)
+    outer = [(2.14,10.16),(2.14,13.11),(1.42,13.83),(-1.42,13.83),
+             (-2.14,13.11),(-2.14,10.16)]
+    inner = [(1.58,10.16),(1.58,12.89),(1.14,13.33),(-1.14,13.33),
+             (-1.58,12.89),(-1.58,10.16)]
+    outline = outer+inner[::-1]
+    n = len(outline)
+    verts = [(x,y,z) for x in (.21,1.33) for y,z in outline]
+    faces = [(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)]
+    for i in range(5):
+        faces.extend([(i,n-1-i,n-2-i,i+1),(n+i,n+i+1,2*n-2-i,2*n-1-i)])
+    s.prism(group,"dark",verts,faces)
+    for d in (-1,1):
+        box("signal",(.18,1.87*d,12),(.07,.29,.14),.022)
+        bolt(-.88,d*2.07,10.09,d,.29)
+    box("orange",(-2.25,0,10.07),(.1,1.47,.2),.03)
+
+
+def reload_parts():
+    # Centre pivots let a hand carry each part without another wrist offset.
+    part("EagleMag")
+    # The body fits inside the narrowest oval section of the pistol grip.
+    box("steel",(0,0,-.1),(3.4,1.54,9.46),.26)
+    box("dark",(0,0,-5.01),(4.8,3.3,.98),.18)
+    for d in (-1,1):
+        box("orange",(0,d*1.66,-5.17),(3.26,.08,.18),.03)
+        box("dark",(0,d*.79,-.48),(2.54,.14,7.23),.06)
+        for x in (-.78,.78):
+            box("steel",(x,d*.88,-.43),(.31,.12,6.32),.04)
+        box("dark",(-.42,d*.68,4.61),(2.21,.28,.91),.13,(d*14,0,0))
+    for i in range(5):
+        cyl("dark",(-1.68,0,2.72-1.29*i),(-1.75,0,2.72-1.29*i),.24,12)
+    cyl("brass",(-1.66,0,4.85),(.68,0,4.85),.65,18)
+    sweep("steel",[(.63,0,4.85,.61,.61),(1.08,0,4.85,.59,.59),
+                   (1.53,0,4.85,.39,.39),(1.71,0,4.85,.16,.16)],18)
+
+    part("Cell")
+    box("dark",(0,0,-.18),(4.94,2.87,7.3),.36)
+    box("white",(0,0,-3.52),(5.4,3.2,1.36),.31)
+    box("steel",(0,0,3.33),(5.18,3.08,.66),.17)
+    box("dark",(0,0,-4.05),(3.82,2.32,.3),.12)
+    for x in (-1.48,0,1.48):
+        cyl("brass",(x,0,3.59),(x,0,4.2),.49,16)
+        cyl("cyan",(x,0,3.58),(x,0,3.83),.66,16)
+        for d in (-1,1):
+            box("steel",(x,1.46*d,.09),(1.14,.19,5.02),.09)
+            box("cyan",(x,1.55*d,.08),(.55,.1,4.47),.04)
+            box("dark",(x,1.61*d,-3.48),(.88,.06,.57),.01)
+            box("cyan",(x,1.65*d,-3.48),(.57,.04,.26),.01)
+    for d in (-1,1):
+        box("brass",(2.46*d,0,.19),(.21,1.74,5.72),.09)
+        box("dark",(2.53*d,0,.19),(.15,.92,5.26),.07)
+
+    part("RocketRound")
+    # The widest retaining band clears the launcher's 5.51 cm inner radius.
+    cyl("steel",(-12.7,0,0),(6.2,0,0),4.26,32)
+    sweep("oxblood",[(5.72,0,0,4.44,4.44),(8.36,0,0,4.39,4.39),
+                     (10.62,0,0,3.71,3.71),(12.87,0,0,2.19,2.19)],32)
+    sweep("old_paint",[(12.77,0,0,2.26,2.26),(13.67,0,0,1.33,1.33),
+                       (14,0,0,.68,.68)],32)
+    for x in (-10.66,4.28):
+        ring("dark",x,1.42,0,4.8,4.14,sides=32)
+        ring("old_paint",x,.37,0,4.81,4.62,sides=32)
+    ring("old_paint",7.54,.61,0,4.53,4.19,sides=32)
+    ring("dark",-12.89,2.22,0,4.57,2.97,sides=32)
+    ring("steel",-13.7,.56,0,3.89,2.78,sides=32)
+    ring("old_paint",-12.98,.39,0,3.06,2.58,sides=32)
+    cyl("dark",(-12.82,0,0),(-12.64,0,0),2.77,32)
+    for i in range(8):
+        a = tau*i/8
+        box("dark",(-5.21,4.27*cos(a),4.27*sin(a)),(7.8,.48,1.28),.18,(i*45,0,0))
+        box("old_paint",(-5.21,4.5*cos(a),4.5*sin(a)),(4.8,.12,.48),.05,(i*45,0,0))
+
+
 def knife():
     part("Knife")
     handle()
@@ -376,6 +538,38 @@ def knife():
     geo.vertices = [(x*cos(a)-y*sin(a),x*sin(a)+y*cos(a),z) for x,y,z in geo.vertices]
 
 
+def reticles():
+    # Thin, single-sided marks facing the eye at -X. The dark layer sits
+    # half a millimetre behind the luminous strokes to hold up against sky.
+    def stroke(y,z,width,height,roll=0):
+        c,a = cos(radians(roll)),sin(radians(roll))
+        for mat,x,pad in layers:
+            w,h = width/2+pad,height/2+pad
+            verts = [(x,y+c*u-a*v,z+a*u+c*v) for u,v in ((-w,-h),(-w,h),(w,h),(w,-h))]
+            s.prism(group,mat,verts,[(0,1,2,3)])
+
+    for weapon in ("Rifle","Rocket","Laser","DesertEagle"):
+        part(weapon+"Sight")
+        color = "cyan" if weapon=="Laser" else "signal"
+        layers = (("dark",.025,.075),(color,-.025,0))
+        for mat,x,pad in layers:
+            r = .115+pad
+            verts = [(x,r*cos(i*tau/12),-r*sin(i*tau/12)) for i in range(12)]
+            s.prism(group,mat,verts,[tuple(range(12))])
+        for d in (-1,1):
+            if weapon=="DesertEagle":
+                stroke(.39*d,-.39,.77,.14,-45*d)
+            else:
+                stroke(.74*d,0,.76,.14)
+                if weapon=="Laser":
+                    stroke(0,.74*d,.14,.76)
+                if weapon=="Rocket":
+                    stroke(.99*d,0,.14,.54)
+        if weapon=="Rocket":
+            stroke(0,-.49,.68,.14)
+            stroke(0,-.92,.34,.14)
+
+
 def flash():
     part("Flash")
     sweep("warm",[(0,0,0,.36,.36),(2,0,0,1.55,1.55),(6.1,0,0,1.2,1.2),(13,0,0,.04,.04)],12)
@@ -386,27 +580,41 @@ def flash():
                         (4+i%4,r*cos(a),r*sin(a),.05,.05)],6)
 
 
-def build(hands_only=False):
+def build(hands_only=False, parts=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.context.scene.unit_settings.system = "METRIC"
     OUT.mkdir(parents=True,exist_ok=True)
     for left in (True,False):
-        glove(left,False)
-        glove(left,True)
+        glove(left,"Support" if left else "Grip")
+        glove(left,"Open")
     if not hands_only:
         rifle()
         rocket()
         laser()
         knife()
         flash()
+    for left in (True,False):
+        glove(left,"Rest")
+    if not hands_only:
+        desert_eagle()
+        reload_parts()
+        reticles()
+    selected = {"FP_"+p for p in parts} if parts else set(s.groups)
+    if not selected.issubset(s.groups):
+        raise ValueError("Unknown Arsenal parts: "+str(selected-set(s.groups)))
     coll = collection("First person")
     mats, objects = {}, {}
     spec = dict(units="cm", axes="Unreal", groups=[],
                 rifle=dict(muzzle=[65,0,10],support=[27,0,0],mag=[13,0,-.5],sight=[0,0,17]),
-                rocket=dict(muzzle=[58,0,14],support=[30,0,0],sight=[0,-11,16]),
-                laser=dict(muzzle=[61,0,11],support=[28,0,0],sight=[0,0,20]))
+                rocket=dict(muzzle=[58,0,14],support=[30,0,0],sight=[0,-11,16],round=[-3,0,14]),
+                laser=dict(muzzle=[61,0,11],support=[28,0,0],sight=[0,0,20],cell=[12,0,7.8]),
+                desert_eagle=dict(muzzle=[23,0,8],sight=[0,0,12],mag=[0,0,-1.6]))
+    sockets = {"FP_Rifle": "rifle", "FP_Rocket": "rocket", "FP_Laser": "laser",
+               "FP_DesertEagle": "desert_eagle"}
     for name,g in s.groups.items():
+        if name not in selected:
+            continue
         for key in g.slots:
             if key not in mats:
                 mats[key] = build_material(key,PALETTE[key])
@@ -419,15 +627,31 @@ def build(hands_only=False):
         if any(t.area<=1.e-12 for t in mesh.loop_triangles):
             raise RuntimeError("Degenerate triangle on "+name)
         local = [(x,-y,z) for x,y,z in g.vertices]
+        if name.endswith("Sight"):
+            if len(g.slots)!=2 or any(p.normal.x>-.999 for p in mesh.polygons):
+                raise RuntimeError("Reticle must face the eye and use two materials on "+name)
+            if any(max(abs(y),abs(z))>1.25 for _,y,z in local):
+                raise RuntimeError("Reticle exceeds the sight window on "+name)
+        if name in sockets:
+            # The centre and a 1 cm margin must see through the whole mesh.
+            _,y,z = spec[sockets[name]]["sight"]
+            tree = BVHTree.FromPolygons(local,g.faces)
+            for dy in (-1,0,1):
+                for dz in (-1,0,1):
+                    if tree.ray_cast((-100,y+dy,z+dz),(1,0,0))[0] is not None:
+                        raise RuntimeError("Obstructed sight on "+name)
         bounds = [[round(extreme(axis),4) for axis in zip(*local)] for extreme in (min,max)]
         export_part(obj,[],OUT)
         spec["groups"].append(dict(name=name,file=name+".fbx",pivot=[0,0,0],
                                    bounds=bounds,materials=g.slots,triangles=len(mesh.loop_triangles)))
-    if hands_only:
+    if hands_only or parts:
         original = json.loads((OUT/"layout.json").read_text(encoding="utf-8"))
-        updates = {g["name"]:g for g in spec["groups"]}
-        assert set(updates) == {"FP_GripR","FP_SupportL","FP_OpenL","FP_OpenR"}
-        original["groups"] = [updates.get(g["name"],g) for g in original["groups"]]
+        groups = {g["name"]:g for g in original["groups"]}
+        groups.update({g["name"]:g for g in spec["groups"]})
+        original["groups"] = list(groups.values())
+        for part_name,key in sockets.items():
+            if part_name in selected:
+                original[key] = spec[key]
         spec = original
     (OUT/"layout.json").write_text(json.dumps(spec,indent=2)+"\n",encoding="utf-8")
     print("ASHFARM_ARSENAL_BUILT",len(objects))
@@ -435,4 +659,9 @@ def build(hands_only=False):
 
 
 if __name__ == "__main__":
-    build(hands_only="--hands-only" in sys.argv)
+    parser = argparse.ArgumentParser()
+    select = parser.add_mutually_exclusive_group()
+    select.add_argument("--hands-only",action="store_true")
+    select.add_argument("--parts",nargs="+")
+    args = parser.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
+    build(args.hands_only,args.parts)

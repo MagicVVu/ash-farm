@@ -4,6 +4,7 @@
 #include "FarmPlayerController.h"
 #include "FarmTerminal.h"
 #include "ExpeditionLoadout.h"
+#include "FieldWeaponInfo.h"
 #include "CityInfected.h"
 #include "CitySiege.h"
 #include "TowerSerpent.h"
@@ -152,6 +153,40 @@ void AFarmEventHUD::ClearMaturityText()
 namespace
 {
     constexpr float VitalWidth=468.f;
+
+    void DrawSightMarks(const GreylineField::FPlate& Sight,EFieldWeapon Gun,float Aim,float Kick)
+    {
+        using namespace GreylineField;
+        // The centre dot stays on the shot ray. Only the etched marks recoil.
+        const float Opacity=FMath::SmoothStep(.6f,1.f,Aim);
+        if (Opacity<=0.f || Gun==EFieldWeapon::Knife) return;
+        const float Lift=Kick*(Gun==EFieldWeapon::Laser?1.f:2.f);
+        for (int Pass=0;Pass<2;++Pass)
+        {
+            FLinearColor Tint=Pass ? (Gun==EFieldWeapon::Laser?Aqua:Amber) : Ink;
+            Tint.A*=Opacity;
+            const float Weight=Pass?1.5f:3.f;
+            for (float Side : {-1.f,1.f})
+            {
+                const float Inner=Side*(5.f+Lift);
+                const float Outer=Side*(12.f+Lift);
+                if (Gun==EFieldWeapon::DesertEagle)
+                {
+                    Sight.Stroke(0,1-Lift,Side*6,7-Lift,Weight,Tint);
+                    continue;
+                }
+                Sight.Stroke(Inner,-Lift,Outer,-Lift,Weight,Tint);
+                if (Gun==EFieldWeapon::Laser) Sight.Stroke(0,Inner-Lift,0,Outer-Lift,Weight,Tint);
+                if (Gun==EFieldWeapon::Launcher) Sight.Stroke(Outer,-3-Lift,Outer,3-Lift,Weight,Tint);
+            }
+            if (Gun==EFieldWeapon::Launcher)
+            {
+                Sight.Stroke(-3,6-Lift,3,6-Lift,Weight,Tint);
+                Sight.Stroke(-5,12-Lift,5,12-Lift,Weight,Tint);
+                Sight.Stroke(-7,18-Lift,7,18-Lift,Weight,Tint);
+            }
+        }
+    }
 
     // The left instrument is shared by the walking HUD and the
     // management views. Keep the 0..100 track visible when fatigue limits it.
@@ -431,13 +466,12 @@ void AFarmEventHUD::DrawHUD()
     }
     else if (Stowed)
     {
-        const TCHAR* Names[]={TEXT("Knife"),TEXT("Carbine"),TEXT("Launcher"),TEXT("Laser")};
         for (int I=0;I<2;++I)
         {
             const EFieldWeapon Weapon=Kit->GetSlotWeapon(I);
             const float U=10+103.f*I;
             Belt.Key(I?TEXT("2"):TEXT("1"),U,7,Mint);
-            Belt.Label(Names[int32(Weapon)],U+22,15,1.f,Cream,0,71);
+            Belt.Label(FieldWeapons::Get(Weapon).Belt,U+22,15,1.f,Cream,0,71);
         }
         Belt.Label(TEXT("HOLSTERED"),10,35,.9f,Quiet);
         Belt.Label(TEXT("B   Pack"),206,35,.9f,Quiet,1);
@@ -447,9 +481,8 @@ void AFarmEventHUD::DrawHUD()
         FPlate{*this,Belt.X+9*S,Belt.Y+7*S,.96f*S}.Stencil(int32(Kit->GetWeapon()),Cream,Hot?Red:Gold);
         const FString Readout=Blade ? TEXT("MELEE") : Beam ? FString::Printf(TEXT("%d%%"),FMath::RoundToInt(Kit->GetHeat()*100.f))
             : FString::Printf(TEXT("%02d / %02d"),Kit->GetMagazine(),Kit->GetReserve());
-        const TCHAR* ShortName=Blade?TEXT("KNIFE"):Beam?TEXT("LASER"):
-            Kit->GetWeapon()==EFieldWeapon::Launcher?TEXT("LAUNCHER"):TEXT("CARBINE");
-        Belt.Label(ShortName,81,16,.91f,Cream,0,64);
+        const auto& Info=FieldWeapons::Get(Kit->GetWeapon());
+        Belt.Label(FString(Info.Belt).ToUpper(),81,16,.91f,Cream,0,64);
         Belt.Label(Readout,206,16,1.14f,Hot || (!Blade && !Beam && !Kit->GetMagazine()) ? Red:Gold,1,58);
         Belt.Label(TEXT("B   Pack"),10,36,.81f,Quiet,0,65);
         if (Kit->IsReloading() || Beam)
@@ -461,11 +494,14 @@ void AFarmEventHUD::DrawHUD()
 
     const auto Hint=PC->InteractionHint();
     const bool Hit=Kit->GetHitFlash()>0.f;
-    const auto Cross=Hit?Gold:Hint.IsNone()?Cream:Mint;
+    const float AimLevel=Blade?0.f:PC->AimFraction();
+    const float Kick=Blade?0.f:PC->SightKick();
+    const auto Cross=Hit?Gold:AimLevel>.6f?(Beam?Mint:Gold):Hint.IsNone()?Cream:Mint;
     const FPlate Sight{*this,X,Y,S};
+    DrawSightMarks(Sight,Kit->GetWeapon(),AimLevel,Kick);
     Sight.Block(-2,-2,4,4,Ink);
     Sight.Block(-1.2f,-1.2f,2.4f,2.4f,Cross);
-    const float Gap=(6.f+Kit->GetHitFlash()*6.f)*(1.f-PC->AimFraction());
+    const float Gap=(6.f+Kit->GetHitFlash()*6.f+Kick*2.f)*(1.f-AimLevel);
     for (int32 A : {-1,1})
     {
         if (Gap>1)
@@ -505,7 +541,8 @@ void AFarmEventHUD::DrawHUD()
     }
     else if (PC->CanEnterRover()) Tip=FString::Printf(TEXT("F   Board %s"),PC->GetRover()->Callsign());
     else if (Hot) Tip=TEXT("Overheated   /   Cooling");
-    else if (Kit->IsReloading()) Tip=TEXT("Reloading");
+    else if (Kit->IsReloading()) Tip=Beam?TEXT("Venting laser"):TEXT("Reloading");
+    else if (Beam && Kit->GetHeat()>.5f) Tip=TEXT("R    Vent laser");
     else if (!Blade && !Beam && !Kit->GetMagazine()) Tip=Kit->GetReserve()?TEXT("R    Reload"):TEXT("Out of ammo");
     if (!Tip.IsEmpty())
     {

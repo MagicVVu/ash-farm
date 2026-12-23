@@ -17,6 +17,7 @@ namespace AshFoley
         TEXT("CarbineDraw"), TEXT("CarbineStow"), TEXT("CarbineFire"), TEXT("CarbineReload"), TEXT("CarbineEmpty"),
         TEXT("RocketDraw"), TEXT("RocketStow"), TEXT("RocketFire"), TEXT("RocketReload"), TEXT("RocketEmpty"), TEXT("RocketBlast"),
         TEXT("LaserDraw"), TEXT("LaserStow"), TEXT("LaserFire"), TEXT("LaserEmpty"), TEXT("LaserReload"),
+        TEXT("DesertEagleDraw"), TEXT("DesertEagleStow"), TEXT("DesertEagleFire"), TEXT("DesertEagleReload"), TEXT("DesertEagleEmpty"),
         TEXT("TankFire"), TEXT("VtolFire"), TEXT("TurretFire"), TEXT("TurretBeam"), TEXT("TurretMount"), TEXT("TurretPack"),
         TEXT("EatCrackers"), TEXT("EatApple"), TEXT("EatBread"), TEXT("EatRice"), TEXT("DrinkWater"), TEXT("UseMedkit"),
         TEXT("PickWater"), TEXT("PickCrackers"), TEXT("PickApple"), TEXT("PickBread"), TEXT("PickRice"), TEXT("PickMedkit"),

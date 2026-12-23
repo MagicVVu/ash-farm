@@ -69,6 +69,16 @@ bool AFarmPlayerController::GetVRWeaponPose(FTransform& OutGrip) const
     return VRRig && VRRig->WeaponPose(OutGrip);
 }
 
+bool AFarmPlayerController::IsAiming() const
+{
+    return VRRig ? VRRig->Sighted() : bAiming;
+}
+
+float AFarmPlayerController::AimFraction() const
+{
+    return VRRig ? VRRig->SightAlpha() : AimAlpha;
+}
+
 void AFarmPlayerController::StopVR()
 {
     if (!VRRig) return;

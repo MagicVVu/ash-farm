@@ -1,4 +1,5 @@
 #include "GreylineRover.h"
+#include "FarmHandGestures.h"
 #include "AshFarmFoley.h"
 #include "RoverSound.h"
 #include "StreetFleet.h"
@@ -699,10 +700,49 @@ void AGreylineRover::Drive(float Dt, float Throttle, float Turn, bool bBrake)
 void AGreylineRover::SetCabin(bool bEnable)
 {
     bCabin = bEnable;
+    if (!bCabin) for (const auto& Hand : CabinHands) Hand->SetVisibility(false);
     if (SeatedDriver) SeatedDriver->SetHiddenInGame(bCabin || !Occupied());
     // Keep the low-detail fallback for pawns without a Greyline outfit.
     if (Rider) Rider->SetHiddenInGame(bCabin || !Occupied() || SeatedDriver!=nullptr);
     LookYaw = LookPitch = PanHold = 0.f;
+}
+
+void AGreylineRover::PoseCabinHands(const FFarmHandGesture& Gesture)
+{
+    // Desktop Board hides the entire pawn. Draw the two cuffs on the cabin
+    // owner for the short climb-in, then leave its controls unobstructed.
+    if (!bCabin || !Gesture.Active())
+    {
+        for (const auto& Hand : CabinHands) Hand->SetVisibility(false);
+        return;
+    }
+    if (CabinHands.IsEmpty())
+    {
+        for (const TCHAR* Name : {TEXT("RestL"),TEXT("RestR")})
+        {
+            auto* Part=NewObject<UStaticMeshComponent>(this);
+            Part->SetupAttachment(GetRootComponent());
+            Part->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*FString::Printf(
+                TEXT("/Game/0_/Combat/Arsenal/SM_FP_%s.SM_FP_%s"),Name,Name)));
+            Part->SetCastShadow(false);
+            Part->SetGenerateOverlapEvents(false);
+            Part->SetCanEverAffectNavigation(false);
+            Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Part->SetOnlyOwnerSee(true);
+            Part->RegisterComponent();
+            CabinHands.Add(Part);
+        }
+    }
+    FMinimalViewInfo View;
+    CalcCamera(0.f,View);
+    const auto Hands=Gesture.Sample();
+    for (int32 I=0; I<2; ++I)
+    {
+        auto Hand=I ? Hands.Right : Hands.Left;
+        Hand.AddToTranslation(FVector(0,0,-48)*(1.f-Hands.Weight));
+        CabinHands[I]->SetWorldTransform(Hand*FTransform(View.Rotation,View.Location));
+        CabinHands[I]->SetVisibility(true);
+    }
 }
 
 void AGreylineRover::ChangeDistance(float Delta)

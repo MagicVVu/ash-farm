@@ -6,6 +6,8 @@ import hashlib
 import math
 from pathlib import Path
 import re
+import runpy
+import sys
 import wave
 from player_effects import player_sounds
 
@@ -87,6 +89,46 @@ def loop(s):
     return s[n:-n]+join
 
 
+def desert_eagle():
+    """Use the authored report and synthesize the matching holster and slide contacts."""
+    arsenal = runpy.run_path(str(PROJECT / 'Tools/Arsenal/build_audio.py'))
+    cue = arsenal['Cue']
+    with wave.open(str(arsenal['OUT'] / 'S_DesertEagle.wav')) as f:
+        assert f.getparams()[:3] == (1, 2, arsenal['RATE'])
+        fire = f.readframes(f.getnframes())
+    draw = cue('DesertEagleDraw', .31)
+    draw.latch(.005, .44, 1.26)
+    draw.layer(.016, .22, .047, .046, 612, 2607, .086, q=.8, pulse=43)
+    draw.latch(.148, .28, .71)
+    stow = cue('DesertEagleStow', .26)
+    stow.layer(0, .29, .033, .042, 1683, 322, .083, q=.74)
+    stow.layer(.09, .49, .004, .022, 213, 123)
+    stow.latch(.117, .41, .69)
+    stow.latch(.152, .21, 1.29)
+    empty = cue('DesertEagleEmpty', .16)
+    empty.latch(.002, .43, .81)
+    empty.layer(.006, .15, .0003, .017, 3070, 1848, q=9)
+    empty.latch(.029, .12, 1.16)
+    reload = cue('DesertEagleReload', 1.15)
+    # Magazine release, seating tap and slide rack align with FFarmReload::Sample.
+    reload.layer(0, .08, .048, .063, 790, 275, q=.81)
+    reload.latch(.207, .48, 1.21)
+    reload.layer(.228, .16, .027, .057, 2038, 427, .087, q=1.32)
+    reload.layer(.593, .18, .064, .042, 421, 1987, .085, q=1.09)
+    reload.latch(.816, .78, .68)
+    reload.layer(.822, .4, .001, .023, 227, 133)
+    reload.layer(.926, .29, .017, .041, 1087, 2853, .06, q=1.12)
+    reload.latch(.991, .47, 1.05)
+    reload.latch(1.047, .72, .71)
+    def upsample(pcm):
+        return array('h', audioop.ratecv(pcm, 2, 1, arsenal['RATE'], RATE, None)[0])
+    out = {'DesertEagleFire': upsample(fire)}
+    for part in (draw, stow, empty, reload):
+        part.reflections(.12)
+        out[part.name] = upsample(array('h', (round(24000*math.tanh(x)) for x in part.samples)))
+    return out
+
+
 def assemble():
     out = {}
     # Start, steady RPM, acceleration and key-off ranges in the original field recordings.
@@ -133,6 +175,7 @@ def assemble():
     out['CarbineReload'] = layer((0, .63, c('Carbine', 3.02, 3.53)), (.19, .32, c('Ammo', 0, 1, .75)),
                                  (.50, 1, c('Carbine', 5.14, 6.4, 1.05)))
     out['CarbineEmpty'] = c('Carbine', 7.26, 7.79)
+    out.update(desert_eagle())
     out['RocketDraw'] = c('Rocket', .07, 1.48)
     out['RocketStow'] = c('Rocket', 1.93, 3.15)
     out['RocketFire'] = layer((0, 1, c('Rocket', 3.39, 5.54)), (.055, .43, c('Venting', .19, .64, .59, reverse=True)))
@@ -218,8 +261,10 @@ def assemble():
 def main():
     GAME.mkdir(parents=True, exist_ok=True)
     PREVIEW.mkdir(exist_ok=True)
-    clips = assemble()
-    assert set(clips) == set(BANK), set(clips) ^ set(BANK)
+    pistol_only = '--desert-eagle' in sys.argv
+    clips = desert_eagle() if pistol_only else assemble()
+    expected = {key for key in BANK if not pistol_only or key.startswith('DesertEagle')}
+    assert set(clips) == expected, set(clips) ^ expected
     seen = set()
     for name, samples in clips.items():
         steady = name.endswith('Loop')
@@ -240,6 +285,9 @@ def main():
         seen.add(key)
         clips[name] = s
         save(GAME / f'S_{name}.wav', s)
+    if pistol_only:
+        print(f'{len(seen)} unique Desert Eagle effects')
+        return
     motors = BANK[:36] + ['MetalCrash', 'TankFire', 'VtolFire']
     hands = BANK[BANK.index('EatCrackers'):BANK.index('WalkHardA')]
     player = BANK[BANK.index('WalkHardA'):]

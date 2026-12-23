@@ -4,6 +4,7 @@
 #include "FarmVRPanel.h"
 #include "FarmPlayerController.h"
 #include "FarmTerminal.h"
+#include "ExpeditionLoadout.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/WidgetComponent.h"
@@ -48,6 +49,40 @@ struct FFarmVRStationProbe
         TGuardValue<TObjectPtr<UFarmVRRig>> Active(PC->VRRig, Rig);
         TGuardValue<TObjectPtr<UFarmTerminal>> NoDesktopUI(PC->Terminal, nullptr);
         if (Args[0]=="Stop") { Rig->Shutdown(); return; }
+        if (Args[0]=="Hands" && Args.Num()==3)
+        {
+            TGuardValue<bool> Tracked(Rig->bProbeHandTracked,true);
+            FFarmTouchInput Touch;
+            Touch.bLeft=Touch.bRight=Touch.bAim=true;
+            Touch.LeftGrip=Args[1]=="Vitals" ? .84f : 0.f;
+            Touch.RightGrip=Args[1]=="Aim" ? .84f : 0.f;
+            const bool bBlast = Args[1]=="Blast";
+            Touch.Trigger=Args[1]=="Fire" || bBlast ? .9f : 0.f;
+            Touch.A=Args[1]=="A";
+            Touch.X=Args[1]=="X";
+            Touch.Reload=Args[1]=="Reload";
+            Rig->Eyes->SetRelativeRotation(FRotator(bBlast ? -23 : -5,0,0));
+            const auto Eye=Rig->Eyes->GetComponentTransform();
+            Rig->Left->SetWorldTransform(FTransform(FRotator(6,16,-23),FVector(42,-19,-19))*Eye);
+            Rig->Right->SetWorldTransform(FTransform(FRotator(6,-16,23),FVector(42,19,-19))*Eye);
+            Rig->Aim->SetWorldTransform(FTransform(FRotator(0,-6,0),FVector(42,19,-19))*Eye);
+            const int32 Count=FMath::Clamp(FCString::Atoi(*Args[2]),1,120);
+            for (int32 I=0; I<Count; ++I)
+            {
+                Rig->HandleTouch(1.f/60.f,Touch,false);
+                Touch.A=Touch.X=Touch.Reload=false;
+            }
+            if (bBlast)
+            {
+                // Take a deterministic sample of a real ground impact in Main.
+                auto* Kit = PC->GetExpeditionLoadout();
+                for (int32 I=0; I<24 && Kit->HasRocketInFlight(); ++I)
+                    Kit->TickComponent(.01f,LEVELTICK_All,&Kit->PrimaryComponentTick);
+                Kit->TickComponent(.135f,LEVELTICK_All,&Kit->PrimaryComponentTick);
+            }
+            PC->UpdateCameraManager(1.f/60.f);
+            return;
+        }
         if (Args[0]=="Face" && Args.Num()==2)
         {
             FFarmTouchInput Input;

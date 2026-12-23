@@ -1,6 +1,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "FarmHandGestures.h"
+#include "FarmWeaponMotion.h"
 #include "GameFramework/PlayerController.h"
 #include "FarmPlayerController.generated.h"
 
@@ -68,11 +70,12 @@ public:
     FName InteractionHint() const { return AimHint; }
     const FString& InteractionDetail() const { return AimDetail; }
     UFUNCTION(BlueprintPure, Category = "Farm|Camera")
-    bool IsAiming() const { return bAiming; }
+    bool IsAiming() const;
     UFUNCTION(BlueprintPure, Category = "Farm|Camera")
     bool IsKitOpen() const { return bKitMenu; }
     bool IsIncapacitated() const;
-    float AimFraction() const { return AimAlpha; }
+    float AimFraction() const;
+    float SightKick() const { return WeaponMotion.Kick(); }
     bool HasFieldControl() const;
     void OpenPackBuild();
 #if WITH_EDITOR
@@ -215,13 +218,15 @@ private:
     float AimAlpha = 0.f;
     float ReachTime = 0.f;
     float HealTime = 0.f;
-    float ShotTime = 0.f;
-    float DrawTime = 0.f;
+    FFarmWeaponMotion WeaponMotion;
+    FFarmHandGesture Gesture;
+    FName HandVehicle;
+    int32 Consumption = 0;
+    void AdvanceGesture(const UExpeditionLoadoutComponent& Kit, float Dt);
     float StepAngle = 0.f;
     float Stride = 0.f;
     float Run = 0.f;
     float AirLift = 0.f;
-    int32 DrawnWeapon = INDEX_NONE;
     int32 ShotNumber = 0;
     FVector2D ViewLag = FVector2D::ZeroVector;
     FRotator PriorLook = FRotator::ZeroRotator;

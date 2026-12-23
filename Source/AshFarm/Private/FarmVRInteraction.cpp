@@ -77,6 +77,10 @@ void UFarmVRRig::SetPanel(bool bNewOpen)
     ReleasePointer();
     Pointer->MoveToHit(FHitResult());
     bOpen = bNewOpen;
+    bSighted = false;
+    SightProgress = 0.f;
+    bShowVitals = false;
+    if (Vitals) Vitals->SetVisibility(false);
     bRequireRelease = true;
     bWeaponDrawn = false;
     Screen->SetVisibility(bOpen);
@@ -243,6 +247,12 @@ bool UFarmVRRig::UpdateRay(bool bTracked, bool bPressed, bool bReleased)
             if (Done) Placement=NAME_None;
             HandMessage(Done?TEXT("Built"):TEXT("Check site and materials"));
         }
+    }
+    else if (bSighted && bPoint && CanPoint())
+    {
+        // When sighted the reticle owns the trigger, even if the lowered
+        // controller happens to point at an item, lift or terminal.
+        bAttack = true;
     }
     else if (bPoint && CanPoint() && IsHandClear(From))
     {

@@ -237,7 +237,7 @@ void UFarmVRRig::ToggleFlight()
         if (bOpen || PC->GetPawn() != Player.Get() || !PC->HasFieldControl()) return;
         auto* Move = Player->GetCharacterMovement();
         if (!Move->IsMovingOnGround() && !Move->IsFalling()) return;
-        CrouchInput(false, 0.f);
+        Player->UnCrouch();
         if (Move->IsCrouching())
         {
             Move->UnCrouch();

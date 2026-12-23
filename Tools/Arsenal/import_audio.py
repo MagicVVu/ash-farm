@@ -1,4 +1,4 @@
-"""UE PythonScript commandlet. Imports just the seven Arsenal SoundWaves."""
+"""UE PythonScript commandlet. Use -ArsenalCues=DesertEagle for a single cue."""
 from pathlib import Path
 import wave
 import unreal as ue
@@ -6,12 +6,14 @@ import unreal as ue
 ROOT = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir()))
 SOURCE = ROOT/"ArtSource/Arsenal/Audio"
 TARGET = "/Game/0_/Combat/Arsenal"
-CUES = ("Knife","Rifle","Rocket","Laser","Reload","Pickup","Heal")
+CUES = ("Knife","Rifle","Rocket","Laser","Reload","Pickup","Heal","DesertEagle")
 
 
-def install():
+def install(cues=CUES):
+    if not set(cues).issubset(CUES):
+        raise ValueError("Unknown Arsenal cues: "+str(set(cues)-set(CUES)))
     tasks, lengths = [], {}
-    for cue in CUES:
+    for cue in cues:
         name = "S_"+cue
         path = SOURCE/(name+".wav")
         with wave.open(str(path),"rb") as src:
@@ -38,4 +40,5 @@ def install():
 
 
 if __name__ == "__main__":
-    install()
+    _,_,params = ue.SystemLibrary.parse_command_line(ue.SystemLibrary.get_command_line())
+    install(params["ArsenalCues"].split(",") if "ArsenalCues" in params else CUES)
