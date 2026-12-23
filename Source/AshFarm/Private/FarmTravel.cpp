@@ -1,4 +1,5 @@
 #include "FarmPlayerController.h"
+#include "AshFarmFoley.h"
 
 #include "Camera/CameraComponent.h"
 #include "CharacterAppearanceComponent.h"
@@ -287,11 +288,17 @@ void AFarmPlayerController::StartFlight(ACharacter* Visitor)
     bJetpackActive = true;
     if (!bVR) ApplyTravelView();
     Jetpack->SetFlying(true);
+    UAshFarmFoley::Play(this,"JetStart",.48f);
     if (Terminal) Terminal->Refresh();
 }
 
 void AFarmPlayerController::StopFlight(bool bLanded)
 {
+    if (bJetpackActive && !IsIncapacitated())
+    {
+        UAshFarmFoley::Play(this,"JetStop",.34f);
+        if (bLanded) UAshFarmFoley::Play(this,"LandLight",.29f);
+    }
     bJetpackActive = bSprinting = bSprintRequested = bAscendRequested = bDescendRequested = false;
     TakeoffTime = HeightAboveGround = 0.f;
     FlightInput = FVector::ZeroVector;

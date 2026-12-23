@@ -131,6 +131,8 @@ void UExpeditionLoadoutComponent::TickComponent(float Seconds, ELevelTick Type, 
         if (DownTime == 0.f) Recover();
     }
     else if (SimSeconds > 0.f) UpdateSurvival(SimSeconds, Seconds);
+    if (PC && Seconds > 0.f && !IsDowned())
+        PlayerAudio.Update(*PC, Seconds, Stamina / GetMaxStamina());
     AdvanceEffects(Seconds);
 }
 
@@ -152,6 +154,7 @@ void UExpeditionLoadoutComponent::SpendStamina(float Cost)
 
 void UExpeditionLoadoutComponent::ExertForClimb(bool bVault)
 {
+    PlayerAudio.TakeOff(this, bVault);
     // Charged once at takeoff. Keep jumps available even when winded so
     // the player can always climb out of a confined space.
     const double Effort = bVault ? 1.5 : 1.;
@@ -451,6 +454,7 @@ bool UExpeditionLoadoutComponent::TakeInfectedHit(float Damage, AActor* Source)
 bool UExpeditionLoadoutComponent::ApplyCombatDamage(float Damage)
 {
     if (IsDowned() || Invulnerability > 0.f || !FMath::IsFinite(Damage) || Damage <= 0.f) return false;
+    UAshFarmFoley::Play(this, Damage >= 25.f ? "HitArmor" : "HitCoat", .49f);
     ApplyInjury(Damage);
     return true;
 }
@@ -470,7 +474,14 @@ void UExpeditionLoadoutComponent::HandleLanding(const FHitResult& Hit)
     const auto* Player = CastChecked<ACharacter>(GetOwner());
     const auto* Move = Player->GetCharacterMovement();
     if (!CanAct() || !Move || !Move->IsFalling() || !Hit.IsValidBlockingHit()) return;
-    const float Damage = FallDamage(-Move->Velocity.Z, Move->GetGravityZ());
+    const float Speed = -Move->Velocity.Z;
+    const float Damage = FallDamage(Speed, Move->GetGravityZ());
+    if (Speed >= 180.f)
+    {
+        const bool Hard = Speed * Speed >= 1400.f * FMath::Abs(Move->GetGravityZ());
+        UAshFarmFoley::Play(this, Hard ? "LandHeavy" : "LandLight",
+            FMath::Clamp(Speed / 1550.f, .25f, .72f), Hard ? .96f : 1.f);
+    }
     if (Damage <= UE_KINDA_SMALL_NUMBER) return;
     LandingTime = LandingDuration = FMath::Min(.6f, .14f + Damage * .006f);
     ApplyInjury(Damage);
@@ -486,6 +497,7 @@ float UExpeditionLoadoutComponent::LandingKick() const
 void UExpeditionLoadoutComponent::ApplyInjury(float Damage, bool bPhysical)
 {
     Health = FMath::Max(0.f, Health - Damage);
+    PlayerAudio.Injured(this, Damage, IsDowned(), bPhysical);
     // Metabolic damage does not grant protection against enemy attacks.
     if (bPhysical) Invulnerability = .8f;
     DamageFlash = 1.f;
@@ -613,6 +625,8 @@ void UExpeditionLoadoutComponent::Recover()
     bExhausted = false;
     RestDelay = HungerDamageTime = ThirstDamageTime = 0.f;
     Invulnerability = 3.f;
+    PlayerAudio.Reset();
+    UAshFarmFoley::Play(this,"Recover",.41f);
     SetWeaponHidden(bWeaponHidden);
 }
 

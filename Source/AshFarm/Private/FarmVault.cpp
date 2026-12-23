@@ -1,4 +1,5 @@
 #include "FarmPlayerController.h"
+#include "AshFarmFoley.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
@@ -148,14 +149,22 @@ void AFarmPlayerController::UpdateVault(float Dt)
     for (float Cut : {.35f,.72f,1.f})
     {
         if (VaultPhase>=Cut) continue;
+        const float Previous=VaultPhase;
         VaultPhase=FMath::Min(Cut,Finish);
         FHitResult Hit;
         const FVector Point=GreylineVault::Sample(VaultFrom,VaultTo,VaultCrest,VaultPhase);
         GetPawn()->SetActorLocation(Point,true,&Hit,ETeleportType::None);
         if (Hit.bBlockingHit || !GetPawn()->GetActorLocation().Equals(Point,1.)) { EndVault(); return; }
+        if (Previous < .35f && VaultPhase >= .35f)
+            UAshFarmFoley::Play(this,"VaultPush",.48f);
         if (VaultPhase>=Finish) break;
     }
-    if (VaultPhase>=1.f) EndVault();
+    if (VaultPhase>=1.f)
+    {
+        // The final sweep leaves only 3 cm for CharacterMovement to settle.
+        UAshFarmFoley::Play(this,"VaultLand",.45f);
+        EndVault();
+    }
 }
 
 void AFarmPlayerController::EndVault()

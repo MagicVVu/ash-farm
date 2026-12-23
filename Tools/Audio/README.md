@@ -16,6 +16,16 @@ The two instrumental loops run for 92 seconds in the city and 96 seconds in the 
 
 Each family has separate detection, roar and defeat recordings. A brief break in pursuit does not reset detection. Stay nearby for occasional calls, normally 16–32 seconds apart after the first one. The game admits at most four of these voices at a time and spaces out calls within a family. Defeat interrupts the creature's previous call. The voice finishes where the creature fell even if its actor is removed. Leaving the area or resetting a challenge is silent.
 
+## Player movement
+
+Walk along the farm road, turn onto a field path, cross a steel footbridge and try the wooden boards. Repeat at a sprint and while crouching. Listen for shorter, softer contacts when crouched and a little breath after sustained running. Stop, turn in place and switch cameras. These actions should leave the boots quiet.
+
+The 57 player cues include 36 boot recordings and edits. Each of the three gaits has three alternating takes on each of four surfaces. [PlayerFoley.cpp](../../Source/AshFarm/Private/PlayerFoley.cpp) advances the step cycle from horizontal character speed on the ground. [FootSurface.h](../../Source/AshFarm/Private/FootSurface.h) checks the supporting component at each contact. On shared floor colliders it uses local deck boundaries. Check those boundaries after moving the farm boardwalks or freight scale. Unknown surfaces use the hard-floor family.
+
+At the south wall, listen for a hand brace, a pull at the crest and boots on the far side. Breaking off early skips the remaining contacts. Compare a jump landing with a controlled jetpack descent and a hard fall. Pack ignition and shutdown surround the existing flight wind. The movement system handles the touchdown sound once. The appearance component retains the landing pose.
+
+A strike makes a coat or armor impact. Rejected hits stay silent. A fall uses the landing impact, and hunger or thirst use a quiet vocal reaction. A fatal injury triggers collapse, followed by a recovery breath only after successful placement at the farm.
+
 ## Hands, engines and equipment
 
 Open Main and try the following listening route with the normal game mixer enabled.
@@ -28,15 +38,15 @@ Open Main and try the following listening route with the normal game mixer enabl
 | City and backpack | Slide a drawer, swing a cupboard and shut a tall locker. Pick up food, use one portion and pack the rest. A refused interaction should stay silent. |
 | Farm | Compare drinking from a bottle with watering a bed. Refill seeds by radio, plant, harvest, eat and build a greenhouse. Each of the five crops has different seed, sowing, harvest and eating sounds. Worker actions do not trigger close-up player sounds. |
 
-The 121 mono SoundWaves in [Foley](../../Content/0_/Audio/Foley) ship with the game. [FoleyBank.h](../../Source/AshFarm/Private/FoleyBank.h) lists 39 vehicle sounds, 29 hand weapon and turret sounds, and 53 item, farming and container sounds. Only the nine engine beds loop. The game asynchronously loads the bank on Main. The driver shares a single active engine across views. Doors, shutdowns, impacts from rockets and turret fire use distance attenuation. The two turret types have separate rate limits and a combined limit of five voices.
+The 178 mono SoundWaves in [Foley](../../Content/0_/Audio/Foley) ship with the game. [FoleyBank.h](../../Source/AshFarm/Private/FoleyBank.h) lists 57 player sounds, 39 vehicle sounds, 29 hand weapon and turret sounds, and 53 item, farming and container sounds. Only the nine engine beds loop. The game asynchronously loads the bank on Main. The driver shares a single active engine across views. Doors, shutdowns, impacts from rockets and turret fire use distance attenuation. The two turret types have separate rate limits and a combined limit of five voices.
 
 The edits combine original OpenAI Sound effects with two CC0 recordings from Freesound. [monosfera's tank recording](https://freesound.org/people/monosfera/sounds/572294/) supplies the four tank engine cuts. [Rudmer_Rotteveel's cracker recording](https://freesound.org/people/Rudmer_Rotteveel/sounds/364923/) supplies bites and chewing. The game does not require an external audio service.
 
-For a new edit on the audio workstation, use the original 48 kHz PCM16 WAVs in `Saved/AshAudio/Foley`, including `Tank.wav` and `Cracker.wav`. Run `Tools/Audio/foley_master.py` with Python 3.11. It checks for silent and duplicate clips, crossfades engine loop seams and builds three listening reels in `Preview`. Run `Tools/Audio/import_foley.py` with the UE PythonScript commandlet to import the files in `Game`. Raw takes and previews stay local.
+For a new edit on the audio workstation, use the original 48 kHz PCM16 WAVs in `Saved/AshAudio/Foley`, including `Tank.wav` and `Cracker.wav`. Run `Tools/Audio/foley_master.py` with Python 3.11. It checks for silent and duplicate clips, crossfades engine loop seams and builds four listening reels in `Preview`. The player cuts and layers are in [player_effects.py](player_effects.py). Run `Tools/Audio/import_foley.py` with the UE PythonScript commandlet to import the files in `Game`. Set `ASHFARM_PLAYER_FOLEY_ONLY=1` for player sounds alone. Raw takes and previews stay local.
 
 To rebuild just the five Desert Eagle sounds, run `python Tools/Audio/foley_master.py --desert-eagle` and pass `-DesertEagleOnly` to the same import commandlet. The master uses [the pistol report](../../ArtSource/Arsenal/Audio/S_DesertEagle.wav) and the [Arsenal synthesizer](../Arsenal/build_audio.py) for four mechanical actions. This route needs no local recordings.
 
-Run the `AshFarm.Audio.` automation tests and set `ASHFARM_INTEGRATION_SUITES=MotorAudio,ArsenalAudio,ItemAudio,Audio` for `Tools/Integration/verify_main.py`. The first three suites exercise actual gameplay actions and check sound events and playback state. The last suite checks the existing regional mix with a master recording.
+Run the `AshFarm.Audio.` automation tests and set `ASHFARM_INTEGRATION_SUITES=PlayerAudio,MotorAudio,ArsenalAudio,ItemAudio,Audio` for `Tools/Integration/verify_main.py`. The first four suites exercise actual gameplay actions and check sound events and playback state. The last suite checks the regional mix with a master recording.
 
 ## Music and creature assets
 

@@ -1,5 +1,6 @@
 """Reimport only the gameplay effects listed in the native sound bank."""
 from pathlib import Path
+import os
 import re
 import runpy
 
@@ -16,5 +17,10 @@ if "-DesertEagleOnly" in unreal.SystemLibrary.get_command_line().split():
     loops = []
     if len(names) != 5:
         raise ValueError("Expected five Desert Eagle actions")
+elif os.environ.get("ASHFARM_PLAYER_FOLEY_ONLY") == "1":
+    names = names[names.index("S_WalkHardA"):]
+    loops = []
+    if len(names) != 57:
+        raise ValueError("Expected 57 player actions")
 install = runpy.run_path(str(root / "Tools/Audio/import_audio.py"))["install"]
 install(root / "Saved/AshAudio/Foley/Game", "/Game/0_/Audio/Foley", names, loops, ())

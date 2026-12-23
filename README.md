@@ -143,6 +143,8 @@ Windows 下双击 [查看建筑内饰.cmd](查看建筑内饰.cmd) 会打开 Mai
 
 九种载具各有启动、持续运转、加速和熄火声。切换驾驶视角时引擎会继续运转。Desert Eagle、卡宾枪和火箭筒可以听到换弹及空仓声，激光炮过热时泄压，冷却后复位。柜门、抽屉、手持食物、装包、饮水、灌溉和五种作物均有对应的声音。[交互音效、素材来源与测试](Tools/Audio/README.md#hands-engines-and-equipment)
 
+沿农庄主路走到田边，踏上跨渠钢板和木栈道，可以听出地面变化。冲刺时脚步加快，持续奔跑后开始喘气。蹲行时脚步变轻，翻墙时依次听到手撑墙沿、蹬墙和落地声。受伤、倒地和复活也有各自的反馈。[人物动作音效与试听路线](Tools/Audio/README.md#player-movement)
+
 [查看居民区.cmd](查看居民区.cmd) 可以俯瞰[布鲁克林的连续弯道](Docs/Look/CityBrooklynBends.png)。街巷在院落前分岔，楼门朝向不同街面。沿街能看到[错落的楼群](Docs/Look/CityBrooklynRoofs.png)和[皇后区的折返支路](Docs/Look/CityQueensLanes.png)。向北可见[皇后区的低层坡屋](Docs/Look/CityQueensRoofs.png)、[哈莱姆的阁楼](Docs/Look/CityHarlemRoofs.png)和[布朗克斯的内院住宅](Docs/Look/CityBronxCourts.png)。1,166 栋住宅中有 233 栋已[完全坍塌](Docs/Look/CityRuin.png)，在[交通图](Docs/Look/NYC.svg)上以赭色标出。
 
 [查看纽约地标.cmd](查看纽约地标.cmd) 从中城高处打开。沿途可查看[帝国大厦](Docs/Look/CityEmpire.png)、[克莱斯勒大厦](Docs/Look/CityChrysler.png)、[世贸一号](Docs/Look/CityTrade.png)、[熨斗大厦](Docs/Look/CityFlatiron.png)与[布鲁克林桥](Docs/Look/CityArch.png)。[夜间实录](Docs/Look/CityPower.mp4)展示时代广场的故障灯牌和街面投光。

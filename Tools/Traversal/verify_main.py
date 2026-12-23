@@ -60,6 +60,13 @@ def exercise():
     yield from frames(64)
     check("first person",pc.is_first_person(),True)
     yield from stand(-5300,0)
+    # The two-slot loadout starts holstered. The sprint camera sway and FOV
+    # below belong to the drawn-weapon view. PlayerAudio covers empty hands.
+    kit=pc.get_expedition_loadout()
+    if kit.is_holstered():
+        yield from input_action(pc,"FarmGear1")
+        yield from hold(.5)
+    check("armed for sprint camera",kit.is_holstered(),False)
     camera=pawn.get_component_by_class(unreal.CameraComponent)
     base_fov=camera.get_editor_property("field_of_view")
     eye=lambda: boom.get_editor_property("target_offset").z

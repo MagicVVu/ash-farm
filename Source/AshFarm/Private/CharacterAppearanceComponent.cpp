@@ -1,4 +1,5 @@
 #include "CharacterAppearanceComponent.h"
+#include "AshFarmFoley.h"
 
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
@@ -63,6 +64,7 @@ void UCharacterAppearanceComponent::EndPlay(const EEndPlayReason::Type EndPlayRe
 void UCharacterAppearanceComponent::ToggleMask()
 {
     bMaskVisible=!bMaskVisible;
+    UAshFarmFoley::Play(this,bMaskVisible ? "MaskOn" : "MaskOff",.33f);
     ApplyFinishes();
 }
 

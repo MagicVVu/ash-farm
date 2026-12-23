@@ -4,6 +4,7 @@
 #include "Components/ActorComponent.h"
 #include "CombatTypes.h"
 #include "WeaponFoley.h"
+#include "PlayerFoley.h"
 #include "ExpeditionLoadout.generated.h"
 
 class UAshFarmInventorySubsystem;
@@ -133,6 +134,7 @@ private:
     FTransform RecoveryPoint;
     float FireDelay = 0.f;
     FWeaponFoley WeaponAudio;
+    FPlayerFoley PlayerAudio;
     TWeakObjectPtr<class UAudioComponent> ReloadAudio;
     void StopReloadAudio();
     float ReloadTime = 0.f;
