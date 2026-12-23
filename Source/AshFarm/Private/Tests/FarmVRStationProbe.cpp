@@ -47,6 +47,21 @@ struct FFarmVRStationProbe
         TGuardValue<TObjectPtr<UFarmVRRig>> Active(PC->VRRig, Rig);
         TGuardValue<TObjectPtr<UFarmTerminal>> NoDesktopUI(PC->Terminal, nullptr);
         if (Args[0]=="Stop") { Rig->Shutdown(); return; }
+        if (Args[0]=="Travel" && Args.Num()==2)
+        {
+            // In a flat PIE viewport the desktop controller would take over
+            // the camera on the next tick. The test pauses it between samples.
+            FFarmTouchInput Input;
+            Input.bLeft = true;
+            Input.X = Args[1]=="X";
+            Input.Y = Args[1]=="Y";
+            Input.LeftGrip = Args[1]=="Grip" ? .85f : 0.f;
+            Input.LeftTrigger = Args[1]=="Trigger" ? .85f : 0.f;
+            Rig->HandleTouch(1.f/60.f,Input,false);
+            Rig->UpdateHands(false,false);
+            PC->UpdateCameraManager(1.f/60.f);
+            return;
+        }
         if (Args[0]=="Close" || Args[0]=="Inventory")
         {
             const bool bWantPanel = Args[0]=="Inventory";

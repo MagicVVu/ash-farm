@@ -201,6 +201,8 @@ Main 中保存的主光朝向为俯角 16°、偏航 33°，对应 06:00 开局�
 
 ## 修改和复查
 
+Quest 手柄、驾驶和飞行的日常实机测试优先用 PCVR。先在头显中连接电脑的 Link 会话，再运行 [Play-Quest-PCVR.cmd](Play-Quest-PCVR.cmd) 增量编译并进入 Main。日志出现 `AshFarm PCVR active` 才表示当前会话已进入头显。验证独立版性能、Android 特性或需要脱离电脑游玩时，再单独打包和安装 APK。[操作与检查步骤](Docs/VR/README.md#pcvr-launch)
+
 进入 Main 后先核对[农庄总图](Docs/Planning/Main.svg)。默认农庄的六块田在主路两侧，运输车朝南停在南门内。[住所](Docs/Farmstead/Lodge/README.md)和研究室入口要留出步行空间。带 `-ClassicFarm` 启动时保留北门车位。地图静态视口只显示开局前的场景。改变建筑覆盖范围后，同时复查动物路径、研究室样本点和运输车上下车空间。
 
 跨分支联调可在独立渲染编辑器打开 Main，停止 Play，再执行 [Tools/Integration/verify_main.py](Tools/Integration/verify_main.py)。脚本为各模块单独启动临时游戏，默认输出到 `Saved/Integration`。用 `ASHFARM_INTEGRATION_SUITES=Ledger,Survivor,Serpent,CitySiege,MotorPool,VehicleFire,Rover,Farmstead,Lodge,SeedLab,Caldera,Fauna,City` 按需选择模块。查看 `checks.json` 和各模块的 `main-pie.json` 判断是否通过。

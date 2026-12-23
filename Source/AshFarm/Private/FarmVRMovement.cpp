@@ -3,6 +3,8 @@
 #include "FarmVRPanel.h"
 #include "FarmSeason.h"
 #include "ExpeditionLoadout.h"
+#include "GreylineRover.h"
+#include "Components/TextRenderComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/Character.h"
@@ -140,6 +142,7 @@ bool UFarmVRRig::Step(float Dt, bool bStereoOnly)
         Input.RightStick = {PC->GetInputAnalogKeyState(EKeys::OculusTouch_Right_Thumbstick_X),
             PC->GetInputAnalogKeyState(EKeys::OculusTouch_Right_Thumbstick_Y)};
         Input.LeftGrip = PC->GetInputAnalogKeyState(EKeys::OculusTouch_Left_Grip_Axis);
+        Input.LeftTrigger = PC->GetInputAnalogKeyState(EKeys::OculusTouch_Left_Trigger_Axis);
         Input.RightGrip = PC->GetInputAnalogKeyState(EKeys::OculusTouch_Right_Grip_Axis);
         Input.Trigger = PC->GetInputAnalogKeyState(EKeys::OculusTouch_Right_Trigger_Axis);
         Input.X = PC->WasInputKeyJustPressed(EKeys::OculusTouch_Left_X_Click);
@@ -150,6 +153,58 @@ bool UFarmVRRig::Step(float Dt, bool bStereoOnly)
     }
     HandleTouch(Dt, Input, bFinished);
     return true;
+}
+
+void UFarmVRRig::LeftControls(float Dt, const FFarmTouchInput& Input, bool bEnabled)
+{
+    const ETravel Mode = !bEnabled ? ETravel::Inactive :
+        bSeatedDriver ? (PC->Rover->Aircraft() ? ETravel::Aircraft : ETravel::Ground) :
+        PC->IsJetpackActive() ? ETravel::Jetpack : ETravel::Foot;
+    const bool bFlying = Mode==ETravel::Jetpack || Mode==ETravel::Aircraft;
+    const bool bChanged = Mode!=LeftMode;
+    if (bChanged)
+    {
+        // A press belongs to just one mode, even across a panel or tracking loss.
+        bAccelerateArmed = bAccelerate = bSideArmed = bRearView = bCrouchArmed = false;
+        LeftMode = Mode;
+    }
+    bool bShift = false;
+    if (bEnabled)
+    {
+        if (Input.LeftTrigger <= .30f)
+        {
+            bAccelerateArmed = true;
+            bAccelerate = false;
+        }
+        else if (bAccelerateArmed && Input.LeftTrigger >= .65f) bAccelerate = true;
+        if (Input.LeftGrip <= .32f)
+        {
+            bSideArmed = true;
+            bRearView = false;
+        }
+        else if (bSideArmed && Input.LeftGrip >= .60f)
+        {
+            bSideArmed = false;
+            bRearView = Mode==ETravel::Ground;
+            bShift = bFlying;
+        }
+    }
+    if (bShift) PC->Gear = PC->Gear % 5 + 1;
+    if (bFlying && (bChanged || bShift))
+    {
+        GearLabel->SetText(FText::FromString(FString::Printf(TEXT("GEAR  %d / 5"), PC->Gear)));
+        GearTime = 1.4f;
+    }
+    else GearTime = bFlying ? FMath::Max(0.f, GearTime-Dt) : 0.f;
+    if (GearLabel->IsVisible() != (GearTime>0.f)) GearLabel->SetVisibility(GearTime>0.f,true);
+
+    CrouchInput(Mode==ETravel::Foot, Input.LeftGrip);
+    auto* Move = Player->GetCharacterMovement();
+    const auto* Kit = PC->GetExpeditionLoadout();
+    PC->bSprinting = Mode==ETravel::Foot && bAccelerate && bMoveArmed &&
+        !MoveAxis(Input.LeftStick).IsNearlyZero() && Move->IsMovingOnGround() &&
+        !Move->bWantsToCrouch && !Move->IsCrouching() && (!Kit || (!Kit->IsExhausted() && !Kit->IsStaggered()));
+    Move->MaxWalkSpeed = PC->bSprinting ? 425.f : FMath::Min(PreviousSpeed,185.f);
 }
 
 void UFarmVRRig::HandleTouch(float Dt, const FFarmTouchInput& Input, bool bFinished)
@@ -183,7 +238,7 @@ void UFarmVRRig::HandleTouch(float Dt, const FFarmTouchInput& Input, bool bFinis
         else if (Input.Y && !bSeatedDriver) ToggleFlight();
     }
     const bool bFoot = bPlay && !bOpen && !bSeatedDriver && !PC->IsJetpackActive();
-    CrouchInput(bFoot && Input.bLeft, Input.LeftGrip);
+    LeftControls(Dt, Input, bPlay && !bOpen && Input.bLeft);
     FlashTime = FMath::Max(0.f, FlashTime - Dt);
     if (!Input.bLeft || !bPlay || bOpen) bMoveArmed = false;
     if (!Input.bRight || !bPlay || bOpen) bTurnArmed = false;

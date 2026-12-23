@@ -189,6 +189,7 @@ bool AGreylineRover::Board(ACharacter* Visitor, bool bFirstPerson)
     if (Aircraft()) LaunchPad = GetActorTransform();
     bWasHidden = Visitor->IsHidden();
     bHadCollision = Visitor->GetActorEnableCollision();
+    SetTouchDrive(false,2);
     Driver = Visitor;
     bUsed=true;
     Visitor->GetCharacterMovement()->StopMovementImmediately();
@@ -283,6 +284,7 @@ bool AGreylineRover::FindExit(FVector& Exit) const
 
 void AGreylineRover::Park()
 {
+    SetTouchDrive(false,2);
     Speed = Steer = 0.f;
     Climb=LiftSpeed=Flash=Confirmation=0.f;
     Sighted.Reset();
@@ -449,6 +451,26 @@ void AGreylineRover::PoseWheels()
     }
 }
 
+void AGreylineRover::SetTouchDrive(bool bAccelerate, int32 FlightGear)
+{
+    bTouchAccelerate = Occupied() && bAccelerate;
+    if (!bTouchAccelerate) bBoosting = false;
+    TouchFlightGear = Aircraft() && Occupied() ? FMath::Clamp(FlightGear,1,5) : 2;
+}
+
+float AGreylineRover::MaxForwardSpeed() const
+{
+    if (Aircraft())
+    {
+        // Gear 2 matches the original cruise speed. Only horizontal thrust changes.
+        static constexpr float Cruise[] = {4000.f,6600.f,8000.f,9700.f,11500.f};
+        return Cruise[TouchFlightGear-1] * (bBoosting ? 1.25f : 1.f);
+    }
+    const float Limit = Street ? Street->TopSpeed : Kind==EGreylineDrive::Bike ? 2650.f :
+        Kind==EGreylineDrive::Tank ? 1440.f : 1700.f;
+    return Limit * (bBoosting ? 1.7f : 1.f);
+}
+
 void AGreylineRover::Step(float Dt, float Throttle, float Turn, bool bBrake)
 {
     using namespace GreylineDrive;
@@ -456,12 +478,13 @@ void AGreylineRover::Step(float Dt, float Throttle, float Turn, bool bBrake)
     const bool Bike=Kind==EGreylineDrive::Bike;
     const bool Tank=Kind==EGreylineDrive::Tank;
     const float OldSpeed = Speed;
-    const float TopSpeed=Street?Street->TopSpeed:Bike?2650.f:Tank?1440.f:1700.f;
+    const float TopSpeed=MaxForwardSpeed();
     const float Reverse=Street?FMath::Min(580.f,TopSpeed*.28f):580.f;
     const float Demand = bBrake ? 0.f : Throttle * (Throttle>=0.f ? TopSpeed : Reverse);
     const float Brakes=Street?Street->Brake:Bike?2150.f:1550.f;
     const float Power=Street?Street->Acceleration:Bike?820.f:440.f;
-    const float Acceleration = bBrake ? Brakes : Demand==0.f ? 220.f : Demand*Speed<0.f ? 900.f : Power;
+    const float Acceleration = bBrake || Speed>TopSpeed ? Brakes : Demand==0.f ? 220.f :
+        Demand*Speed<0.f ? 900.f : Power*(bBoosting ? 2.5f : 1.f);
     Speed = FMath::FInterpConstantTo(Speed, Demand, Dt, Acceleration);
     const float MaxAngle = FMath::Lerp(Street?Street->Lock:34.f, 7.f, FMath::Clamp((FMath::Abs(Speed)-350.f)/1350.f,0.f,1.f));
     Steer = FMath::FInterpConstantTo(Steer, MaxAngle*Turn, Dt, 115.f);
@@ -509,14 +532,27 @@ void AGreylineRover::Step(float Dt, float Throttle, float Turn, bool bBrake)
 void AGreylineRover::Drive(float Dt, float Throttle, float Turn, bool bBrake)
 {
     if (!Occupied() || Dt<=0.f) return;
-    // Fixed upper bound on travel per sweep (19 cm), even in the fast season modes.
+    Throttle = FMath::Clamp(Throttle,-1.f,1.f);
+    Turn = FMath::Clamp(Turn,-1.f,1.f);
+    // The Touch stick normally brakes at centre. A trigger squeeze substitutes
+    // full forward power there. Allow slight Y drift at full steering lock,
+    // but a deliberate pull back still brakes and reverses.
+    bBoosting = bTouchAccelerate && Throttle>-.18f;
+    if (bBoosting)
+    {
+        Throttle = 1.f;
+        bBrake = false;
+        if (!Aircraft()) Turn *= .35f;
+    }
+    // Bound travel per sweep even when decelerating out of boost or downshifting.
     Dt = FMath::Min(Dt,.2f);
-    const float Steps=Street?FMath::Max(90.f,Street->TopSpeed/19.f):Kind==EGreylineDrive::Bike?140.f:90.f;
+    const float Steps = FMath::Max(Kind==EGreylineDrive::Bike ? 140.f : 90.f,
+        FMath::Max(MaxForwardSpeed(),Speed) / (Aircraft() ? 74.f : 19.f));
     const int32 Count = FMath::Max(1, FMath::CeilToInt(Dt * Steps));
     const FTransform Before = GetActorTransform();
     const float PreviousSteer = Steer;
     for (int32 StepIndex=0; StepIndex<Count; ++StepIndex)
-        Step(Dt/Count, FMath::Clamp(Throttle,-1.f,1.f), FMath::Clamp(Turn,-1.f,1.f), bBrake);
+        Step(Dt/Count, Throttle, Turn, bBrake);
     const bool bMoved = !Before.Equals(GetActorTransform());
     if (bMoved || PreviousSteer!=Steer) PoseWheels();
     if (bMoved)

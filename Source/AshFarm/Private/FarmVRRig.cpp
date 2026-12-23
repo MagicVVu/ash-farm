@@ -6,6 +6,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "Components/WidgetComponent.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Character.h"
@@ -18,6 +19,8 @@ void UFarmVRRig::Start(AFarmPlayerController& Controller, ACharacter& Body)
 {
     PC = &Controller;
     Player = &Body;
+    DesktopGear = PC->Gear;
+    PC->Gear = 2;
     auto* Move = Body.GetCharacterMovement();
     bPlane = Move->bConstrainToPlane;
     bOrientToMovement = Move->bOrientRotationToMovement;
@@ -53,6 +56,19 @@ void UFarmVRRig::Start(AFarmPlayerController& Controller, ACharacter& Body)
     Eyes->SetupAttachment(this);
     Eyes->RegisterComponent();
     Eyes->Activate();
+    GearLabel = NewObject<UTextRenderComponent>(&Body);
+    GearLabel->SetupAttachment(Eyes);
+    GearLabel->SetRelativeLocationAndRotation(FVector(95,0,-23),FRotator(14,180,0));
+    GearLabel->SetHorizontalAlignment(EHTA_Center);
+    GearLabel->SetVerticalAlignment(EVRTA_TextCenter);
+    GearLabel->SetWorldSize(4.4f);
+    GearLabel->SetTextRenderColor(FColor(183,245,245));
+    GearLabel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    GearLabel->SetCanEverAffectNavigation(false);
+    GearLabel->SetCastShadow(false);
+    GearLabel->SetOnlyOwnerSee(true);
+    GearLabel->SetVisibility(false);
+    GearLabel->RegisterComponent();
     HideBody();
     BuildHands();
     if (PC->GetLocalPlayer()) BuildPanel();
@@ -89,6 +105,11 @@ void UFarmVRRig::HideBody()
 void UFarmVRRig::Shutdown()
 {
     RestoreStationSigns();
+    if (PC)
+    {
+        PC->bSprinting = false;
+        PC->Gear = DesktopGear;
+    }
     if (!IsValid(Player)) return;
     if (bSeatedDriver) LeaveSeat(true);
     if (PC && PC->IsJetpackActive()) ToggleFlight();
@@ -151,6 +172,12 @@ void UFarmVRRig::BuildHands()
     {
         return Mesh(Parent, FString::Printf(TEXT("/Game/0_/Combat/Arsenal/SM_FP_%s.SM_FP_%s"),Name,Name));
     };
+    // Back the digits against bright sky and busy scenery, as on the clinic sign.
+    auto* Plate = Mesh(GearLabel, TEXT("/Engine/BasicShapes/Cube.Cube"));
+    Plate->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/0_/Farmstead/M_onyx.M_onyx")));
+    Plate->SetRelativeLocation(FVector(-.35,0,0));
+    Plate->SetRelativeScale3D(FVector(.003,.23,.054));
+
     LeftHand = Item(Left, TEXT("OpenL"));
     RightHand = Item(Right, TEXT("OpenR"));
     for (auto* Hand : {LeftHand.Get(), RightHand.Get()})

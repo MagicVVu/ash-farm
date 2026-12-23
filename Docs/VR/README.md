@@ -21,9 +21,9 @@ If UnrealPak reports that Zen is healthy but AutomationTool cannot read its log 
 
 ## PCVR launch
 
-1. Build **AshFarmEditor · Win64 · Development** for UE 5.8. The current development build uses 5.8.4.
-2. Connect Quest 3S over USB Link and select Meta Horizon Link as the active OpenXR runtime in Windows. Enter Link in the headset before starting Unreal. See [Meta's Link guide](https://developers.meta.com/vr/documentation/unreal/unreal-link/) and [Epic's OpenXR setup](https://dev.epicgames.com/documentation/unreal-engine/openxr-prerequisites-in-unreal-engine).
-3. Run [Play-Quest-PCVR.cmd](../../Play-Quest-PCVR.cmd) from the project root, or open Main and choose **VR Preview**. The launcher finds the engine via Epic's manifest or `ASHFARM_UE_ROOT` and checks the Windows runtime. Its ray tracing and shadow overrides last one process. A Win64 game can also request stereo with `-vr`.
+1. Use PCVR for routine testing. The PC runs the game and renders both eyes. The standalone package is only needed to test the Android build or play without a PC.
+2. Select Meta Horizon Link as the active Windows OpenXR runtime. Open **Link** in the headset's quick controls, connect to the computer over USB Link or Air Link, then select **Launch**. See [Meta's Link guide](https://www.meta.com/help/quest/509273027107091/) and [Epic's OpenXR setup](https://dev.epicgames.com/documentation/unreal-engine/openxr-prerequisites-in-unreal-engine).
+3. Run [Play-Quest-PCVR.cmd](../../Play-Quest-PCVR.cmd) from the project root. It checks OpenXR, incrementally builds **AshFarmEditor · Win64 · Development** and opens Main. Use `-BuildOnly` to compile before connecting or `-SkipBuild` for a previously built version. Its rendering overrides apply only to the launched game. In an open editor, use **VR Preview**.
 4. Check for `AshFarm PCVR active` in the session log. A regular desktop launch keeps the original farm camera and mouse. The dedicated launcher stops if no runtime manifest is registered. If Unreal opens without a stereo session it retains desktop controls. Use the usual desktop launcher or `-nohmd` to play without VR.
 
 ## Touch controls
@@ -31,7 +31,8 @@ If UnrealPak reports that Zen is healthy but AutomationTool cannot read its log 
 | Input | Action |
 | --- | --- |
 | Left stick | Walk in the direction you are looking, up to 1.85 m/s |
-| Hold left grip | Crouch and walk at up to 1.55 m/s. Release to stand once clear of low ceilings. Physical head height reduces the extra drop |
+| Hold left trigger | Sprint while walking with the stick, up to 4.25 m/s. On the ground in a vehicle, engage nitro. In flight, accelerate forward |
+| Left grip | On foot, hold to crouch and walk at up to 1.55 m/s. In a ground vehicle, hold to look back. In flight, squeeze once per gear |
 | Right stick left or right | Turn 30° once, then return to neutral |
 | X | Board a nearby vehicle or exit when stopped and landed. Leave clearance beside the vehicle |
 | Y | Start the jetpack or cut thrust. Cutting thrust in the air causes a fall |
@@ -43,7 +44,9 @@ If UnrealPak reports that Zen is healthy but AutomationTool cannot read its log 
 
 Point at a nearby item to see the cyan ray and amber dot. A squeeze that picked something up cannot start firing when the item disappears. Release the trigger to attack again. The panel stays in front of the opening position while you look around. Close it to resume stick movement. Recentre both sticks after changing travel modes or losing tracking.
 
-**Driving** — Push the left stick forward or back for throttle and reverse, and sideways to steer. Centre it to brake. Keep the headset free to look around the cab. Aim with the right controller and squeeze the trigger to use a mounted weapon. On the VTOL, push the right stick up to climb or down to land before exiting.
+**Driving** — Use the left stick to drive, reverse and steer. Release the trigger and centre the stick to brake. Holding the left trigger increases the vehicle's forward speed limit by 70%, reduces steering input to 35% and adds a small vibration at speed. Pull back to override nitro. Release the left grip to return from the rear view. Mounted weapons use the right controller and are disabled while looking back.
+
+**Flight controls** — The jetpack and VTOL start in gear 2. Each squeeze of the left grip advances one gear, wrapping from 5 to 1. The gear briefly appears in view. The left trigger provides forward thrust with the stick centred. Pull back to override it. The right stick controls lift independently. Land the VTOL before exiting. Release the trigger and grip after changing modes or losing tracking to rearm them.
 
 **Jetpack** — Use the left stick to move relative to your gaze and the right stick up or down to climb or descend. Hold down to land and stop the jetpack automatically. Opening the backpack suspends thrust input and holds altitude. Personal weapons and pickups resume on foot.
 
@@ -60,6 +63,10 @@ Near a wall, the panel tries a closer position and then either side. If the spac
 The lift signs and Joy's trigger prompt are local to the VR session. Regular desktop play continues to use **E** and the desktop menus.
 
 Main PIE previews with a simulated controller and a flat camera
+
+| Driving toward the south gate | Holding the left grip | Shifting the jetpack to fifth gear |
+|---|---|---|
+| ![Truck cab](TravelCab.png) | ![Rear view toward the farm](TravelRear.png) | ![Flight gear readout](TravelGear5.png) |
 
 | Joy at reception | Replanting with recovered seeds |
 |---|---|
@@ -88,8 +95,9 @@ The controller reads UE 5.8's native OpenXR Touch keys. The project creates its 
 
 Run `AshFarm.VR` for component lifecycle, snap turn, movement, tracking loss, weapon pose and station access checks. Run `AshFarm.` for the wider UE automation suite.
 
-To repeat the Main checks, set `ASHFARM_INTEGRATION_SUITES=VRStations,VRPanel,Ledger,SeedLab,Gate,Sanctuary,Arsenal,Traversal,Flight,MotorPool`. Start a dedicated Development Editor with `-FarmVRProbe`, open Main in a flat viewport with PIE stopped, then run [verify_main.py](../../Tools/Integration/verify_main.py). The runner creates a new PIE world for each suite. Check `Saved/Integration/checks.json` and the individual reports or set `ASHFARM_INTEGRATION_OUTPUT` to choose another folder.
+To repeat the Main checks, set `ASHFARM_INTEGRATION_SUITES=VRTravel,VRStations,VRPanel,Ledger,SeedLab,Gate,Sanctuary,Arsenal,Traversal,Flight,MotorPool,Rover,VehicleFire`. Start a dedicated Development Editor with `-FarmVRProbe`, open Main in a flat viewport with PIE stopped, then run [verify_main.py](../../Tools/Integration/verify_main.py). The runner creates a new PIE world for each suite. Check `Saved/Integration/checks.json` and the individual reports or set `ASHFARM_INTEGRATION_OUTPUT` to choose another folder.
 
+- [VRTravel](../../Tools/VR/verify_travel.py) simulates boarding the truck, switching to the rear view and returning to the cab, using nitro with a centred stick, braking, exiting and cycling through all five jetpack gears.
 - [VRStations](../../Tools/VR/verify_stations.py) uses a simulated aim pose, the game's collision traces and the actual world-space widget. It moves the test character between sites and advances a test crop. It checks all 17 landings, cancellation, treatment and seed recovery through replanting. The probe only runs in an editor PIE session with the explicit command-line flag and refuses to run in stereo.
 - [VRPanel](../../Tools/VR/verify_panel.py) checks the panel layouts on a flat viewport. With `-FarmVRProbe`, it also packs and consumes water and food. [Sanctuary](../../Tools/Farmstead/verify_sanctuary.py) exercises the keyboard routes, clinic and six fields.
 

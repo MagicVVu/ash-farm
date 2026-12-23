@@ -177,10 +177,68 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     Frame();
     TestTrue(TEXT("B selects previous weapon"),Kit->GetWeapon()==EFieldWeapon::Rifle);
     Touch.B = false;
+
+    const float WalkingSpeed = Move->MaxWalkSpeed;
+    Touch.LeftStick.Y = 1.;
+    Touch.LeftTrigger = .9f;
+    Frame();
+    TestTrue(TEXT("Left trigger sprints while walking"),PC->IsSprinting() && Move->MaxWalkSpeed>WalkingSpeed);
+    Touch.LeftTrigger = 0.f;
+    Frame();
+    TestTrue(TEXT("Release restores walking"),!PC->IsSprinting() && Move->MaxWalkSpeed==WalkingSpeed);
+    Touch.LeftTrigger = .9f;
+    Frame();
+    Touch.LeftGrip = .9f;
+    Frame();
+    TestTrue(TEXT("Crouch overrides sprint"),Move->bWantsToCrouch && !PC->IsSprinting());
+    Touch.LeftGrip = Touch.LeftTrigger = 0.f;
+    Frame();
+    TestFalse(TEXT("Releasing the grip stops crouching"),bool(Move->bWantsToCrouch));
+    Touch.LeftTrigger = .9f;
+    Frame();
+    TestTrue(TEXT("Fresh trigger sprints again"),PC->IsSprinting());
+    Rig->bFocused = false;
+    Rig->HandleTouch(.01f, FFarmTouchInput{}, false);
+    TestTrue(TEXT("Focus loss cancels sprint"),!PC->IsSprinting() && Move->MaxWalkSpeed==WalkingSpeed);
+    Rig->bFocused = true;
+    Touch.LeftStick.Y = 0.;
+    Frame();
+    Touch.LeftStick.Y = 1.;
+    Frame();
+    TestFalse(TEXT("Held trigger cannot restart sprint after focus loss"),PC->IsSprinting());
+    Touch.LeftStick.Y = 0.;
+    Touch.LeftTrigger = 0.f;
+    Frame();
+    Body->ConsumeMovementInputVector();
+
+    // A squeeze that spans takeoff must not shift or accelerate the jetpack.
+    Touch.LeftGrip = Touch.LeftTrigger = .9f;
     Touch.Y = true;
     Frame();
     TestTrue(TEXT("Y launches without leaving VR"), PC->IsJetpackActive() && Move->IsFlying() && Move->Velocity.Z>0.);
     Touch.Y = false;
+    Frame();
+    TestTrue(TEXT("Takeoff requires fresh left controls"),PC->GetJetpackGear()==2 && Move->Velocity.Size2D()<.01);
+    Touch.LeftGrip = Touch.LeftTrigger = 0.f;
+    Frame();
+    for (const int32 Expected : {3,4,5,1,2})
+    {
+        const float Before = PC->GetJetpackCruiseMps();
+        Touch.LeftGrip = .9f;
+        Frame();
+        TestEqual(TEXT("Grip cycles the five flight gears"),PC->GetJetpackGear(),Expected);
+        const float After = PC->GetJetpackCruiseMps();
+        TestTrue(TEXT("Flight gear changes cruise speed"),Expected==1 ? After<Before : After>Before);
+        for (int I=0; I<6; ++I) Frame();
+        TestEqual(TEXT("Holding the grip cannot shift twice"),PC->GetJetpackGear(),Expected);
+        Touch.LeftGrip = 0.f;
+        Frame();
+    }
+    Touch.LeftTrigger = .9f;
+    Frame();
+    TestTrue(TEXT("Trigger flies forward with a centred stick"),
+        FVector::DotProduct(Move->Velocity.GetSafeNormal2D(),Rig->Eyes->GetForwardVector().GetSafeNormal2D())>.99);
+    Touch.LeftTrigger = 0.f;
     Touch.LeftStick.Y = Touch.RightStick.Y = 1.;
     Frame();
     TestTrue(TEXT("Flight translates and climbs"),Move->Velocity.Size2D()>0. && Move->Velocity.Z>0.);
@@ -200,14 +258,40 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     if (!TestNotNull(TEXT("VR vehicle"), Truck)) return false;
     PC->RegisterRover(Truck);
     PC->SetViewTarget(Body);
+    Touch.LeftTrigger = Touch.LeftGrip = .9f;
     Touch.X = true;
     Frame();
     TestTrue(TEXT("X boards without replacing the tracked camera"), PC->IsDriving() && Truck->InCabin() &&
         PC->GetViewTarget()==Body && Rig->Eyes->IsActive() && !Body->IsHidden());
     Touch.X = false;
+    Frame();
+    TestTrue(TEXT("Boarding ignores pre-held controls"),!Truck->IsNitroActive() && Truck->SpeedKmh()==0.f &&
+        FVector::DotProduct(Rig->Eyes->GetForwardVector(),Truck->GetActorForwardVector())>.99);
+    Touch.LeftGrip = Touch.LeftTrigger = 0.f;
+    Frame();
+    const FTransform ForwardView = Rig->Eyes->GetComponentTransform();
+    Touch.LeftGrip = .9f;
+    Frame();
+    Frame();
+    TestTrue(TEXT("Holding the grip looks behind the truck"),
+        FVector::DotProduct(Rig->Eyes->GetForwardVector(),Truck->GetActorForwardVector())<-.99 &&
+        Truck->GetActorTransform().InverseTransformPosition(Rig->Eyes->GetComponentLocation()).X < -200.);
+    Touch.LeftGrip = 0.f;
+    Frame();
+    TestTrue(TEXT("Grip release restores the cab view"),Rig->Eyes->GetComponentTransform().Equals(ForwardView,.01));
     Touch.LeftStick.Y = 1.;
     for (int I = 0; I < 30; ++I) Frame();
     TestTrue(TEXT("Left stick drives"),Truck->SpeedKmh()>0.f);
+    const float NormalSpeed = Truck->SpeedKmh();
+    Touch.LeftStick.Y = 0.;
+    Touch.LeftTrigger = .9f;
+    for (int I=0; I<6; ++I) Frame();
+    TestTrue(TEXT("Trigger engages nitro even with a centred stick"),
+        Truck->IsNitroActive() && Truck->SpeedKmh()>NormalSpeed);
+    Touch.LeftTrigger = 0.f;
+    Touch.LeftStick.Y = 1.;
+    Frame();
+    TestFalse(TEXT("Release cuts nitro"),Truck->IsNitroActive());
     Touch.X = true;
     Frame();
     TestTrue(TEXT("Cannot exit at speed"),PC->IsDriving());

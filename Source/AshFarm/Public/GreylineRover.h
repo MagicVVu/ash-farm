@@ -39,6 +39,9 @@ public:
     void DrawGuns(AHUD* HUD, float X, float Y) const;
     UFUNCTION(BlueprintCallable, Category="Farm|Rover", meta=(DevelopmentOnly))
     void SetFlightAndFire(float Vertical, bool bShoot);
+    /** Supply the left Touch controls before Drive. The stick still owns braking and reverse. */
+    void SetTouchDrive(bool bAccelerate, int32 FlightGear);
+    bool IsNitroActive() const { return bBoosting && !Aircraft() && Speed>30.f; }
 
     bool CanBoard(const ACharacter* Visitor) const;
     bool Board(ACharacter* Visitor, bool bFirstPerson);
@@ -96,6 +99,7 @@ private:
     bool FindExit(FVector& Exit) const;
     void Park();
     void PoseWheels();
+    float MaxForwardSpeed() const;
     void Step(float Dt, float Throttle, float Turn, bool bBrake);
 
     UPROPERTY(Transient)
@@ -113,6 +117,9 @@ private:
     bool bWasHidden = false;
     bool bHadCollision = true;
     bool bCabin = false;
+    bool bTouchAccelerate = false;
+    bool bBoosting = false;
+    int32 TouchFlightGear = 2;
     float Speed = 0.f;
     float Steer = 0.f;
     float ChaseDistance = 635.f;

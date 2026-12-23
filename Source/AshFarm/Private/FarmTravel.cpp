@@ -17,7 +17,8 @@ namespace FarmTravel
 {
     constexpr float CruiseMps[] = {8.f,16.f,30.f,55.f,90.f};
     constexpr float CeilingCm = 35000.f;
-    constexpr float VRCruiseMps = 4.2f;
+    constexpr float VRCruiseMps[] = {2.5f,4.2f,7.f,11.f,16.f};
+    static_assert(UE_ARRAY_COUNT(VRCruiseMps)==UE_ARRAY_COUNT(CruiseMps));
     constexpr float VRClimbCmPerSec = 200.f;
 }
 
@@ -185,7 +186,7 @@ void AFarmPlayerController::HandleDescend()
 
 float AFarmPlayerController::GetJetpackCruiseMps() const
 {
-    return IsFarmVR() ? FarmTravel::VRCruiseMps : FarmTravel::CruiseMps[Gear-1];
+    return IsFarmVR() ? FarmTravel::VRCruiseMps[Gear-1] : FarmTravel::CruiseMps[Gear-1];
 }
 
 void AFarmPlayerController::SelectGear(int32 Number)
@@ -243,6 +244,7 @@ void UFarmVRRig::ToggleFlight()
         }
         PC->StartFlight(Player);
         if (!PC->IsJetpackActive()) return;
+        PC->Gear = 2;
     }
     bMoveArmed = bLiftArmed = false;
     bRequireRelease = true;
@@ -332,7 +334,12 @@ void UFarmVRRig::Fly(float Dt, FVector2D Stick, float Height)
     if (Input.IsNearlyZero()) bMoveArmed = true;
     if (FMath::Abs(Height) < .22f) bLiftArmed = true;
     const FRotator Yaw(0, Eyes->GetComponentRotation().Yaw, 0);
-    PC->FlightInput = bMoveArmed ? Yaw.RotateVector(FVector(Input.Y, Input.X, 0)) : FVector::ZeroVector;
+    const bool bForward = bMoveArmed && bAccelerate && Input.Y>=-.18;
+    // The trigger supplies forward thrust even with the stick centred.
+    // Keep lateral steering and let a deliberate pull back cancel the boost.
+    const FVector Demand = bForward ? FVector(1.,Input.X,0.).GetSafeNormal()*1.5 :
+        FVector(Input.Y, Input.X, 0);
+    PC->FlightInput = bMoveArmed ? Yaw.RotateVector(Demand) : FVector::ZeroVector;
     const float Lift = FMath::Sign(Height) * FMath::Clamp((FMath::Abs(Height) - .30f) / .70f, 0.f, 1.f);
     PC->Fly(Dt, bLiftArmed ? Lift : 0.f);
     PC->FlightInput = FVector::ZeroVector;
@@ -423,7 +430,7 @@ void AFarmPlayerController::Fly(float DeltaSeconds, float Vertical)
     const float Cruise = GetJetpackCruiseMps() * 100.f * Demand;
     FVector Horizontal = Move->Velocity * Scale;
     Horizontal.Z = 0.;
-    const float Acceleration = bVR ? (Direction.IsZero() ? 2300.f : 1050.f) :
+    const float Acceleration = bVR ? (Direction.IsZero() ? 3200.f : Demand>1.f ? 2000.f : 1050.f) :
         (Direction.IsZero() ? 82000.f : 31500.f);
     Horizontal = FMath::VInterpConstantTo(Horizontal, Direction * Cruise, Dt, Acceleration);
     Move->Velocity = (Horizontal + FVector(0,0,Climb)) / Scale;
@@ -433,5 +440,5 @@ void AFarmPlayerController::Fly(float DeltaSeconds, float Vertical)
         const FRotator Face(0,Direction.Rotation().Yaw,0);
         Visitor->SetActorRotation(FMath::RInterpTo(Visitor->GetActorRotation(), Face, Dt, 12.f));
     }
-    Jetpack->SetThrust(Climb/ClimbSpeed, bSprinting && !Direction.IsZero());
+    Jetpack->SetThrust(Climb/ClimbSpeed, (bVR ? Demand>1.f : bSprinting) && !Direction.IsZero());
 }

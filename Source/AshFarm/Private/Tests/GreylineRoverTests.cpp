@@ -132,4 +132,90 @@ bool FRoverGradeTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRoverTouchTest, "AshFarm.Rover.TouchDrive",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FRoverTouchTest::RunTest(const FString& Parameters)
+{
+    FTestWorldWrapper Fixture;
+    if (!Fixture.CreateTestWorld(EWorldType::Game)) return false;
+    auto* World=Fixture.GetTestWorld();
+    auto* Ground=World->SpawnActor<AActor>();
+    auto* Runway=NewObject<UBoxComponent>(Ground);
+    Ground->SetRootComponent(Runway);
+    Runway->InitBoxExtent(FVector(150000,20000,10));
+    Runway->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+    Runway->SetWorldLocation(FVector(100000,0,-10));
+    Runway->RegisterComponent();
+    auto* Pilot=World->SpawnActor<ACharacter>(FVector(0,220,100),FRotator::ZeroRotator);
+    if (!Pilot || !Fixture.BeginPlayInTestWorld()) return false;
+    auto Board=[&](AGreylineRover* Vehicle)
+    {
+        if (!Vehicle) return false;
+        Pilot->SetActorLocation(Vehicle->GetActorLocation()+FVector(0,Vehicle->Aircraft()?350:220,100));
+        Pilot->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+        return Vehicle->Board(Pilot,true);
+    };
+    auto Run=[](AGreylineRover* Vehicle,int Frames,float Forward)
+    {
+        // Use the same automatic brake as the Touch stick, even during boost.
+        for (int I=0;I<Frames;++I) Vehicle->Drive(.2f,Forward,0.f,Forward==0.f);
+    };
+    auto* Truck=AGreylineRover::SpawnAt(World,EGreylineDrive::Truck,FVector::ZeroVector,0);
+    if (!TestTrue(TEXT("Board truck"),Board(Truck))) return false;
+    Run(Truck,20,1);
+    const float Cruise=Truck->SpeedKmh();
+    Truck->Drive(.2f,1,1,false);
+    const double NormalTurn=Truck->GetActorRotation().Yaw;
+    Truck->SetTouchDrive(true,2);
+    Run(Truck,6,0);
+    TestTrue(TEXT("Nitro overrides centred stick"),Truck->IsNitroActive() && Truck->SpeedKmh()>1.65f*Cruise);
+    const double BeforeTurn=Truck->GetActorRotation().Yaw;
+    Truck->Drive(.2f,-.05f,1,false);
+    const double BoostTurn=Truck->GetActorRotation().Yaw-BeforeTurn;
+    TestTrue(TEXT("Small stick drift while steering keeps reduced lock"),Truck->IsNitroActive() &&
+        BoostTurn>0 && BoostTurn<.8*NormalTurn);
+    Truck->SetTouchDrive(false,2);
+    Run(Truck,5,1);
+    TestTrue(TEXT("Release returns to cruise"),!Truck->IsNitroActive() && FMath::IsNearlyEqual(Cruise,Truck->SpeedKmh()));
+    Truck->SetTouchDrive(true,2);
+    Run(Truck,12,-1);
+    TestTrue(TEXT("Pulling back overrides nitro"),Truck->SpeedKmh()<0 && !Truck->IsNitroActive());
+    Run(Truck,8,0);
+    TestTrue(TEXT("Trigger alone moves forward"),Truck->IsNitroActive());
+    if (!Truck->Dismount(true) || !Board(Truck)) return false;
+    Run(Truck,1,0);
+    TestTrue(TEXT("Reboarding clears nitro"),!Truck->IsNitroActive() && Truck->SpeedKmh()==0);
+    Truck->Dismount(true);
+
+    auto* Plane=AGreylineRover::SpawnAt(World,EGreylineDrive::VTOL,FVector(0,-8000,0),0);
+    if (!TestTrue(TEXT("Board aircraft"),Board(Plane))) return false;
+    Plane->SetTouchDrive(true,5);
+    Run(Plane,1,0);
+    TestEqual(TEXT("Trigger leaves landing lock engaged"),Plane->SpeedKmh(),0.f);
+    Plane->SetTouchDrive(false,2);
+    Plane->SetFlightAndFire(1,false);
+    Run(Plane,5,0);
+    Plane->SetFlightAndFire(0,false);
+    float Previous=0.f;
+    for (int Gear=1;Gear<=5;++Gear)
+    {
+        Plane->SetTouchDrive(false,Gear);
+        Run(Plane,12,1);
+        TestTrue(TEXT("Each gear increases cruise speed"),Plane->SpeedKmh()>Previous);
+        if (Gear==2) TestTrue(TEXT("Gear 2 preserves original cruise"),FMath::IsNearlyEqual(Plane->SpeedKmh(),237.6f,.01f));
+        Previous=Plane->SpeedKmh();
+    }
+    const float Height=Plane->GetHeightMeters();
+    Plane->SetTouchDrive(true,5);
+    Run(Plane,5,0);
+    TestTrue(TEXT("Trigger adds thrust without ground nitro"),Plane->SpeedKmh()>Previous*1.2f && !Plane->IsNitroActive());
+    TestTrue(TEXT("Thrust does not change altitude"),FMath::IsNearlyEqual(Plane->GetHeightMeters(),Height,.01f));
+    Plane->SetTouchDrive(false,2);
+    Run(Plane,14,0);
+    TestEqual(TEXT("Release returns aircraft to hover"),Plane->SpeedKmh(),0.f);
+    Plane->Dismount(true);
+    return true;
+}
+
 #endif

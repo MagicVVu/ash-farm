@@ -160,8 +160,8 @@ void AGreylineRover::SetFlightAndFire(float Vertical,bool bShoot)
 void AGreylineRover::AirStep(float Dt,float Throttle,float Turn,bool bBrake)
 {
     const FVector Here=GetActorLocation();
-    const float TargetSpeed=Throttle*(Throttle>=0.f?6600.f:1600.f);
-    Speed=FMath::FInterpConstantTo(Speed,bBrake?0.f:TargetSpeed,Dt,bBrake?6200.f:2400.f);
+    const float TargetSpeed=Throttle*(Throttle>=0.f?MaxForwardSpeed():1600.f);
+    Speed=FMath::FInterpConstantTo(Speed,bBrake?0.f:TargetSpeed,Dt,bBrake?6200.f:bBoosting?4800.f:2400.f);
     LiftSpeed=FMath::FInterpConstantTo(LiftSpeed,Climb*1740.f,Dt,4000.f);
     const FRotator Heading(0,GetActorRotation().Yaw+Turn*Dt*64.f,0);
     FCollisionQueryParams Path(SCENE_QUERY_STAT(OspreyFlight),false,this);

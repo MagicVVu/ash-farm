@@ -2,6 +2,8 @@
 #include "FarmPlayerController.h"
 #include "GreylineRover.h"
 #include "Camera/CameraComponent.h"
+#include "Components/BoxComponent.h"
+#include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -33,6 +35,8 @@ void UFarmVRRig::ToggleDrive()
     Player->SetActorHiddenInGame(false);
     Player->ConsumeMovementInputVector();
     bSeatedDriver = true;
+    bRearView = bAccelerate = false;
+    if (Vehicle->Aircraft()) PC->Gear = 2;
     SeatedHead = Eyes->GetRelativeLocation();
     SeatedYaw = Eyes->GetRelativeRotation().Yaw;
     bMoveArmed = bTurnArmed = bLiftArmed = bWeaponDrawn = false;
@@ -51,6 +55,9 @@ void UFarmVRRig::LeaveSeat(bool bForce)
         PC->Rover->Dismount(true);
     }
     bSeatedDriver = false;
+    if (bRearView) AddWorldRotation(FRotator(0,180,0));
+    bRearView = bAccelerate = false;
+    NitroPhase = 0.f;
     bMoveArmed = bTurnArmed = bLiftArmed = false;
     bRequireRelease = true;
     if (!IsValid(Player)) return;
@@ -69,7 +76,8 @@ void UFarmVRRig::Drive(float Dt, const FFarmTouchInput& Input, bool bFire)
     else if (Stick.IsNearlyZero()) bMoveArmed = true;
     const FVector2D Pedals = bMoveArmed ? Stick : FVector2D::ZeroVector;
     const bool bRight = Input.bRight && !bOpen;
-    const bool bAim = bRight && Input.bAim;
+    const bool bAim = bRight && Input.bAim && !bRearView;
+    if (bRearView && bTrigger) bRequireRelease = true;
     float Lift = 0.f;
     if (!bRight) bLiftArmed = false;
     else if (Vehicle->Aircraft())
@@ -87,17 +95,45 @@ void UFarmVRRig::Drive(float Dt, const FFarmTouchInput& Input, bool bFire)
         Vehicle->CalcCamera(0.f, Cab);
         const auto Chassis = Vehicle->GetActorQuat();
         const FRotator Sight = Chassis.UnrotateVector(Cab.Rotation.Vector()).Rotation();
-        const FRotator Desired = Chassis.UnrotateVector(Aim->GetForwardVector()).Rotation();
+        // On grip release the previous world transform may still face aft.
+        // Resolve the controller in the forward tracking space before firing.
+        const FRotator Forward(0., Vehicle->GetActorRotation().Yaw-SeatedYaw, 0.);
+        const FRotator Desired = Chassis.UnrotateVector(
+            Forward.RotateVector(Aim->GetRelativeRotation().Vector())).Rotation();
         const FRotator Delta = (Desired - Sight).GetNormalized();
         Vehicle->LookAround(float(Delta.Yaw), float(Delta.Pitch));
     }
     Vehicle->SetFlightAndFire(Lift, bFire && bAim && !bRequireRelease);
     const float Seconds = Dt / FMath::Max(.01f, UGameplayStatics::GetGlobalTimeDilation(this));
+    Vehicle->SetTouchDrive(bMoveArmed && bAccelerate, PC->Gear);
     Vehicle->Drive(Seconds, float(Pedals.Y), float(Pedals.X), FMath::IsNearlyZero(Pedals.Y));
 
     // Derive eye position from the same cab socket as desktop for every model.
     // Keep the horizon level, preserving all tracked head and controller motion.
     Vehicle->CalcCamera(0.f, Cab);
-    const FRotator Facing(0., Vehicle->GetActorRotation().Yaw - SeatedYaw, 0.);
+    const FRotator Facing(0., Vehicle->GetActorRotation().Yaw - SeatedYaw + (bRearView ? 180. : 0.), 0.);
+    if (bRearView)
+    {
+        // A view from just beyond the tail clears bulkheads and bus seats.
+        // Sweep from inside the vehicle so the view cannot pass through a wall.
+        const auto* Hull = Vehicle->FindComponentByClass<UBoxComponent>();
+        const double Rear = Hull ? Hull->GetScaledBoxExtent().X : 240.;
+        const FVector Tail = Vehicle->GetActorTransform().TransformPosition(
+            FVector(-Rear-40.,0.,Cab.Location.Z-Vehicle->GetActorLocation().Z));
+        FCollisionQueryParams Query(SCENE_QUERY_STAT(FarmRearView),false,Vehicle);
+        Query.AddIgnoredActor(Player.Get());
+        FHitResult Hit;
+        Cab.Location = GetWorld()->SweepSingleByChannel(Hit,Cab.Location,Tail,FQuat::Identity,
+            ECC_Camera,FCollisionShape::MakeSphere(14.f),Query) ? Hit.Location : Tail;
+    }
+    if (Vehicle->IsNitroActive())
+    {
+        // A few millimetres at speed. Do not rotate the horizon or override the HMD pose.
+        NitroPhase = FMath::Fmod(NitroPhase + Seconds*34.f, 2.f*UE_PI);
+        const float Strength = FMath::SmoothStep(4.f,65.f,Vehicle->SpeedKmh());
+        Cab.Location += Facing.RotateVector(FVector(0,.16*FMath::Sin(2.f*NitroPhase),
+            .26*FMath::Sin(NitroPhase))) * Strength;
+    }
+    else NitroPhase = 0.f;
     SetWorldLocationAndRotation(Cab.Location - Facing.RotateVector(SeatedHead), Facing);
 }

@@ -20,7 +20,7 @@ struct FFarmTouchInput
 {
     FVector2D LeftStick = FVector2D::ZeroVector;
     FVector2D RightStick = FVector2D::ZeroVector;
-    float LeftGrip = 0.f, RightGrip = 0.f, Trigger = 0.f;
+    float LeftGrip = 0.f, RightGrip = 0.f, LeftTrigger = 0.f, Trigger = 0.f;
     bool bLeft = false, bRight = false, bAim = false;
     bool X = false, Y = false, A = false, B = false, Reload = false;
 };
@@ -63,6 +63,7 @@ private:
     void SelectTarget(const FHitResult& Hit);
     bool UpdateRay(bool bTracked, bool bPressed, bool bReleased);
     void HandleTouch(float Dt, const FFarmTouchInput& Input, bool bFinished);
+    void LeftControls(float Dt, const FFarmTouchInput& Input, bool bEnabled);
     void ToggleDrive();
     void Drive(float Dt, const FFarmTouchInput& Input, bool bFire);
     void LeaveSeat(bool bForce);
@@ -86,6 +87,7 @@ private:
     UPROPERTY() TObjectPtr<AFarmPlayerController> PC;
     UPROPERTY() TObjectPtr<ACharacter> Player;
     UPROPERTY() TObjectPtr<UCameraComponent> Eyes;
+    UPROPERTY() TObjectPtr<UTextRenderComponent> GearLabel;
     UPROPERTY() TObjectPtr<UMotionControllerComponent> Left;
     UPROPERTY() TObjectPtr<UMotionControllerComponent> Right;
     UPROPERTY() TObjectPtr<UMotionControllerComponent> Aim;
@@ -123,6 +125,15 @@ private:
     bool bLiftArmed = false;
     bool bGripArmed = false;
     bool bSeatedDriver = false;
+    enum class ETravel : uint8 { Inactive, Foot, Ground, Jetpack, Aircraft };
+    ETravel LeftMode = ETravel::Inactive;
+    bool bAccelerateArmed = false;
+    bool bAccelerate = false;
+    bool bSideArmed = false;
+    bool bRearView = false;
+    float NitroPhase = 0.f;
+    float GearTime = 0.f;
+    int32 DesktopGear = 2;
     FVector SeatedHead = FVector::ZeroVector;
     double SeatedYaw = 0.;
     bool bTurnArmed = true;
