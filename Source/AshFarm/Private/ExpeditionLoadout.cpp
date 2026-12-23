@@ -1,4 +1,5 @@
 #include "ExpeditionLoadout.h"
+#include "CitySupplies.h"
 #include "Sound/SoundWave.h"
 
 #include "AshFarmInventorySubsystem.h"
@@ -298,6 +299,31 @@ bool UExpeditionLoadoutComponent::ReceiveCare()
     Health=100.f;
     PlayCue(6);
     return true;
+}
+
+bool UExpeditionLoadoutComponent::PackProvision(UAshFarmInventorySubsystem* Stock,FName ResourceId)
+{
+    if (!Stock || !CanAct() || GetCarryQuantity(ResourceId)>=999 ||
+        (ResourceId!="Water" && !Stock->HasCategory(ResourceId,"Food"))) return false;
+    if (Stock->RemoveResource(ResourceId,1)!=1) return false;
+    ++Carry.FindOrAdd(ResourceId);
+    return true;
+}
+
+bool UExpeditionLoadoutComponent::ConsumeProvision(FName ResourceId)
+{
+    if (!CanAct() || Health>=100.f || IsReloading()) return false;
+    int32* Held=Carry.Find(ResourceId);
+    if (!Held || *Held<=0) return false;
+    for (int32 I=0;I<FCitySupplyInfo::FoodSlots;++I)
+    {
+        const auto& Food=FCitySupplyInfo::Get(ECitySupply(I));
+        if (Food.Id!=ResourceId) continue;
+        if (--*Held==0) Carry.Remove(ResourceId);
+        Health=FMath::Min(100.f,Health+Food.Restore);
+        return true;
+    }
+    return false;
 }
 
 bool UExpeditionLoadoutComponent::UseMedkit()

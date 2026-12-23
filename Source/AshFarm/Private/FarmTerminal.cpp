@@ -630,9 +630,20 @@ void UFarmTerminal::Command(FName A)
         if (Op.StartsWith(TEXT("Cancel"))) { D->Cancel(FCString::Atoi(*Op.Mid(6))); return; }
         if (A=="Contract") { Show(NAME_None); PC->BeginPlacement(true); Notify(TEXT("Choose a site and confirm dispatch")); return; }
     }
+    if (Page=="Stock" && A.ToString().StartsWith(TEXT("Pack_")))
+    {
+        const FName Id(*A.ToString().Mid(5));
+        auto* Stock=GetGameInstance()->GetSubsystem<UAshFarmInventorySubsystem>();
+        auto* Kit=PC->GetExpeditionLoadout();
+        if (Kit && Kit->PackProvision(Stock,Id))
+            Notify(FString::Printf(TEXT("%s   /   %d in pack"),*Stock->ResourceLabel(Id),Kit->GetCarryQuantity(Id)));
+        else Notify(TEXT("No stock or pack full"));
+        Refresh();
+        return;
+    }
     if (A=="Close") { Show(NAME_None); ClearMessage(); }
     else if (A=="Stock" || A=="Build" || A=="Trade" || A=="Defense" || A=="Help") Show(A);
-    else if (A=="All" || A=="Seed" || A=="Harvest" || A=="Material" || A=="Water" || A=="Combat")
+    else if (A=="All" || A=="Seed" || A=="Harvest" || A=="Material" || A=="Water" || A=="Combat" || A=="Food")
     {
         Filter=A=="All"?NAME_None:A;
         Refresh();
@@ -1246,10 +1257,10 @@ void UFarmTerminal::Refresh()
         Caption=TEXT("Warehouse ledger");
         Meter(TEXT("Occupied slots"),Stock->GetUsedCapacity(),Stock->GetCapacity(),Amber);
         auto Tabs=SNew(SHorizontalBox);
-        for (auto K : {FName("All"),FName("Seed"),FName("Harvest"),FName("Material"),FName("Water"),FName("Combat")})
+        for (auto K : {FName("All"),FName("Seed"),FName("Harvest"),FName("Material"),FName("Water"),FName("Food"),FName("Combat")})
         {
             const TCHAR* Title=K=="All"?TEXT("All"):K=="Seed"?TEXT("Seeds"):K=="Harvest"?TEXT("Crops"):
-                K=="Material"?TEXT("Materials"):K=="Water"?TEXT("Water"):TEXT("Gear");
+                K=="Material"?TEXT("Materials"):K=="Water"?TEXT("Water"):K=="Food"?TEXT("Food"):TEXT("Gear");
             Tabs->AddSlot().FillWidth(K=="Material"?1.36f:1.f).Padding(1,0)[Button(Title,K,Filter==K || (K=="All" && Filter.IsNone()))];
         }
         Add(Tabs);
@@ -1262,12 +1273,16 @@ void UFarmTerminal::Refresh()
             auto Tile=SNew(SHorizontalBox);
             Row(Tile,Greyline::Mark(E.Category,23,Color));
             Row(Tile,SNew(SBox).Padding(FMargin(12,0))[Label(Name,15,E.Quantity?Cream:Mist)]);
+            if (E.Quantity>0 && (E.Category=="Food" || E.ResourceId=="Water"))
+                Row(Tile,ActionKey(Label(TEXT("Pack 1"),14,Cream),FName(*(TEXT("Pack_")+E.ResourceId.ToString())),
+                                   Umber,FMargin(9,3)));
             Add(Plate(Pair(Tile,Label(FString::Printf(TEXT("%02d"),E.Quantity),16,E.Quantity?Cream:Quiet)),
                 Index++%2==0?Recess:Ink,6));
         }
         if (!Index) Add(Label(TEXT("No entries in this section."),14,Mist));
         Add(Divider());
-        Add(Label(TEXT("Well reserves stay at the pump. Only packed water counts here."),13,Mist));
+        Add(Label(Filter=="Food" ? TEXT("Pack one serving, then click it in the field kit to eat.")
+            : TEXT("Well reserves stay at the pump. Only packed water counts here."),13,Mist));
     }
     if ((Page=="Summary" || Page=="Pause") && Rules && Season)
     {

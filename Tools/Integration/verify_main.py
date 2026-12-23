@@ -27,6 +27,7 @@ suites = {
     "Arsenal": "Arsenal/verify_main.py",
     "Glazing": "M04/Warehouse/verify_glazing.py",
     "Storeys": "M04/Warehouse/verify_storeys.py",
+    "Supplies": "M04/Warehouse/verify_supplies.py",
     "Wallcoverings": "M04/Warehouse/verify_wallpapers.py",
     "Combat": "Combat/verify_pie.py",
     "Rover": "Rover/verify_main.py",

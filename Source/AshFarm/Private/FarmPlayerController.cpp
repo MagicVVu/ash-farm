@@ -1,4 +1,5 @@
 #include "FarmPlayerController.h"
+#include "CitySupplies.h"
 #include "FarmGlazing.h"
 #include "Farmstead.h"
 #include "CitySiege.h"
@@ -452,6 +453,18 @@ bool AFarmPlayerController::DepositExpeditionPack(FName ResourceId)
 
 bool AFarmPlayerController::UseFieldTarget(bool bSecondary)
 {
+    if (auto* Supplies=GetWorld()->GetSubsystem<UCitySupplies>(); Supplies && Supplies->Focus(*this,AimDetail,true))
+    {
+        StartReach();
+        return true;
+    }
+    if (bSecondary)
+    {
+        // A nearby lift must not steal E when a shelf item is under the reticle.
+        if (Terminal && Terminal->VisitEast()) return true;
+        if (Farmstead::UseLift(GetPawn())) return true;
+        if (IsValid(Basin) && Basin->Interact(this)) { StartReach(); return true; }
+    }
     FHitResult Hit;
     AActor* Target=TraceFarmActor(Hit) ? Hit.GetActor() : nullptr;
     if (IsValid(Target) && Target->GetClass()->ImplementsInterface(UFarmInteractable::StaticClass()))
@@ -527,13 +540,7 @@ void AFarmPlayerController::HandleInteract()
 {
     if (IsVaulting()) return;
     if (IsDriving() || bJetpackActive || bKitMenu || bBuildMode || IsIncapacitated() || (Terminal && Terminal->Modal())) return;
-    if (HasFieldControl())
-    {
-        if (Terminal && Terminal->VisitEast()) return;
-        if (Farmstead::UseLift(GetPawn())) return;
-        if (IsValid(Basin) && Basin->Interact(this)) { StartReach(); return; }
-        UseFieldTarget(true);
-    }
+    if (HasFieldControl()) UseFieldTarget(true);
     else InteractWithSelected();
 }
 
@@ -1141,7 +1148,9 @@ void AFarmPlayerController::Tick(float DeltaSeconds)
         FHitResult Hit;
         AActor* Focus = !bBuildMode && TraceFarmActor(Hit) ? Hit.GetActor() : nullptr;
         FName Hint;
-        if (const auto* Crate=Cast<AExpeditionCache>(Focus))
+        if (auto* Supplies=GetWorld()->GetSubsystem<UCitySupplies>(); Supplies && Supplies->Focus(*this,AimDetail))
+            Hint="CitySupply";
+        else if (const auto* Crate=Cast<AExpeditionCache>(Focus))
             Hint=Crate->bCollected?"Empty":Crate->RestockRemaining()>0.f?"Restock":Crate->CacheId=="FarmArmory"?"Armory":"Supply";
         else if (const auto* Relay=Cast<ACityRelay>(Focus))
         {

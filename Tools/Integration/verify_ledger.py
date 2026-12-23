@@ -26,7 +26,15 @@ def exercise():
     warehouse, = actors(world, unreal.AshFarmWarehouse)
     inventory = warehouse.get_inventory()
     beds = sorted(actors(world, unreal.PlantBed), key=lambda item: item.get_editor_property("bed_id"))
-    bed = next(item for item in beds if not item.get_editor_property("current_plant"))
+    bed = next((item for item in beds if not item.get_editor_property("current_plant")), None)
+    if bed is None:
+        # The main farm now starts with six planted beds. Harvest one before
+        # taking the opening ledger snapshot so the planting test stays real.
+        bed = beds[0]
+        bed.apply_water(80)
+        bed.set_editor_property("debug_growth_seconds", 10000)
+        bed.debug_advance_growth()
+        check("free starter bed", bed.harvest_to_warehouse(), True)
     report["bed"] = bed.get_editor_property("bed_id")
     report["viewport"] = list(pc.get_viewport_size())
 
@@ -151,6 +159,10 @@ def exercise():
     yield from capture("Seeds", "Stock")
     click("Water")
     yield from capture("Water", "Stock")
+    click("Food")
+    yield from capture("Food", "Stock")
+    foods = sorted(str(row.get_editor_property("resource_id")) for row in inventory.get_entries("Food", True))
+    check("food in ledger", foods, ["Food_Apple", "Food_Bread", "Food_Crackers", "Food_Rice"])
     click("All")
     close()
     for name, action in (("Crew", "Crew"), ("Hazards", "Defense"),

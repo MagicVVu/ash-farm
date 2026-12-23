@@ -28,6 +28,8 @@ public:
     UFUNCTION(BlueprintCallable, Category="Combat") bool Cycle(int32 Step);
     UFUNCTION(BlueprintCallable, Category="Combat") bool Reload();
     UFUNCTION(BlueprintCallable, Category="Combat") bool UseMedkit();
+    UFUNCTION(BlueprintCallable, Category="Combat") bool ConsumeProvision(FName ResourceId);
+    bool PackProvision(UAshFarmInventorySubsystem* Stock,FName ResourceId);
     bool ReceiveCare();
     int32 Loot(FName ResourceId, int32 Quantity);
     int32 Deposit(UAshFarmInventorySubsystem* Inventory, FName ResourceId);

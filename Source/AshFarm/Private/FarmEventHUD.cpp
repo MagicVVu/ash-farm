@@ -1,4 +1,5 @@
 #include "FarmEventHUD.h"
+#include "CitySupplies.h"
 #include "GreylineRover.h"
 #include "FarmPlayerController.h"
 #include "FarmTerminal.h"
@@ -283,7 +284,7 @@ void AFarmEventHUD::DrawHUD()
         float Unit;
         PC->KitTile(0,W,H,Unit);
         const FPlate Sheet{*this,X,Y,Unit};
-        Sheet.Block(-279,-125,558,254,Ink);
+        Sheet.Block(-279,-125,558,326,Ink);
         Sheet.Key(TEXT("04"),-269,-110,Gold,27);
         Sheet.Label(TEXT("FIELD KIT"),-232,-102,1.28f,Cream);
         Sheet.Label(TEXT("LMB   Select      RMB   Close"),268,-102,.91f,Quiet,1);
@@ -319,18 +320,34 @@ void AFarmEventHUD::DrawHUD()
                 else if (!Kit->GetReserve()) State=TEXT("No reserve");
                 else State=FString::Printf(TEXT("%d  /  %d"),Kit->GetMagazine(),Kit->GetReserve());
             }
-            else State=!Ready?TEXT("Find armory"):Equipped?TEXT("Equipped"):TEXT("Equip");
+            else State=!Ready?TEXT("Not found"):Equipped?TEXT("Equipped"):TEXT("Equip");
             Slot.Label(State,164,46,.91f,Tint,1,85);
         }
         Sheet.Block(-269,85,538,1,GreylineField::Track);
         Sheet.Label(TEXT("PACK"),-269,105,.92f,Gold);
-        const FName Goods[]={TEXT("Water"),TEXT("Wood"),TEXT("Scrap"),TEXT("Maw_Trophy")};
-        const TCHAR* Names[]={TEXT("Water"),TEXT("Timber"),TEXT("Scrap"),TEXT("Trophies")};
-        for (int32 I=0;I<4;++I)
+        const FName Goods[]={TEXT("Wood"),TEXT("Scrap"),TEXT("Maw_Trophy")};
+        const TCHAR* Names[]={TEXT("Timber"),TEXT("Scrap"),TEXT("Trophies")};
+        for (int32 I=0;I<3;++I)
         {
-            const float U=I*119-199.f;
+            const float U=I*99-199.f;
             Sheet.Label(Names[I],U,105,.92f,Quiet);
-            Sheet.Label(FString::FromInt(Kit->GetCarryQuantity(Goods[I])),U+110,105,1.12f,Cream,1,45);
+            Sheet.Label(FString::FromInt(Kit->GetCarryQuantity(Goods[I])),U+89,105,1.02f,Cream,1,40);
+        }
+        Sheet.Label(FString::Printf(TEXT("HP  %.0f / 100"),Kit->GetHealth()),269,105,.96f,Mint,1);
+        for (int32 I=0;I<FCitySupplyInfo::FoodSlots;++I)
+        {
+            const auto& Food=FCitySupplyInfo::Get(ECitySupply(I));
+            const int32 Count=Kit->GetCarryQuantity(Food.Id);
+            const bool Focused=Hover==6+I;
+            const bool Usable=Count && Kit->GetHealth()<100.f && !Kit->IsReloading();
+            const auto Tile=PC->KitTile(6+I,W,H,Unit);
+            const FPlate Slot{*this,float(Tile.X)-51*Unit,float(Tile.Y)-28*Unit,Unit};
+            Slot.Block(0,0,102,56,Focused?GreylineField::Track:GreylineField::Slate);
+            Slot.Block(0,0,102,2,Focused?Gold:Usable?Mint:GreylineField::Track);
+            Slot.Label(Food.Label,7,16,1.f,Count?Cream:Quiet,0,88);
+            Slot.Label(FString::Printf(TEXT("x%d"),Count),7,39,.95f,Count?Gold:Quiet,0,34);
+            Slot.Label(Focused && Usable?(I==0?TEXT("Drink"):TEXT("Eat")):
+                FString::Printf(TEXT("+%d HP"),Food.Restore),95,39,.91f,Usable?Mint:Quiet,1,54);
         }
         return;
     }
@@ -442,7 +459,7 @@ void AFarmEventHUD::DrawHUD()
         Tip=Hint=="Empty" ? TEXT("Cache depleted") : FString::Printf(TEXT("E    %s"),Action);
         if (Hint=="Restock") Tip=TEXT("Armory restocking");
         if (Hint=="Sentry") Tip=TEXT("E    Recover sentry");
-        if (Hint=="CityRelay" || Hint=="Gate") Tip=TEXT("E    ")+PC->InteractionDetail();
+        if (Hint=="CityRelay" || Hint=="Gate" || Hint=="CitySupply") Tip=TEXT("E    ")+PC->InteractionDetail();
         if (Hint=="Vault") Tip=TEXT("W + Space    Vault");
     }
     else if (PC->CanEnterRover()) Tip=FString::Printf(TEXT("G   Board %s"),PC->GetRover()->Callsign());

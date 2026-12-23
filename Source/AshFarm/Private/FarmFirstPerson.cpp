@@ -1,4 +1,5 @@
 #include "FarmPlayerController.h"
+#include "CitySupplies.h"
 
 #include "Camera/CameraComponent.h"
 #include "CharacterAppearanceComponent.h"
@@ -51,6 +52,7 @@ bool AFarmPlayerController::HasFieldControl() const
 FVector2D AFarmPlayerController::KitTile(int32 Slot, float Width, float Height, float& Size)
 {
     Size=FMath::Min(1.35f,FMath::Min(Width/850.f,Height/495.f));
+    if (Slot>=6) return FVector2D(Width*.5f+(Slot-8)*109.f*Size,Height*.5f+162.f*Size);
     return FVector2D(Width*.5f+((Slot%3)-1)*182.f*Size,Height*.5f+((Slot/3)-.5f)*78.f*Size);
 }
 
@@ -60,10 +62,10 @@ int32 AFarmPlayerController::HoveredKitSlot() const
     if (!bKitMenu || !GetMousePosition(X,Y)) return INDEX_NONE;
     int32 W,H;
     GetViewportSize(W,H);
-    for (int32 I=0;I<6;++I)
+    for (int32 I=0;I<6+FCitySupplyInfo::FoodSlots;++I)
     {
         const FVector2D Delta=KitTile(I,W,H,S)-FVector2D(X,Y);
-        if (FMath::Abs(Delta.X)<87*S && FMath::Abs(Delta.Y)<35*S) return I;
+        if (FMath::Abs(Delta.X)<(I<6?87:51)*S && FMath::Abs(Delta.Y)<(I<6?35:28)*S) return I;
     }
     return INDEX_NONE;
 }
@@ -136,6 +138,21 @@ void AFarmPlayerController::ChooseSlot(int32 Slot)
     if (!HasFieldControl() || HealTime>0.f || Slot<0) return;
     if (Slot==4) { ReloadWeapon(); return; }
     if (Slot==5) { HealPlayer(); return; }
+    if (Slot>=6 && Slot<6+FCitySupplyInfo::FoodSlots)
+    {
+        auto* Kit=GetExpeditionLoadout();
+        if (!Kit) return;
+        const auto& Food=FCitySupplyInfo::Get(ECitySupply(Slot-6));
+        const float Before=Kit->GetHealth();
+        if (Kit->ConsumeProvision(Food.Id))
+        {
+            StartReach();
+            if (Terminal) Terminal->Notify(FString::Printf(TEXT("%s   +%g HP"),Food.Label,Kit->GetHealth()-Before));
+        }
+        else if (Terminal) Terminal->Notify(Before>=100.f?TEXT("Health full"):
+            Kit->IsReloading()?TEXT("Finish reloading first"):TEXT("None in pack"));
+        return;
+    }
     if (Slot>3) return;
     StopFire();
     StopAim();

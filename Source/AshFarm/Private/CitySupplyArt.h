@@ -1,0 +1,13 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+class AActor;
+enum class ECitySupply : uint8;
+
+namespace CitySupplyArt
+{
+// The supporting surface is at local Z=0. Return full dimensions in cm.
+FVector Build(AActor* Item, ECitySupply Kind);
+void AddCase(AActor* Stand);
+}

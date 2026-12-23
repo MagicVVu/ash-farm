@@ -1,0 +1,38 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "CitySupplies.generated.h"
+
+class AFarmPlayerController;
+struct FCitySupplyScene;
+
+// Stable AFD1 indices shared with ny_supplies.py. The first five slots are edible.
+enum class ECitySupply : uint8 { Water, Crackers, Apple, Bread, Rice, Rifle, Ammo556, Laser };
+
+struct FCitySupplyInfo
+{
+    FName Id;
+    const TCHAR* Label;
+    int32 Restore;
+    static constexpr int32 FoodSlots=5;
+    static const FCitySupplyInfo& Get(ECitySupply Kind);
+};
+
+UCLASS()
+class ASHFARM_API UCitySupplies final : public UTickableWorldSubsystem
+{
+    GENERATED_BODY()
+public:
+    virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+    virtual void Deinitialize() override;
+    virtual TStatId GetStatId() const override;
+    virtual void Tick(float Seconds) override;
+
+    // Upper floors supply their own furniture anchors, in world centimetres.
+    void Place(AActor* Floor, const FTransform& Pose, ECitySupply Kind, int32 Quantity);
+    bool Focus(AFarmPlayerController& Player, FString& Prompt, bool Take=false);
+
+private:
+    TSharedPtr<FCitySupplyScene> Scene;
+};

@@ -1,4 +1,5 @@
 #include "CombatSubsystem.h"
+#include "CitySupplies.h"
 #include "AshFarmInventorySubsystem.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -19,6 +20,13 @@ void UCombatSubsystem::RegisterCombatResources()
     {
         auto* Inventory=Instance->GetSubsystem<UAshFarmInventorySubsystem>();
         if (!Inventory) return;
+        // Water is already a farm resource. Food travels in the same pack
+        // and gets its own labels when the player returns it to the warehouse.
+        for (int32 I=1;I<FCitySupplyInfo::FoodSlots;++I)
+        {
+            const auto& Food=FCitySupplyInfo::Get(ECitySupply(I));
+            Inventory->RegisterResource({Food.Id,TEXT("Food"),FText::FromString(Food.Label)});
+        }
         for (const auto& Pair:TArray<FAshFarmResourceDefinition>{
             {TEXT("Ammo_556"),TEXT("Combat"),FText::FromString(TEXT("5.56 mm rounds"))},
             {TEXT("Ammo_Rocket"),TEXT("Combat"),FText::FromString(TEXT("Rockets"))},

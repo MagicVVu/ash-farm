@@ -1,5 +1,6 @@
 #include "StoreyPlan.h"
 #include "StoreyDressing.h"
+#include "CitySupplies.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -263,6 +264,27 @@ struct FFitOut
         return Aux[House.Style][(House.Seed+Index+Id)%6];
     }
 
+    // Rotate a room's furniture and the objects resting on it together.
+    // The furniture instances are floor-local. Pickups use world space.
+    void Furnish(const FRoom& Room,double X,double Y,double Yaw)
+    {
+        const FTransform RoomToFloor(FRotator(0,Yaw,0),FVector(X,Y,0));
+        auto Furniture=[&](const char* M,double A,double V,double Z,double L,double U,double T,bool Solid,double Angle)
+        {
+            const FVector P=RoomToFloor.TransformPosition(FVector(A,V,Z));
+            B(M,P.X,P.Y,P.Z,L,U,T,Solid,Yaw+Angle);
+        };
+        auto Supply=[&](ECitySupply Kind,int32 Quantity,FVector Base,double Angle)
+        {
+            if (auto* Items=Owner->GetWorld()->GetSubsystem<UCitySupplies>())
+            {
+                const FTransform Local(FRotator(0,Angle,0),Base);
+                Items->Place(Owner,Local*RoomToFloor*Owner->GetActorTransform(),Kind,Quantity);
+            }
+        };
+        Dress(Room,Furniture,Supply);
+    }
+
     void Rooms()
     {
         // Side rooms open onto a continuous gallery. Even at the narrowest
@@ -335,11 +357,8 @@ struct FFitOut
                     Label(Names[Use],X-106,Y-Dir*10,137,7.6,-Dir*90);
                     const double RoomDepth=FMath::Min(Depth,995.);
                     const double Extra=Depth-RoomDepth;
-                    auto Furnish=[&](const char* M,double A,double V,double Z,double L,double U,double T,bool Solid,double Angle)
-                    {
-                        B(M,X-Dir*V,Dir*(Hall+9+Extra+A),Z,L,U,T,Solid,Dir*90+Angle);
-                    };
-                    Dress({Bay-14,RoomDepth,H-6,Use,Level.Floor,Seed+Id*967},Furnish);
+                    Furnish({Bay-14,RoomDepth,H-6,Use,Level.Floor,Seed+Id*967},
+                            X,Dir*(Hall+9+Extra),Dir*90);
                     // Longer bays continue to the outer windows. Leave an
                     // aisle down the middle, including between gate benches
                     // in the two 100 m airport departure halls.
@@ -396,12 +415,9 @@ struct FFitOut
             {
                 for (const double Side:{-1.,1.})
                 {
-                    auto Fit=[&](const char* M,double X,double Y,double Z,double L,double U,double T,bool Solid,double A)
-                    {
-                        B(M,Side*(143+X),Side*Y,Z,L,U,T,Solid,A+(Side<0?180:0));
-                    };
-                    Dress({FMath::Min(665.,2*W-44),FMath::Min(640.,D-165),H-5,
-                           House.Style,Level.Floor,Seed+(Side>0?77:37)},Fit);
+                    Furnish({FMath::Min(665.,2*W-44),FMath::Min(640.,D-165),H-5,
+                             House.Style,Level.Floor,Seed+(Side>0?77:37)},
+                            Side*143,0,Side<0?180:0);
                     Light(Side*(D+125)*.5,0,H-35,490,720);
                 }
             }
@@ -412,12 +428,8 @@ struct FFitOut
                 for (double Side:{-1.,1.})
                 {
                     const double Reach=FMath::Min(295.,W-125.);
-                    auto Fit=[&](const char* M,double A,double V,double Z,double L,double U,double T,bool Solid,double Angle)
-                    {
-                        B(M,-Side*V,Side*(W-20-Reach+A),Z,L,U,T,Solid,Side*90+Angle);
-                    };
-                    Dress({D*2-44,Reach,H-5,Side<0?House.Style:RoomUse(1),Level.Floor,
-                           Seed+(Side>0?77:37)},Fit);
+                    Furnish({D*2-44,Reach,H-5,Side<0?House.Style:RoomUse(1),Level.Floor,
+                             Seed+(Side>0?77:37)},0,Side*(W-20-Reach),Side*90);
                     Light(0,Side*(W-160),H-37,455,555);
                 }
             }
