@@ -201,7 +201,7 @@ Main 中保存的主光朝向为俯角 16°、偏航 33°，对应 06:00 开局�
 
 ## 修改和复查
 
-Quest 手柄、驾驶和飞行的日常实机测试优先用 PCVR。先在头显中连接电脑的 Link 会话，再运行 [Play-Quest-PCVR.cmd](Play-Quest-PCVR.cmd) 增量编译并进入 Main。日志出现 `AshFarm PCVR active` 才表示当前会话已进入头显。验证独立版性能、Android 特性或需要脱离电脑游玩时，再单独打包和安装 APK。[操作与检查步骤](Docs/VR/README.md#pcvr-launch)
+Quest 3S 的日常实机测试默认使用[独立版 APK](Docs/VR/README.md#standalone-quest-3s)。通过 USB 调试覆盖安装，沿用原签名并保留存档。启动头显应用库「未知来源」中的 **Ash Farm**，在本次启动日志中确认 `AshFarm Quest standalone active`，再检查手柄、驾驶和飞行。需要测试电脑渲染时可另用 [PCVR](Docs/VR/README.md#pcvr-launch)。
 
 进入 Main 后先核对[农庄总图](Docs/Planning/Main.svg)。默认农庄的六块田在主路两侧，运输车朝南停在南门内。[住所](Docs/Farmstead/Lodge/README.md)和研究室入口要留出步行空间。带 `-ClassicFarm` 启动时保留北门车位。地图静态视口只显示开局前的场景。改变建筑覆盖范围后，同时复查动物路径、研究室样本点和运输车上下车空间。
 

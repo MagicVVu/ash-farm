@@ -4,7 +4,7 @@ Standalone Quest and Windows PCVR share the Main map, OpenXR rig, Touch controls
 
 ## Standalone Quest 3S
 
-Launch **Ash Farm** from the headset's app library under **Unknown Sources**. Link and the PC are unnecessary after installation. The app starts directly in VR. If you take off the headset, the game keeps the VR rig and suspends interaction while tracking is unavailable. Release both grips and triggers and centre both sticks when putting it back on.
+Use the standalone APK for routine Quest 3S testing. Launch **Ash Farm** from the headset's app library under **Unknown Sources**. Link and the PC are unnecessary after installation. The app starts directly in VR. If you take off the headset, the game keeps the VR rig and suspends interaction while tracking is unavailable. Release both grips and triggers and centre both sticks when putting it back on.
 
 The standalone build uses mobile multiview, no dynamic shadows and fewer plant meshes per plot. It culls distant districts, parked cars and window detail, and omits the city dust ribbons and decorative surface wear. Crop simulation, collision and pane hit tests use the same rules as on the PC. For a visual check, face the fields and turn toward the south gate, then compare the medical centre and the first city street. Watch for missing ground, vanishing doors or a large frame-time change as you turn.
 
@@ -21,7 +21,7 @@ If UnrealPak reports that Zen is healthy but AutomationTool cannot read its log 
 
 ## PCVR launch
 
-1. Use PCVR for routine testing. The PC runs the game and renders both eyes. The standalone package is only needed to test the Android build or play without a PC.
+1. Use this optional mode to test rendering on Windows. The PC runs the game and renders both eyes.
 2. Select Meta Horizon Link as the active Windows OpenXR runtime. Open **Link** in the headset's quick controls, connect to the computer over USB Link or Air Link, then select **Launch**. See [Meta's Link guide](https://www.meta.com/help/quest/509273027107091/) and [Epic's OpenXR setup](https://dev.epicgames.com/documentation/unreal-engine/openxr-prerequisites-in-unreal-engine).
 3. Run [Play-Quest-PCVR.cmd](../../Play-Quest-PCVR.cmd) from the project root. It checks OpenXR, incrementally builds **AshFarmEditor · Win64 · Development** and opens Main. Use `-BuildOnly` to compile before connecting or `-SkipBuild` for a previously built version. Its rendering overrides apply only to the launched game. In an open editor, use **VR Preview**.
 4. Check for `AshFarm PCVR active` in the session log. A regular desktop launch keeps the original farm camera and mouse. The dedicated launcher stops if no runtime manifest is registered. If Unreal opens without a stereo session it retains desktop controls. Use the usual desktop launcher or `-nohmd` to play without VR.
