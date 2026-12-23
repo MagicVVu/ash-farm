@@ -33,20 +33,26 @@ If UnrealPak reports that Zen is healthy but AutomationTool cannot read its log 
 | Left stick | Walk in the direction you are looking, up to 1.85 m/s |
 | Hold left grip | Crouch and walk at up to 1.55 m/s. Release to stand once clear of low ceilings. Physical head height reduces the extra drop |
 | Right stick left or right | Turn 30° once, then return to neutral |
-| Right trigger with open hand | Point to select an object or press a panel button. On a lift pad or at reception, squeeze once to open the local controls |
-| A / B | Toggle the inventory panel / close any open panel |
-| Hold right grip, then squeeze trigger | Aim with the right controller and attack. Release grip to point again |
-| X / Y | Cycle owned weapons / reload |
+| X | Board a nearby vehicle or exit when stopped and landed. Leave clearance beside the vehicle |
+| Y | Start the jetpack or cut thrust. Cutting thrust in the air causes a fall |
+| A / B | Next / previous owned weapon on foot. Collect another weapon first |
+| Right grip (side button) | Squeeze once to open the backpack. Release and squeeze again to close it or any other panel |
+| Right trigger | Pick up an item, interact with a target or select a panel button. Otherwise, attack along the controller's aim. Hold to repeat with the carbine or laser |
+| Right stick click | Reload the equipped firearm |
 | Field inventory | Check health, food, water and stamina. Use a medkit or select **Eat and drink** |
 
-The cyan ray marks the right controller's aim. The amber dot shows where it lands. The panel stays in front of the opening position while you look around. Close it to resume stick movement. Release the trigger before changing between interaction and attack. Changing grip mode with the trigger held, losing tracking or opening the system menu requires a fresh squeeze.
+Point at a nearby item to see the cyan ray and amber dot. A squeeze that picked something up cannot start firing when the item disappears. Release the trigger to attack again. The panel stays in front of the opening position while you look around. Close it to resume stick movement. Recentre both sticks after changing travel modes or losing tracking.
+
+**Driving** — Push the left stick forward or back for throttle and reverse, and sideways to steer. Centre it to brake. Keep the headset free to look around the cab. Aim with the right controller and squeeze the trigger to use a mounted weapon. On the VTOL, push the right stick up to climb or down to land before exiting.
+
+**Jetpack** — Use the left stick to move relative to your gaze and the right stick up or down to climb or descend. Hold down to land and stop the jetpack automatically. Opening the backpack suspends thrust input and holds altitude. Personal weapons and pickups resume on foot.
 
 Near a wall, the panel tries a closer position and then either side. If the space is too narrow, step back and select again. A season result offers **Start new season**. On PCVR, if the stereo session ends for three seconds while the game stays open, control returns to the desktop. To reconnect, start a new Link session and relaunch.
 
 ### Greyline base route
 
-1. Walk onto the lighted pad inside the command tower. Release the right grip. Squeeze the right trigger, release it and point at **Go to command deck**. Squeeze again. The view fades briefly and keeps your facing direction. Use **Return to lobby** to go back.
-2. Visit the east district. Communications has five floors, the residences have three, the medical center has four and the [research center](Research.png) has three. On a pad, the panel shows your current floor and lists the other stops in that building. Use **B** to cancel. Moving off the pad or losing tracking before departure cancels the transfer. Return the sticks to center after arrival.
+1. Walk onto the lighted pad inside the command tower. Squeeze the right trigger, release it and point at **Go to command deck**. Squeeze again. The view fades briefly and keeps your facing direction. Use **Return to lobby** to go back.
+2. Visit the east district. Communications has five floors, the residences have three, the medical center has four and the [research center](Research.png) has three. On a pad, the panel shows your current floor and lists the other stops in that building. Use the **right grip** to cancel. Moving off the pad or losing headset tracking before departure cancels the transfer. Return the sticks to center after arrival.
 3. On the medical center's ground floor, step off the pad and approach Joy at reception. Squeeze the trigger to talk or select **Treatment**. Care restores health without taking a medkit. Finish any reload first. Close the panel before walking away.
 4. All six fields start planted. Select a crop to inspect growth, water it and harvest when ripe. Stocking produce does not unlock research seeds. An empty plot accepts carrot or cabbage, or use **Lab seeds** for potato, corn and beet.
 5. To recover a seed line, point at the sample cache, select **Collect sample**, then take it to the intake at the lab south of the fields. Register it and use the analyzer inside. Allow three free storage slots. If the seed supply reaches zero, return to the analyzer to replace one seed.
@@ -67,14 +73,14 @@ Main PIE previews with a simulated controller and a flat camera
 
 - Face the well by the water treatment building. Select it, press **Pump water**, and check that the reserve rises only once per squeeze.
 - Harvest a ripe bed. Plant a carrot, check seed inventory, irrigate and confirm that soil moisture rises while the well reserve falls. Try greenhouse installation when timber is available.
-- Select the warehouse terminal and choose **Pack rations** to transfer one serving at a time. Press **A** to open the field inventory and use **Eat and drink** when a reserve runs low. Check the counts before and after. Try the residence light switch, then operate the gate from its control box.
-- Aim the right controller at a nearby city supply and squeeze the trigger with the grip released. Intact glass blocks the pointer. To break the pane, hold the grip and fire at it, then release the trigger and grip before collecting supplies.
+- Select the warehouse terminal and choose **Pack rations** to transfer one serving at a time. Close the terminal with the right grip, release and squeeze again to open the field inventory. Use **Eat and drink** when a reserve runs low. Check the counts before and after. Try the residence light switch, then operate the gate from its control box.
+- Aim at a nearby city supply and squeeze the trigger. Intact glass blocks the pointer. Fire at the pane, then release and squeeze again to collect the supply. Hold the trigger after pickup and confirm that no shot follows.
 - Collect equipment at the armory. Test a shot into cover, a reload and loss of tracking with the trigger held. Test crouching and turning away from the centre of the tracking space.
 - Check both eyes in the headset and record CPU, render and GPU frame times at the well, in a city street and at the south gate at midnight. For 72 Hz the frame budget is 13.89 ms, for 90 Hz it is 11.11 ms.
 
 ## Scope
 
-The current interaction uses pointing and world-space controls. Driving, jetpack flight, physical object manipulation, manual magazine insertion and the complete management interface remain outside the current Touch controls. Desktop play retains them where already available. The APK is only needed for standalone play.
+The current interaction uses pointing and world-space controls. Physical object manipulation, manual magazine insertion and the complete management interface remain outside the current Touch controls. The APK is only needed for standalone play.
 
 The controller reads UE 5.8's native OpenXR Touch keys. The project creates its desktop Enhanced Input context at runtime. If a global Enhanced Input default mapping context is introduced, migrate and retest the OpenXR actions at session creation. The native fallback depends on the engine's legacy XR action registration.
 

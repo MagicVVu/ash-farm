@@ -47,8 +47,25 @@ struct FFarmVRStationProbe
         TGuardValue<TObjectPtr<UFarmVRRig>> Active(PC->VRRig, Rig);
         TGuardValue<TObjectPtr<UFarmTerminal>> NoDesktopUI(PC->Terminal, nullptr);
         if (Args[0]=="Stop") { Rig->Shutdown(); return; }
-        if (Args[0]=="Close") { Rig->SetPanel(false); return; }
-        if (Args[0]=="Inventory") { Rig->SetPanel(true); return; }
+        if (Args[0]=="Close" || Args[0]=="Inventory")
+        {
+            const bool bWantPanel = Args[0]=="Inventory";
+            if (Rig->bOpen == bWantPanel) return;
+            FFarmTouchInput Input;
+            Input.bRight = Input.bAim = true;
+            Rig->HandleTouch(.01f, Input, false);
+            for (float Grip : {.8f,.9f,.45f,.1f})
+            {
+                Input.RightGrip = Grip;
+                Rig->HandleTouch(.01f, Input, false);
+                if (Rig->bOpen != bWantPanel)
+                {
+                    UE_LOG(LogTemp,Error,TEXT("VR probe right grip failed to toggle exactly once"));
+                    break;
+                }
+            }
+            return;
+        }
         if (Args[0]=="Open" || (Args[0]=="Inspect" && Args.Num()==4))
         {
             Rig->SetPanel(false);

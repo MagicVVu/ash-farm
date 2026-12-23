@@ -181,7 +181,7 @@ TSharedRef<SWidget> UFarmVRPanel::RebuildWidget()
     Layout->AddSlot().AutoHeight().Padding(0,10)[UI.Note.ToSharedRef()];
     Layout->AddSlot().FillHeight(1)[UI.Actions.ToSharedRef()];
     Layout->AddSlot().AutoHeight().Padding(0,10,0,0)
-        [Label(17,Mist,TEXT("Right trigger   Select          A   Toggle panel          B   Close"))];
+        [Label(17,Mist,TEXT("Right trigger   Select          Right grip   Backpack / Close"))];
 
     RefreshPanel(GetOwningPlayer<AFarmPlayerController>());
     return Plate(Ink,22,Layout);

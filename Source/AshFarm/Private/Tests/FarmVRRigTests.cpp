@@ -4,6 +4,9 @@
 #include "Tests/AutomationCommon.h"
 #include "FarmVRRig.h"
 #include "FarmPlayerController.h"
+#include "ExpeditionCache.h"
+#include "ExpeditionLoadout.h"
+#include "GreylineRover.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -27,7 +30,7 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
         auto* Owner = World->SpawnActor<AActor>();
         auto* Box = NewObject<UBoxComponent>(Owner);
         Owner->SetRootComponent(Box);
-        Box->InitBoxExtent(FVector(300,300,10));
+        Box->InitBoxExtent(FVector(1000,1000,10));
         Box->SetCollisionProfileName(TEXT("BlockAllDynamic"));
         Box->SetWorldLocation(FVector(0,0,Z));
         Box->RegisterComponent();
@@ -128,6 +131,93 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     PC->FarmFirstPerson();
     PC->ToggleJetpack();
     TestTrue(TEXT("Desktop camera actions cannot interrupt VR"),PC->IsFarmVR() && !PC->IsJetpackActive());
+
+    // Feed the same frame handler as OpenXR. Real weapon fire still requires
+    // hardware tracking, even when a simulated aim hits an interactive object.
+    auto* Kit = PC->EnsureLoadout(Body);
+    if (!TestNotNull(TEXT("VR loadout"), Kit)) return false;
+    Rig->bFocused = true;
+    FFarmTouchInput Touch;
+    Touch.bRight = Touch.bLeft = Touch.bAim = true;
+    const auto Frame = [&]() { Rig->HandleTouch(1.f / 60.f, Touch, false); };
+    auto* Cache = World->SpawnActor<AExpeditionCache>(FVector(170,0,0), FRotator::ZeroRotator);
+    FCombatLootEntry Loot;
+    Loot.Kind = ECombatLootKind::Weapon;
+    Loot.ResourceId = TEXT("Weapon_Rifle");
+    Cache->Configure(TEXT("VRCache"), {Loot});
+    const FVector Hand = Rig->Eyes->GetComponentLocation() + FVector(26,0,-8);
+    Rig->Aim->SetWorldLocationAndRotation(Hand,(Cache->FindComponentByClass<UBoxComponent>()->GetComponentLocation()-Hand).Rotation());
+    Rig->bWeaponDrawn = true;
+    Frame();
+    TestTrue(TEXT("A pickup shows the pointer without stowing manually"),Rig->Beam->IsVisible() && !Rig->bWeaponDrawn);
+    Touch.Trigger = .91f;
+    Frame();
+    TestTrue(TEXT("Trigger collects a weapon"),Cache->bCollected && Kit->HasRifle());
+    Frame();
+    TestTrue(TEXT("Disappearing pickup cannot turn into a held shot"),Rig->bRequireRelease && Rig->bWeaponDrawn);
+    Touch.Trigger = 0.f;
+    Frame();
+    TestFalse(TEXT("Release readies the weapon"),Rig->bRequireRelease);
+    Touch.Trigger = .85f;
+    Frame();
+    TestTrue(TEXT("Trigger away from a target needs no grip"),Rig->bWeaponDrawn && Rig->bTrigger && !Rig->bRequireRelease);
+    Touch.bAim = false;
+    Frame();
+    Touch.bAim = true;
+    Frame();
+    TestTrue(TEXT("Lost aim requires a fresh squeeze"),Rig->bRequireRelease);
+    Touch.Trigger = 0.f;
+    Touch.bAim = false;
+    Kit->Loot(TEXT("Weapon_Laser"),1);
+    Touch.A = true;
+    Frame();
+    TestTrue(TEXT("A skips locked slots even with no aim pose"), Kit->GetWeapon()==EFieldWeapon::Laser);
+    Touch.A = false;
+    Touch.B = true;
+    Frame();
+    TestTrue(TEXT("B selects previous weapon"),Kit->GetWeapon()==EFieldWeapon::Rifle);
+    Touch.B = false;
+    Touch.Y = true;
+    Frame();
+    TestTrue(TEXT("Y launches without leaving VR"), PC->IsJetpackActive() && Move->IsFlying() && Move->Velocity.Z>0.);
+    Touch.Y = false;
+    Touch.LeftStick.Y = Touch.RightStick.Y = 1.;
+    Frame();
+    TestTrue(TEXT("Flight translates and climbs"),Move->Velocity.Size2D()>0. && Move->Velocity.Z>0.);
+    Rig->bFocused = false;
+    Rig->HandleTouch(.01f, FFarmTouchInput{}, false);
+    TestTrue(TEXT("Focus loss hovers"),Move->Velocity.IsNearlyZero());
+    Rig->bFocused = true;
+    Frame();
+    TestTrue(TEXT("Flight requires neutral after focus loss"),Move->Velocity.IsNearlyZero());
+    Touch.LeftStick.Y = Touch.RightStick.Y = 0.;
+    Touch.Y = true;
+    Frame();
+    TestTrue(TEXT("Y stops thrust"),!PC->IsJetpackActive() && Move->IsFalling());
+    Move->SetMovementMode(MOVE_Walking);
+    Touch.Y = false;
+    auto* Truck = AGreylineRover::SpawnAt(World, EGreylineDrive::Truck, FVector(0,200,0), 0.f);
+    if (!TestNotNull(TEXT("VR vehicle"), Truck)) return false;
+    PC->RegisterRover(Truck);
+    PC->SetViewTarget(Body);
+    Touch.X = true;
+    Frame();
+    TestTrue(TEXT("X boards without replacing the tracked camera"), PC->IsDriving() && Truck->InCabin() &&
+        PC->GetViewTarget()==Body && Rig->Eyes->IsActive() && !Body->IsHidden());
+    Touch.X = false;
+    Touch.LeftStick.Y = 1.;
+    for (int I = 0; I < 30; ++I) Frame();
+    TestTrue(TEXT("Left stick drives"),Truck->SpeedKmh()>0.f);
+    Touch.X = true;
+    Frame();
+    TestTrue(TEXT("Cannot exit at speed"),PC->IsDriving());
+    Touch.X = false;
+    Touch.LeftStick.Y = 0.;
+    for (int I = 0; I < 60; ++I) Frame();
+    Touch.X = true;
+    Frame();
+    TestTrue(TEXT("X dismounts and restores walking"), !PC->IsDriving() && !Rig->bSeatedDriver &&
+        Body->GetActorEnableCollision() && Move->IsMovingOnGround() && Rig->Eyes->IsActive());
     TestTrue(TEXT("One frame of stereo loss keeps the session"),Rig->Step(.01f, false));
     Rig->StereoLostAt = FPlatformTime::Seconds() - 4.;
     TestTrue(TEXT("Standalone suspension keeps the rig"),Rig->Step(.01f, true));

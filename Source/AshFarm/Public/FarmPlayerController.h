@@ -157,6 +157,7 @@ protected:
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
+    friend class UFarmVRRig;
     friend class FFarmVRRigTest;
     friend struct FFarmVRStationProbe;
     UPROPERTY(Transient)
@@ -271,6 +272,7 @@ private:
     void ApplyTravelView();
     void UpdateTravel(float DeltaSeconds);
     void Fly(float DeltaSeconds, float Vertical);
+    void StartFlight(class ACharacter* Visitor);
     void StopFlight(bool bLanded);
     void RemoveJetpack();
 

@@ -1,9 +1,11 @@
 #include "FarmPlayerController.h"
 
+#include "Camera/CameraComponent.h"
 #include "CharacterAppearanceComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "FarmTerminal.h"
+#include "FarmVRRig.h"
 #include "ExpeditionLoadout.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -15,6 +17,8 @@ namespace FarmTravel
 {
     constexpr float CruiseMps[] = {8.f,16.f,30.f,55.f,90.f};
     constexpr float CeilingCm = 35000.f;
+    constexpr float VRCruiseMps = 4.2f;
+    constexpr float VRClimbCmPerSec = 200.f;
 }
 
 bool AFarmPlayerController::CanTravel() const
@@ -181,7 +185,7 @@ void AFarmPlayerController::HandleDescend()
 
 float AFarmPlayerController::GetJetpackCruiseMps() const
 {
-    return FarmTravel::CruiseMps[Gear-1];
+    return IsFarmVR() ? FarmTravel::VRCruiseMps : FarmTravel::CruiseMps[Gear-1];
 }
 
 void AFarmPlayerController::SelectGear(int32 Number)
@@ -215,12 +219,40 @@ void AFarmPlayerController::ToggleJetpack()
     if (!Exploring()) FarmExplore();
     auto* Visitor = Cast<ACharacter>(GetPawn());
     if (!Visitor || !CanTravel()) return;
-    auto* Move = WalkingMovement.Get();
-    if (!Move->IsMovingOnGround() && !Move->IsFalling()) return;
-    if (!StandForTravel()) return;
+    if (!WalkingMovement->IsMovingOnGround() && !WalkingMovement->IsFalling()) return;
+    if (StandForTravel()) StartFlight(Visitor);
+}
 
+void UFarmVRRig::ToggleFlight()
+{
+    if (PC->IsJetpackActive())
+    {
+        PC->StopFlight(false);
+    }
+    else
+    {
+        if (bOpen || PC->GetPawn() != Player.Get() || !PC->HasFieldControl()) return;
+        auto* Move = Player->GetCharacterMovement();
+        if (!Move->IsMovingOnGround() && !Move->IsFalling()) return;
+        CrouchInput(false, 0.f);
+        if (Move->IsCrouching())
+        {
+            Move->UnCrouch();
+            if (Move->IsCrouching()) return;
+            UpdateOriginHeight();
+        }
+        PC->StartFlight(Player);
+        if (!PC->IsJetpackActive()) return;
+    }
+    bMoveArmed = bLiftArmed = false;
+    bRequireRelease = true;
+}
+
+void AFarmPlayerController::StartFlight(ACharacter* Visitor)
+{
     if (!Jetpack.IsValid()) Jetpack = AGreylineJetpack::Install(Visitor);
     if (!Jetpack.IsValid()) return;
+    auto* Move = Visitor->GetCharacterMovement();
     StopFire();
     StopAim();
     ResetShoulderAim();
@@ -228,20 +260,29 @@ void AFarmPlayerController::ToggleJetpack()
     ClearSelection();
     AimHint = NAME_None;
     StopJump();
-    TakeoffTime = Move->IsMovingOnGround() ? .36f : 0.f;
+    const bool bVR = IsFarmVR();
+    TakeoffTime = Move->IsMovingOnGround() ? (bVR ? .5f : .36f) : 0.f;
     SavedFlySpeed = Move->MaxFlySpeed;
     SavedAirBrake = Move->BrakingDecelerationFlying;
-    // The walking camera uses an unbounded lag spring. At 90 m/s the
-    // character could leave the frame before the boom caught up.
-    SavedFlightCameraLagLimit = ExploreArm->CameraLagMaxDistance;
-    ExploreArm->CameraLagMaxDistance = SavedFlightCameraLagLimit > 0.f
-        ? FMath::Min(SavedFlightCameraLagLimit, 38.f) : 38.f;
+    if (bVR)
+    {
+        // The rig owns walking and eye height. Only borrow its capsule in flight.
+        WalkingMovement = Move;
+        Jetpack->SetFirstPerson(true);
+    }
+    else
+    {
+        // At 90 m/s the desktop character could outrun the camera boom.
+        SavedFlightCameraLagLimit = ExploreArm->CameraLagMaxDistance;
+        ExploreArm->CameraLagMaxDistance = SavedFlightCameraLagLimit > 0.f
+            ? FMath::Min(SavedFlightCameraLagLimit, 38.f) : 38.f;
+    }
     Move->MaxFlySpeed = 12000.f;
     Move->BrakingDecelerationFlying = 0.f;
     Move->StopMovementImmediately();
     Move->SetMovementMode(MOVE_Flying);
     bJetpackActive = true;
-    ApplyTravelView();
+    if (!bVR) ApplyTravelView();
     Jetpack->SetFlying(true);
     if (Terminal) Terminal->Refresh();
 }
@@ -261,8 +302,40 @@ void AFarmPlayerController::StopFlight(bool bLanded)
         Move->StopMovementImmediately();
         Move->SetMovementMode(bLanded ? MOVE_Walking : MOVE_Falling);
     }
-    ApplyTravelView();
+    if (IsFarmVR())
+    {
+        WalkingMovement.Reset();
+        RemoveJetpack();
+    }
+    else ApplyTravelView();
     if (Terminal) Terminal->Refresh();
+}
+
+void UFarmVRRig::Fly(float Dt, FVector2D Stick, float Height)
+{
+    if (!PC->IsJetpackActive()) return;
+    auto* Move = PC->WalkingMovement.Get();
+    if (!Move || Move->GetOwner() != Player.Get() || PC->GetPawn() != Player.Get() || PC->IsIncapacitated())
+    {
+        PC->StopFlight(false);
+        return;
+    }
+    if (!bFocused || bTouchingWall || bOpen)
+    {
+        // On focus loss, cancel the launch pulse and hover until sticks recenter.
+        PC->TakeoffTime = 0.f;
+        Move->StopMovementImmediately();
+        bMoveArmed = bLiftArmed = false;
+        return;
+    }
+    const FVector2D Input = MoveAxis(Stick);
+    if (Input.IsNearlyZero()) bMoveArmed = true;
+    if (FMath::Abs(Height) < .22f) bLiftArmed = true;
+    const FRotator Yaw(0, Eyes->GetComponentRotation().Yaw, 0);
+    PC->FlightInput = bMoveArmed ? Yaw.RotateVector(FVector(Input.Y, Input.X, 0)) : FVector::ZeroVector;
+    const float Lift = FMath::Sign(Height) * FMath::Clamp((FMath::Abs(Height) - .30f) / .70f, 0.f, 1.f);
+    PC->Fly(Dt, bLiftArmed ? Lift : 0.f);
+    PC->FlightInput = FVector::ZeroVector;
 }
 
 void AFarmPlayerController::UpdateTravel(float DeltaSeconds)
@@ -318,10 +391,12 @@ void AFarmPlayerController::Fly(float DeltaSeconds, float Vertical)
     const double FeetZ = Centre.Z - Capsule->GetScaledCapsuleHalfHeight();
     HeightAboveGround = float(FMath::Max(0., FeetZ - (bGround ? Floor.ImpactPoint.Z : 0.)));
     if (Vertical!=0.f) TakeoffTime = 0.f;
-    float Climb = Vertical * 1350.f;
+    const bool bVR = IsFarmVR();
+    const float ClimbSpeed = bVR ? FarmTravel::VRClimbCmPerSec : 1350.f;
+    float Climb = Vertical * ClimbSpeed;
     if (TakeoffTime>0.f)
     {
-        Climb = 300.f * FMath::Min(1.f, TakeoffTime / FMath::Max(Dt,.001f));
+        Climb = (bVR ? 150.f : 300.f) * FMath::Min(1.f, TakeoffTime / FMath::Max(Dt,.001f));
         TakeoffTime = FMath::Max(0.f, TakeoffTime-Dt);
     }
     if (Climb>0.f)
@@ -344,16 +419,19 @@ void AFarmPlayerController::Fly(float DeltaSeconds, float Vertical)
     // Keep separate horizontal and vertical demand. CharacterMovement's
     // flying mode performs the normal capsule sweep and slide on each tick.
     const FVector Direction = FlightInput.GetSafeNormal2D();
-    const float Cruise = GetJetpackCruiseMps() * 100.f * (bSprinting ? 1.25f : 1.f);
+    const float Demand = bVR ? float(FlightInput.Size2D()) : (bSprinting ? 1.25f : 1.f);
+    const float Cruise = GetJetpackCruiseMps() * 100.f * Demand;
     FVector Horizontal = Move->Velocity * Scale;
     Horizontal.Z = 0.;
-    const float Acceleration = Direction.IsZero() ? 82000.f : 31500.f;
+    const float Acceleration = bVR ? (Direction.IsZero() ? 2300.f : 1050.f) :
+        (Direction.IsZero() ? 82000.f : 31500.f);
     Horizontal = FMath::VInterpConstantTo(Horizontal, Direction * Cruise, Dt, Acceleration);
     Move->Velocity = (Horizontal + FVector(0,0,Climb)) / Scale;
-    if (!Direction.IsZero())
+    // Rotating the parent capsule would orbit an off-centre headset.
+    if (!bVR && !Direction.IsZero())
     {
         const FRotator Face(0,Direction.Rotation().Yaw,0);
         Visitor->SetActorRotation(FMath::RInterpTo(Visitor->GetActorRotation(), Face, Dt, 12.f));
     }
-    Jetpack->SetThrust(Climb/1350.f, bSprinting && !Direction.IsZero());
+    Jetpack->SetThrust(Climb/ClimbSpeed, bSprinting && !Direction.IsZero());
 }

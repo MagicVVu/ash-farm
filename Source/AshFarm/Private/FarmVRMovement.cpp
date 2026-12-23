@@ -111,11 +111,12 @@ bool UFarmVRRig::Step(float Dt, bool bStereoOnly)
     if (bStereo || bStereoOnly) StereoLostAt = -1.;
     else if (StereoLostAt < 0.) StereoLostAt = FPlatformTime::Seconds();
     else if (FPlatformTime::Seconds() - StereoLostAt >= 3.) return false;
+    if (bSeatedDriver && !PC->IsDriving()) LeaveSeat(false);
     BodyScan -= Dt;
     if (BodyScan <= 0.f)
     {
         HideBody();
-        UpdateOriginHeight();
+        if (!bSeatedDriver) UpdateOriginHeight();
         BodyScan = .5f;
     }
     bool bUsesFocus = false, bHasFocus = false;
@@ -124,43 +125,91 @@ bool UFarmVRRig::Step(float Dt, bool bStereoOnly)
     const bool bFinished = Season && !Season->Result.IsNone();
     bFocused = (!bUsesFocus || bHasFocus) && bStereo &&
         UHeadMountedDisplayFunctionLibrary::HasValidTrackingPosition() && (bFinished || !PC->IsIncapacitated());
-    if (bFocused && !bFinished) AlignBody();
+    if (bFocused && !bFinished && !bSeatedDriver) AlignBody();
     const bool bControls = bFocused && !bTouchingWall;
-    const bool bLeft = bControls && Left->IsTracked();
-    const bool bRight = bControls && Right->IsTracked() && Aim->IsTracked();
+    FFarmTouchInput Input;
+    if (bControls)
+    {
+        // The buttons still work when the controller is below the headset's
+        // tracking volume. Only pointing and firing need a valid aim pose.
+        Input.bLeft = Left->IsTracked();
+        Input.bRight = Right->IsTracked();
+        Input.bAim = Input.bRight && Aim->IsTracked();
+        Input.LeftStick = {PC->GetInputAnalogKeyState(EKeys::OculusTouch_Left_Thumbstick_X),
+            PC->GetInputAnalogKeyState(EKeys::OculusTouch_Left_Thumbstick_Y)};
+        Input.RightStick = {PC->GetInputAnalogKeyState(EKeys::OculusTouch_Right_Thumbstick_X),
+            PC->GetInputAnalogKeyState(EKeys::OculusTouch_Right_Thumbstick_Y)};
+        Input.LeftGrip = PC->GetInputAnalogKeyState(EKeys::OculusTouch_Left_Grip_Axis);
+        Input.RightGrip = PC->GetInputAnalogKeyState(EKeys::OculusTouch_Right_Grip_Axis);
+        Input.Trigger = PC->GetInputAnalogKeyState(EKeys::OculusTouch_Right_Trigger_Axis);
+        Input.X = PC->WasInputKeyJustPressed(EKeys::OculusTouch_Left_X_Click);
+        Input.Y = PC->WasInputKeyJustPressed(EKeys::OculusTouch_Left_Y_Click);
+        Input.A = PC->WasInputKeyJustPressed(EKeys::OculusTouch_Right_A_Click);
+        Input.B = PC->WasInputKeyJustPressed(EKeys::OculusTouch_Right_B_Click);
+        Input.Reload = PC->WasInputKeyJustPressed(EKeys::OculusTouch_Right_Thumbstick_Click);
+    }
+    HandleTouch(Dt, Input, bFinished);
+    return true;
+}
+
+void UFarmVRRig::HandleTouch(float Dt, const FFarmTouchInput& Input, bool bFinished)
+{
+    const bool bControls = bFocused && !bTouchingWall;
+    const bool bPlay = bControls && !bFinished;
+    const bool bWasDown = bTrigger;
+    bTrigger = Input.bAim && Input.Trigger >= (bTrigger ? .30f : .65f);
+    if (!Input.bAim) bRequireRelease = true;
+    else if (Input.Trigger < .30f) bRequireRelease = false;
     if (!bControls)
     {
         SetPanel(false);
-        bTurnArmed = bMoveArmed = false;
+        bTurnArmed = bMoveArmed = bGripArmed = false;
     }
-
-    // UE 5.8 OpenXR registers native Touch keys before PIE. The farm's desktop
-    // mapping context is local to the flat viewport and remains unmodified.
-    const float Trigger = PC->GetInputAnalogKeyState(EKeys::OculusTouch_Right_Trigger_Axis);
-    const bool bWasDown = bTrigger;
-    bTrigger = bRight && Trigger >= (bTrigger ? .30f : .65f);
-    if (!bRight || PC->WasInputKeyJustPressed(EKeys::OculusTouch_Right_B_Click))
+    else if (Input.RightGrip <= .32f) bGripArmed = true;
+    else if (Input.RightGrip >= .60f && bGripArmed)
     {
-        SetPanel(false);
-        bRequireRelease = true;
+        bGripArmed = false;
+        if (!bSeatedDriver && !bFinished) SetPanel(!bOpen);
     }
-    else if (PC->WasInputKeyJustPressed(EKeys::OculusTouch_Right_A_Click))
-        SetPanel(!bOpen);
-
-    if (bFinished && bRight && !bResultShown)
+    if (bFinished && Input.bAim && !bResultShown)
     {
         SetPanel(false);
         SetPanel(true);
         bResultShown = bOpen;
     }
-    CrouchInput(bLeft && !bOpen && !bFinished, PC->GetInputAnalogKeyState(EKeys::OculusTouch_Left_Grip_Axis));
+    if (bPlay && !bOpen)
+    {
+        if (Input.X && !PC->IsJetpackActive()) ToggleDrive();
+        else if (Input.Y && !bSeatedDriver) ToggleFlight();
+    }
+    const bool bFoot = bPlay && !bOpen && !bSeatedDriver && !PC->IsJetpackActive();
+    CrouchInput(bFoot && Input.bLeft, Input.LeftGrip);
+    FlashTime = FMath::Max(0.f, FlashTime - Dt);
+    if (!Input.bLeft || !bPlay || bOpen) bMoveArmed = false;
+    if (!Input.bRight || !bPlay || bOpen) bTurnArmed = false;
+    if (bSeatedDriver)
+    {
+        Drive(Dt, bPlay ? Input : FFarmTouchInput{}, bPlay && bTrigger && !bRequireRelease);
+    }
+    else if (bPlay && !bOpen)
+    {
+        if (Input.bRight) Turn(Snap(Input.RightStick.X));
+        if (Input.bLeft && bFoot) Walk(Input.LeftStick);
+    }
+    if (PC->IsJetpackActive())
+    {
+        Fly(Dt, bPlay && Input.bLeft && !bOpen ? Input.LeftStick : FVector2D::ZeroVector,
+            bPlay && Input.bRight && !bOpen ? Input.RightStick.Y : 0.f);
+        if (!Input.bLeft || !bPlay) bMoveArmed = false;
+        if (!Input.bRight || !bPlay) bLiftArmed = false;
+    }
     if (bOpen)
     {
         bMoveArmed = bTurnArmed = false;
         if (Panel->TravelRequested())
         {
             AdvanceTransfer(Dt);
-            return true;
+            return;
         }
         RefreshIn -= Dt;
         if (RefreshIn <= 0.f)
@@ -168,44 +217,29 @@ bool UFarmVRRig::Step(float Dt, bool bStereoOnly)
             if (!Panel->StillInRange(Player))
             {
                 SetPanel(false);
-                return true;
+                return;
             }
             Panel->RefreshPanel(PC);
             RefreshIn = .12f;
         }
     }
-    else if (!bFinished)
-    {
-        if (bRight) Turn(Snap(PC->GetInputAnalogKeyState(EKeys::OculusTouch_Right_Thumbstick_X)));
-        else bTurnArmed = false;
-        if (bLeft)
-            Walk(FVector2D(PC->GetInputAnalogKeyState(EKeys::OculusTouch_Left_Thumbstick_X),
-                PC->GetInputAnalogKeyState(EKeys::OculusTouch_Left_Thumbstick_Y)));
-        else bMoveArmed = false;
-    }
-
     auto* Kit = PC->GetExpeditionLoadout();
-    const bool bDraw = bRight && !bOpen && !bFinished && Kit &&
-        PC->GetInputAnalogKeyState(EKeys::OculusTouch_Right_Grip_Axis) >= (bWeaponDrawn ? .32f : .60f);
-    if (bDraw != bWeaponDrawn) bRequireRelease = true;
-    bWeaponDrawn = bDraw;
-    if (bLeft && Kit && !bOpen && !bFinished)
+    if (bFoot && Kit)
     {
-        if (PC->WasInputKeyJustPressed(EKeys::OculusTouch_Left_X_Click) && Kit->Cycle(1))
-            bRequireRelease = true;
-        if (PC->WasInputKeyJustPressed(EKeys::OculusTouch_Left_Y_Click) && Kit->Reload())
-            bRequireRelease = true;
+        if (Input.A != Input.B && Kit->Cycle(Input.A ? 1 : -1)) bRequireRelease = true;
+        if (Input.Reload && Kit->Reload()) bRequireRelease = true;
     }
-    if (bRight && Trigger < .30f) bRequireRelease = false;
     const bool bPressed = bTrigger && !bWasDown && !bRequireRelease;
-    FlashTime = FMath::Max(0.f, FlashTime - Dt);
+    // Resolve the hand target before attacking. A pickup may destroy its
+    // actor immediately, but that squeeze must never turn into automatic fire.
+    const bool bAttack = UpdateRay(Input.bAim && (bFoot || bOpen), bPressed, !bTrigger);
+    bWeaponDrawn = bFoot && Kit && bAttack;
+    if (bTrigger && !bAttack && !bSeatedDriver) bRequireRelease = true;
     if (bWeaponDrawn && bTrigger && !bRequireRelease)
     {
         const auto Slot = Kit->GetWeapon();
         const bool bRepeat = Slot == EFieldWeapon::Rifle || Slot == EFieldWeapon::Laser;
         if ((bPressed || bRepeat) && Kit->Fire()) FlashTime = .05f;
     }
-    UpdateRay(bRight && (!bFinished || bOpen), bPressed, !bTrigger);
-    UpdateHands(bLeft, bRight);
-    return true;
+    UpdateHands(Input.bLeft, Input.bRight);
 }

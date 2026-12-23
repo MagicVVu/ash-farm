@@ -54,7 +54,7 @@ bool UFarmVRRig::IsHandClear(const FVector& Hand) const
 bool UFarmVRRig::Trace(FHitResult& Hit) const
 {
     Hit = FHitResult();
-    if (!CanPoint() || !Aim->IsTracked() || !Right->IsTracked() || bWeaponDrawn) return false;
+    if (!CanPoint() || !Aim->IsTracked() || !Right->IsTracked() || bSeatedDriver || PC->IsJetpackActive()) return false;
     const FVector From = Aim->GetComponentLocation();
     if (!IsHandClear(From)) return false;
     return FarmVR::TraceFromHand(*Player, From, Aim->GetForwardVector(), Hit);
@@ -168,9 +168,10 @@ FHitResult UFarmVRRig::PanelHit(UWidgetComponent& Display, const FVector& From, 
     return Hit;
 }
 
-void UFarmVRRig::UpdateRay(bool bTracked, bool bPressed, bool bReleased)
+bool UFarmVRRig::UpdateRay(bool bTracked, bool bPressed, bool bReleased)
 {
-    const bool bPoint = bTracked && !bWeaponDrawn && !bTouchingWall;
+    const bool bPoint = bTracked && !bTouchingWall;
+    bool bAttack = false;
     const FVector From = Aim->GetComponentLocation();
     const FVector Forward = Aim->GetForwardVector();
     FHitResult Hit;
@@ -180,7 +181,7 @@ void UFarmVRRig::UpdateRay(bool bTracked, bool bPressed, bool bReleased)
             FVector::DistSquared(Eyes->GetComponentLocation(), SelectionPoint) > FMath::Square(FarmVR::Reach + 110.)))
         {
             SetPanel(false);
-            return;
+            return false;
         }
         if (bPoint && IsHandClear(From))
         {
@@ -215,14 +216,22 @@ void UFarmVRRig::UpdateRay(bool bTracked, bool bPressed, bool bReleased)
         {
             // Pads and the clinic use proximity, not a blocking farm actor.
             const bool bHit = FarmVR::TraceFromHand(*Player, From, Forward, Hit);
-            if (bPressed && !OpenStation() && bHit)
-                SelectTarget(Hit);
+            const auto* Target = bHit ? Hit.GetActor() : nullptr;
+            const bool bInteractive = IsValid(Target) &&
+                Target->GetClass()->ImplementsInterface(UFarmInteractable::StaticClass());
+            if (bPressed && OpenStation()) Hit = FHitResult();
+            else if (bInteractive)
+            {
+                if (bPressed) SelectTarget(Hit);
+            }
+            else bAttack = true;
         }
     }
 
-    Beam->SetVisibility(bPoint);
-    Tip->SetVisibility(bPoint && Hit.bBlockingHit);
-    if (!bPoint) return;
+    const bool bPointer = bPoint && !bAttack;
+    Beam->SetVisibility(bPointer);
+    Tip->SetVisibility(bPointer && Hit.bBlockingHit);
+    if (!bPointer) return bAttack;
     const double Distance = Hit.bBlockingHit ? Hit.Distance : (bOpen ? 110. : 170.);
     Beam->SetWorldLocationAndRotation(From + Forward*(Distance*.5), Forward.Rotation());
     Beam->SetWorldScale3D(FVector(Distance*.01, .0014, .0014));
@@ -231,4 +240,5 @@ void UFarmVRRig::UpdateRay(bool bTracked, bool bPressed, bool bReleased)
         Tip->SetWorldLocation(Hit.ImpactPoint - Forward*.5);
         Tip->SetWorldScale3D(FVector(FMath::Clamp(Distance*.00011, .011, .034)));
     }
+    return false;
 }

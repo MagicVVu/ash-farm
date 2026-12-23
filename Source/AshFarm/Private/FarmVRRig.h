@@ -15,6 +15,16 @@ class UWidgetComponent;
 class UFarmVRPanel;
 class UTextRenderComponent;
 
+// Physical inputs sampled once per frame. Face buttons are press events.
+struct FFarmTouchInput
+{
+    FVector2D LeftStick = FVector2D::ZeroVector;
+    FVector2D RightStick = FVector2D::ZeroVector;
+    float LeftGrip = 0.f, RightGrip = 0.f, Trigger = 0.f;
+    bool bLeft = false, bRight = false, bAim = false;
+    bool X = false, Y = false, A = false, B = false, Reload = false;
+};
+
 // Update Slate hover from this frame's aim pose before dispatching a click.
 UCLASS()
 class UFarmVRPointer final : public UWidgetInteractionComponent
@@ -51,7 +61,13 @@ private:
     void UpdateHands(bool bLeft, bool bRight);
     void SetPanel(bool bOpen);
     void SelectTarget(const FHitResult& Hit);
-    void UpdateRay(bool bTracked, bool bPressed, bool bReleased);
+    bool UpdateRay(bool bTracked, bool bPressed, bool bReleased);
+    void HandleTouch(float Dt, const FFarmTouchInput& Input, bool bFinished);
+    void ToggleDrive();
+    void Drive(float Dt, const FFarmTouchInput& Input, bool bFire);
+    void LeaveSeat(bool bForce);
+    void ToggleFlight();
+    void Fly(float Dt, FVector2D Stick, float Height);
     static FHitResult PanelHit(UWidgetComponent& Screen, const FVector& From, const FVector& Ray);
     void ReleasePointer();
     void HideBody();
@@ -104,6 +120,11 @@ private:
     bool bCrouchArmed = false;
     bool bOrientToMovement = false;
     bool bMoveArmed = false;
+    bool bLiftArmed = false;
+    bool bGripArmed = false;
+    bool bSeatedDriver = false;
+    FVector SeatedHead = FVector::ZeroVector;
+    double SeatedYaw = 0.;
     bool bTurnArmed = true;
     bool bTrigger = false;
     bool bRequireRelease = true;

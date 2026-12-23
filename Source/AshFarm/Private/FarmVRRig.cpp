@@ -90,6 +90,8 @@ void UFarmVRRig::Shutdown()
 {
     RestoreStationSigns();
     if (!IsValid(Player)) return;
+    if (bSeatedDriver) LeaveSeat(true);
+    if (PC && PC->IsJetpackActive()) ToggleFlight();
     if (bOpen) SetPanel(false);
     if (bTouchingWall && PC->PlayerCameraManager) PC->PlayerCameraManager->StopCameraFade();
     if (auto* Move = Player->GetCharacterMovement())
@@ -102,7 +104,8 @@ void UFarmVRRig::Shutdown()
         Move->MaxWalkSpeedCrouched = PreviousCrouchSpeed;
         Move->MaxWalkSpeed = PreviousSpeed;
         Move->bOrientRotationToMovement = bOrientToMovement;
-        Move->SetPlaneConstraintEnabled(bPlane);
+        if (bPlane && Move->IsFalling() && PC) PC->PendingPlaneRestore = Move;
+        else Move->SetPlaneConstraintEnabled(bPlane);
     }
     for (auto Part : Hidden)
         if (Part.IsValid()) Part->SetOwnerNoSee(false);

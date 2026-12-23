@@ -70,7 +70,7 @@ void UFarmVRRig::RestoreStationSigns()
 
 bool UFarmVRRig::OpenStation()
 {
-    if (!Panel || bOpen || !CanPoint() || bWeaponDrawn || !Panel->BeginVisit(Player)) return false;
+    if (!Panel || bOpen || !CanPoint() || !Panel->BeginVisit(Player)) return false;
     PC->SelectFarmActor(nullptr);
     SetPanel(true);
     return true;
