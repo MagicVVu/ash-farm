@@ -55,6 +55,7 @@ private:
     void FallFromWall(float Dt);
     bool TryVault(FVector Heading);
     bool bRaider=false;
+    void UpdateVoice(bool bDetected);
     float RaidAge=0.f;
     float GateOffset=0.f;
     float MarchRate=1.f;

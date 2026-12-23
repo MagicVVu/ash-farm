@@ -1,4 +1,5 @@
 #include "EclipseBasin.h"
+#include "AshFarmAudio.h"
 #include "CalderaLayout.h"
 #include "EclipseOracle.h"
 #include "EclipseFoundry.h"
@@ -17,6 +18,8 @@ namespace EclipseCourts
     const FVector Sockets[]={{-384,-665,9},{-384,665,9},{768,0,9}};
     const TCHAR* const Sites[]={TEXT("Observatory"),TEXT("Spiral Furnace")};
     const TCHAR* const Guardians[]={TEXT("Star Ray Matriarch"),TEXT("Molten Forge King")};
+    constexpr float GuardianPitch[]={1.24f,.81f};
+    const FVector GuardianVoiceOffset[]={{0,0,845},{0,0,245}};
     const TCHAR* const Spoils[]={TEXT("2 clean water"),TEXT("3 materials")};
     constexpr float LensRadius=204.f;
     float FrontSpeed(int32 Health, bool bQuenched)
@@ -175,6 +178,8 @@ void AEclipseBasin::ResolveTrial(int32 I, bool Success)
     if (!Trial.Health)
     {
         Trial.Stage=EEclipsePhase::Cleansed;
+        if (auto* Boss=Trial.Boss.Get())
+            UAshFarmAudio::Death(Boss,EMonsterVoice::Colossus,GuardianPitch[I],GuardianVoiceOffset[I]);
         Trial.Boss.Reset();
         Trial.Beacon->SetLightColor(FLinearColor(.12f,1,.45f));
         Isolated[I+1]=true;
@@ -203,6 +208,7 @@ void AEclipseBasin::UpdateTrials(AFarmPlayerController* PC, const FVector& P, fl
             Trial.Marker->SetVisibility(false);
             continue;
         }
+        UAshFarmAudio::Observe(Trial.Boss.Get(),EMonsterVoice::Colossus,true,GuardianPitch[I],GuardianVoiceOffset[I]);
         Trial.Timer-=Dt;
         if (Trial.Timer>0) continue;
         if (Trial.Stage==EEclipsePhase::Tracking)

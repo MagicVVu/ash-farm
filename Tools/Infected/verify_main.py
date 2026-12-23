@@ -101,6 +101,16 @@ def exercise():
     check("carbine drawn", kit.get_weapon_name(), "Carbine")
     check("safe farm",director.get_spawn_count(),0)
 
+    verify_voices = "Audio" in os.environ.get("ASHFARM_INTEGRATION_SUITES", "").split(",")
+    if verify_voices:
+        audio, = [s for s in unreal.ObjectIterator(unreal.AshFarmAudio) if s.get_outer() == world]
+
+        def voice_counts():
+            mix = dict(item.split("=", 1) for item in str(audio.get_mix_snapshot()).split())
+            return {key: int(mix[key]) for key in ("alerts", "roars", "deaths")}
+
+        report["voices"] = {"farm": voice_counts()}
+
     crossing=unreal.Vector(58000,-52800,103)
     pawn.set_actor_location(crossing,False,True)
     aim(crossing+unreal.Vector(1400,0,68))
@@ -198,6 +208,9 @@ def exercise():
             yield from wait(1)
 
     # Aim and fire through the same controller path as normal gameplay.
+    if verify_voices:
+        before_fire = report["voices"]["engaged"] = voice_counts()
+        check("infected alerted on contact", before_fire["alerts"] > report["voices"]["farm"]["alerts"], True)
     count=director.get_defeat_count()
     health=target.get_health()
     end=clock()+7
@@ -230,6 +243,9 @@ def exercise():
         yield from frames(2)
         pc.fire_expedition_rifle()
     check("second city defeat",director.get_defeat_count(),count+2)
+    if verify_voices:
+        after_fire = report["voices"]["after_fire"] = voice_counts()
+        check("infected voiced a combat death", after_fire["deaths"] > before_fire["deaths"], True)
     supply,=[a for a in actors(world,unreal.ExpeditionCache)
              if str(a.get_editor_property("cache_id"))=="CityMaterials"]
     centre=supply.get_actor_bounds(True)[0]

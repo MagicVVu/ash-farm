@@ -419,6 +419,7 @@ void ANightWatch::StepBreach(ACityInfected& E,float Dt,AFarmPlayerController* PC
     const bool SeePlayer=PC->Exploring() && !PC->IsIncapacitated() && !(PC->Terminal && PC->Terminal->Modal()) &&
         E.TrackTarget(PC,E.Route==Route::Inside || !E.bRaider ? 2750. : 215.,P,InReach);
     const bool CanHit=SeePlayer && InReach;
+    E.UpdateVoice(SeePlayer);
     const bool AtGate=Outside>=0 && Outside<=278. && FMath::Abs(Offset)<310.;
     auto CanBreak=[&](AActor* A)
     {
