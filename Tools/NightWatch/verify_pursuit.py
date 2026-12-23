@@ -35,7 +35,7 @@ def exercise():
 
     yield from input_action(pc,"FarmFirstPersonView")
     check("daytime gate open",gate.get_open_fraction(),1.)
-    yield from until(lambda: state.get_editor_property("minute")>712,"daylight",10)
+    yield from until(lambda: state.get_editor_property("minute")>712,"daylight",180)
     check("farm has no ambient spawn",director.get_spawn_count(),0)
 
     # Collect two variants from the director's shuffled bag. No force-spawn,

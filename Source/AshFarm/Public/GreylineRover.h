@@ -33,6 +33,10 @@ public:
     float GetHeightMeters() const { return Clearance * .01f; }
     UFUNCTION(BlueprintPure, Category="Farm|Rover")
     int32 GetShotsFired() const { return Shots; }
+    UFUNCTION(BlueprintPure, Category="Farm|Rover")
+    float GetHullPercent() const;
+    FVector ClosestHullPoint(const FVector& From) const;
+    bool TakeInfectedHit(float Damage);
     const TCHAR* Callsign() const;
     bool Armed() const { return Kind==EGreylineDrive::Tank || Aircraft(); }
     bool Aircraft() const { return Kind==EGreylineDrive::VTOL; }
@@ -65,6 +69,9 @@ protected:
 private:
     EGreylineDrive Kind=EGreylineDrive::Truck;
     const FStreetVehicleSpec* Street=nullptr;
+    float HullDamageAtHit = 0.f;
+    double RepairAfter = 0.;
+    float UnrepairedDamage() const;
     void InstallStreetFleet();
     bool MakeStreetShell();
     FVector SeatPosition() const;

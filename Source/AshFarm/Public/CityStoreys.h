@@ -22,6 +22,7 @@ public:
     bool Panel(const APawn* Pawn, FString& Name, TArray<FString>& Stops, int32& Here) const;
     FString Hint(const APawn* Pawn) const;
     bool Ride(ACharacter* Character, int32 Index);
+    bool StairTarget(const FVector& Here, const APawn* Player, FVector& Target) const;
 
 private:
     TSharedPtr<FCityInteriorScene> Scene;

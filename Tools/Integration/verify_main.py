@@ -25,6 +25,8 @@ suites = {
     "VehicleFire": "Rover/verify_fire.py",
     "CityWildlife": "Fauna/verify_city_wildlife.py",
     "Infected": "Infected/verify_main.py",
+    "InfectedStairs": "Infected/verify_stairs.py",
+    "InfectedTransit": "Infected/verify_transit.py",
     "Traversal": "Traversal/verify_main.py",
     "Crouch": "Traversal/verify_crouch.py",
     "Arsenal": "Arsenal/verify_main.py",

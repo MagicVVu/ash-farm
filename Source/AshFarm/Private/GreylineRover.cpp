@@ -28,6 +28,26 @@ namespace GreylineDrive
     constexpr double MinUp = .79863551; // cos(37°)
     const FVector Patches[] = {{116,-85,0}, {116,85,0}, {-116,-85,0}, {-116,85,0}};
     const FVector Seat(0,-36,96);
+
+    constexpr double RepairDelay = 15.;
+    constexpr double FullRepairTime = 40.;
+
+    static float HullCapacity(EGreylineDrive Model)
+    {
+        switch (Model)
+        {
+        case EGreylineDrive::Bike:   return 90.f;
+        case EGreylineDrive::Sedan:  return 180.f;
+        case EGreylineDrive::Taxi:   return 200.f;
+        case EGreylineDrive::Police: return 240.f;
+        case EGreylineDrive::Van:    return 280.f;
+        case EGreylineDrive::Truck:  return 360.f;
+        case EGreylineDrive::Bus:    return 420.f;
+        case EGreylineDrive::VTOL:   return 480.f;
+        case EGreylineDrive::Tank:   return 900.f;
+        }
+        return 180.f;
+    }
 }
 
 AGreylineRover::AGreylineRover()
@@ -132,6 +152,37 @@ AGreylineRover* AGreylineRover::SpawnAt(UWorld* World, EGreylineDrive Model, FVe
     Vehicle->SetActorLocationAndRotation(Point, Pose);
     Vehicle->PoseWheels();
     return Vehicle;
+}
+
+FVector AGreylineRover::ClosestHullPoint(const FVector& From) const
+{
+    const FTransform& Pose = Hull->GetComponentTransform();
+    const FVector Extent = Hull->GetUnscaledBoxExtent();
+    const FVector Local = Pose.InverseTransformPosition(From);
+    return Pose.TransformPosition(FBox(-Extent, Extent).GetClosestPointTo(Local));
+}
+
+float AGreylineRover::UnrepairedDamage() const
+{
+    // No fleet-wide tick or timer. Parked vehicles recover on the same game
+    // clock as occupied ones, and a new hit only carries forward unrepaired HP.
+    if (HullDamageAtHit <= 0.f) return 0.f;
+    const double Elapsed = FMath::Max(0., GetWorld()->GetTimeSeconds() - RepairAfter);
+    const float Repaired = float(Elapsed / GreylineDrive::FullRepairTime * GreylineDrive::HullCapacity(Kind));
+    return FMath::Max(0.f, HullDamageAtHit - Repaired);
+}
+
+float AGreylineRover::GetHullPercent() const
+{
+    return 100.f * (1.f - UnrepairedDamage() / GreylineDrive::HullCapacity(Kind));
+}
+
+bool AGreylineRover::TakeInfectedHit(float Damage)
+{
+    if (!Occupied() || !FMath::IsFinite(Damage) || Damage <= 0.f) return false;
+    HullDamageAtHit = FMath::Min(GreylineDrive::HullCapacity(Kind), UnrepairedDamage() + Damage);
+    RepairAfter = GetWorld()->GetTimeSeconds() + GreylineDrive::RepairDelay;
+    return true;
 }
 
 bool AGreylineRover::CanBoard(const ACharacter* Visitor) const
@@ -537,12 +588,21 @@ void AGreylineRover::Drive(float Dt, float Throttle, float Turn, bool bBrake)
     // The Touch stick normally brakes at centre. A trigger squeeze substitutes
     // full forward power there. Allow slight Y drift at full steering lock,
     // but a deliberate pull back still brakes and reverses.
-    bBoosting = bTouchAccelerate && Throttle>-.18f;
-    if (bBoosting)
+    const bool bDisabled = GetHullPercent() <= 0.f;
+    const bool bTouchThrottle = bTouchAccelerate && Throttle>-.18f;
+    bBoosting = bTouchThrottle && !bDisabled;
+    if (bTouchThrottle)
     {
         Throttle = 1.f;
         bBrake = false;
-        if (!Aircraft()) Turn *= .35f;
+        if (bBoosting && !Aircraft()) Turn *= .35f;
+    }
+    // Preserve steering, vertical lift and landing. Both input paths feed
+    // this horizontal throttle before the ground and aircraft substeps.
+    if (bDisabled)
+    {
+        bTrigger = false;
+        Throttle /= 3.f;
     }
     // Bound travel per sweep even when decelerating out of boost or downshifting.
     Dt = FMath::Min(Dt,.2f);

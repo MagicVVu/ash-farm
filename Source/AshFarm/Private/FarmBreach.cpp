@@ -48,14 +48,17 @@ namespace Breach
 void ANightWatch::SurveyWalls()
 {
     Walls.Reset();
-    auto Probe=[this](FVector Panel,FVector Inward,float Lip)
+    auto Probe=[this](FVector Panel,FVector Inward)
     {
-        // The south Aegis cladding is visual-only and stands proud of the
-        // collision wall. Clear its 7.15 m crown and both faces.
-        const bool Armoured=Inward.X>0;
-        FVector Foot=Panel-Inward*(Armoured?210.:88.),Landing=Panel+Inward*(Armoured?210.:138.);
-        const FVector Top(Foot.X,Foot.Y,Lip),Across(Landing.X,Landing.Y,Lip);
+        // Sample the collision wall at this panel. The non-colliding gold
+        // crenellations of SM_Curtain stand another 158 cm above the hull.
         UWorld* W=GetWorld();
+        FHitResult Wall;
+        if (!W->LineTraceSingleByChannel(Wall,Panel+FVector(0,0,2020),Panel,ECC_Pawn) ||
+            Wall.bStartPenetrating || Wall.ImpactNormal.Z<.8 || Wall.ImpactPoint.Z<300.) return;
+        const float Lip=float(Wall.ImpactPoint.Z)+170.f;
+        FVector Foot=Panel-Inward*156., Landing=Panel+Inward*175.;
+        const FVector Top(Foot.X,Foot.Y,Lip),Across(Landing.X,Landing.Y,Lip);
         if (!Breach::Stand(W,Foot) || !Breach::Stand(W,Landing) ||
             !Breach::Clear(W,Foot-Inward*265.,Foot) || !Breach::Clear(W,Foot,Top) ||
             !Breach::Clear(W,Top,Across) || !Breach::Clear(W,Across,Landing)) return;
@@ -66,16 +69,16 @@ void ANightWatch::SurveyWalls()
     for (int32 I : {2,4,0,3})
     {
         for (int32 S : {-1,1})
-            Probe(FVector(-9110,S*(1655.+I*417.),0),FVector(1,0,0),736);
+            Probe(FVector(-9110,S*(1655.+I*417.),0),FVector(1,0,0));
         for (int32 S : {-1,1})
-            Probe(FVector(-8900+(I+3)*400,S*3970,0),FVector(0,-S,0),478);
+            Probe(FVector(-8900+(I+3)*400,S*3970,0),FVector(0,-S,0));
     }
     const int32 SouthCount=Walls.Num();
     for (int32 I=9;I<34;I+=2)
-        for (int32 S : {-1,1}) Probe(FVector(-8900+I*400,S*3970,0),FVector(0,-S,0),478);
+        for (int32 S : {-1,1}) Probe(FVector(-8900+I*400,S*3970,0),FVector(0,-S,0));
     for (int32 S : {-1,1})
         for (int32 I=3;I<=7;++I)
-            Probe(FVector(4930,650+S*(480.+(I+.5)*(3330.-S*650.)/9.),0),FVector(-1,0,0),494);
+            Probe(FVector(4930,650+S*(480.+(I+.5)*(3330.-S*650.)/9.),0),FVector(-1,0,0));
     AssaultPanels=SouthCount;
 
     // Pool at most one grazing light per attack team. Keep the two road
@@ -160,12 +163,15 @@ void ACityInfected::FallFromWall(float Dt)
 
 bool ACityInfected::TryVault(FVector Heading)
 {
-    if (!ANightWatch::Find(GetWorld())) return false;
+    // Stand() samples the street plane. Never snap a pursuer on a stair or
+    // upstairs landing down to the pavement beneath it.
+    if (FMath::Abs(GetActorLocation().Z)>28. || !ANightWatch::Find(GetWorld())) return false;
     Foot=GetActorLocation();
     Landing=Foot+Heading*205.;
     const FVector Up(0,0,108);
-    if (!Breach::Stand(GetWorld(),Landing) || !Breach::Clear(GetWorld(),Foot,Foot+Up) ||
-        !Breach::Clear(GetWorld(),Foot+Up,Landing+Up) || !Breach::Clear(GetWorld(),Landing+Up,Landing)) return false;
+    const float Scale=GetActorScale3D().X;
+    if (!Breach::Stand(GetWorld(),Landing) || !Breach::Clear(GetWorld(),Foot,Foot+Up,Scale) ||
+        !Breach::Clear(GetWorld(),Foot+Up,Landing+Up,Scale) || !Breach::Clear(GetWorld(),Landing+Up,Landing,Scale)) return false;
     bStreetVault=Route==ERoute::Street;
     Route=ERoute::Vault;
     Progress=0;
@@ -246,7 +252,8 @@ bool ANightWatch::Traverse(ACityInfected& E,float Dt)
         E.Goal=E.GetActorLocation();
         E.SetActorRotation(E.Inward.Rotation());
     }
-    E.Progress=FMath::Min(1.f,E.Progress+Dt/(Walker?3.2f:1.75f));
+    const float ClimbSeconds=FMath::Max(Walker?3.2f:1.75f,E.Lip/(Walker?345.f:530.f));
+    E.Progress=FMath::Min(1.f,E.Progress+Dt/ClimbSeconds);
     FVector P=FMath::Lerp(E.Goal,E.Foot,FMath::SmoothStep(0.f,.3f,E.Progress));
     P.Z=FMath::Lerp(E.Foot.Z,double(E.Lip),double(E.Progress));
     E.SetActorLocation(P);
@@ -407,13 +414,11 @@ void ANightWatch::StepBreach(ACityInfected& E,float Dt,AFarmPlayerController* PC
         E.Route=Route::Inside;
         E.Repath=0;
     }
-    APawn* Player=PC->GetPawn();
-    const FVector P=Player ? Player->GetActorLocation() : FVector::ZeroVector;
-    const double Range=FVector::Dist2D(P,Here);
-    const bool SeePlayer=Player && Range<(E.Route==Route::Inside || !E.bRaider ? 2750. : 215.) &&
-        FMath::Abs(P.Z-Here.Z)<220. && PC->Exploring() && !PC->IsDriving() && !PC->IsJetpackActive() &&
-        !PC->IsIncapacitated() && !(PC->Terminal && PC->Terminal->Modal()) && E.Sees(Player);
-    const bool CanHit=SeePlayer && Range<=(Spitter?1550.:Heavy?310.:E.Kind==1?262.:166.);
+    FVector P=FVector::ZeroVector;
+    bool InReach=false;
+    const bool SeePlayer=PC->Exploring() && !PC->IsIncapacitated() && !(PC->Terminal && PC->Terminal->Modal()) &&
+        E.TrackTarget(PC,E.Route==Route::Inside || !E.bRaider ? 2750. : 215.,P,InReach);
+    const bool CanHit=SeePlayer && InReach;
     const bool AtGate=Outside>=0 && Outside<=278. && FMath::Abs(Offset)<310.;
     auto CanBreak=[&](AActor* A)
     {

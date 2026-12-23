@@ -3,6 +3,8 @@
 #include "ExpeditionCache.h"
 
 #include "CityStreets.h"
+#include "CityStoreys.h"
+#include "InfectedGround.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/AssetManager.h"
@@ -12,12 +14,19 @@
 #include "ExpeditionLoadout.h"
 #include "FarmPlayerController.h"
 #include "FarmTerminal.h"
+#include "GreylineRover.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
 
 namespace Infected
 {
+    constexpr double SpawnMin=2000., SpawnMax=3800., SleepRange=4600., RetireRange=6000.;
+    constexpr int32 CandidateBudget=8;
+    constexpr double LowFlight=600.;
+    constexpr auto AcidMesh=TEXT("/Engine/BasicShapes/Sphere.Sphere");
+    constexpr auto AcidMaterial=TEXT("/Game/0_/Warehouse/Greyline/Materials/M_circuit_cyan.M_circuit_cyan");
     enum EKind { Walker, Runner, Spitter, Brute, KindCount };
     struct FProfile
     {
@@ -61,10 +70,12 @@ namespace Infected
 
     bool CanFight(const AFarmPlayerController* PC)
     {
-        if (!PC || !PC->Exploring() || PC->IsDriving() || PC->IsJetpackActive() ||
-            (PC->Terminal && PC->Terminal->Modal())) return false;
+        if (!PC || !PC->Exploring() || (PC->Terminal && PC->Terminal->Modal())) return false;
         const auto* Kit=PC->GetExpeditionLoadout();
-        return Kit && !Kit->IsDowned() && InfectedStreets::City(PC->GetPawn()->GetActorLocation());
+        if (!Kit || Kit->IsDowned()) return false;
+        const FVector P=PC->GetPawn()->GetActorLocation();
+        // Pursuit may continue upstairs. Street spawning has its own height test.
+        return P.Z>=-100 && InfectedStreets::City(FVector(P.X,P.Y,0));
     }
 }
 
@@ -92,6 +103,8 @@ ACityInfectedDirector* ACityInfectedDirector::Install(UWorld* World)
     TArray<FSoftObjectPath> Paths;
     for (int32 I=0;I<Infected::KindCount;++I)
         for (const auto& Joint:Infected::Joints) Paths.Emplace(Infected::MeshPath(I,Joint));
+    Paths.Emplace(Infected::AcidMesh);
+    Paths.Emplace(Infected::AcidMaterial);
     Director->Library=UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths));
     return Director;
 }
@@ -115,22 +128,23 @@ FString ACityInfectedDirector::GetWarning() const
 void ACityInfectedDirector::Populate(AFarmPlayerController* PC)
 {
     if (Residents.Num()>=Limit || (Library && !Library->HasLoadCompleted())) return;
+    TRACE_CPUPROFILER_EVENT_SCOPE(CityInfected_SampleStreet);
     APawn* Player=PC->GetPawn();
     FVector Camera;
     FRotator Rotation;
     PC->GetPlayerViewPoint(Camera,Rotation);
     const FVector Position=Player->GetActorLocation();
-    const int32 Target=FMath::Min(Limit,Residents.Num()+Random.RandRange(2,3));
-    const int32 Initial=Residents.Num();
+    // Never catch up with a burst, even after a hitch or a long drive.
+    NextWave=.35f;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(InfectedRoom),false,Player);
     // Randomise nearby street addresses, then validate actual terrain and standing
     // room. Limit probes per pass, including in sparse outer boroughs.
-    for (int32 N=0; N<48 && Residents.Num()<Target; ++N)
+    for (int32 N=0; N<Infected::CandidateBudget; ++N)
     {
-        const FVector Offset=FRotator(0,Random.FRandRange(-180,180),0).Vector()*Random.FRandRange(1950,4200);
+        const FVector Offset=FRotator(0,Random.FRandRange(-180,180),0).Vector()*Random.FRandRange(Infected::SpawnMin,Infected::SpawnMax);
         FVector Site=InfectedStreets::Snap(Position+Offset,Random.RandRange(0,1)!=0,Random.FRandRange(-215,215));
         const double Range=FVector::Dist2D(Site,Position);
-        if (Range<1750 || Range>4800 || !InfectedStreets::Street(Site)) continue;
+        if (Range<Infected::SpawnMin || Range>Infected::SpawnMax || !InfectedStreets::Street(Site)) continue;
         if (FVector::DotProduct(Rotation.Vector(),(Site+FVector(0,0,110)-Camera).GetSafeNormal())>.15) continue;
         if (Cooldowns.ContainsByPredicate([Site](const FExclusion& C){ return FVector::Dist2D(C.Location,Site)<1950; })) continue;
         if (Residents.ContainsByPredicate([Site](const ACityInfected* A){ return FVector::Dist2D(A->GetActorLocation(),Site)<330; })) continue;
@@ -141,7 +155,7 @@ void ACityInfectedDirector::Populate(AFarmPlayerController* PC)
         if (Variants.IsEmpty())
             for (int32 I=0; I<Infected::KindCount; ++I) Variants.Insert(I,Random.RandRange(0,I));
         auto* Actor=GetWorld()->SpawnActor<ACityInfected>(Site,FRotator(0,Random.FRandRange(-180,180),0));
-        if (!Actor) continue;
+        if (!Actor) return;
         if (!Actor->Configure(Variants.Last(),Random))
         {
             Actor->Destroy();
@@ -150,8 +164,9 @@ void ACityInfectedDirector::Populate(AFarmPlayerController* PC)
         Variants.Pop();
         Residents.Add(Actor);
         ++Spawned;
+        NextWave=Random.FRandRange(1.75f,2.35f);
+        return;
     }
-    NextWave=Residents.Num()>Initial ? Random.FRandRange(5.5f,8.f) : 1.25f;
 }
 
 void ACityInfectedDirector::OnDefeat(FVector Position)
@@ -184,7 +199,7 @@ FVector ACityInfectedDirector::Separation(const ACityInfected& Visitor) const
         if (!IsValid(Other) || Other.Get()==&Visitor || Other->IsDead()) continue;
         const FVector Delta=Visitor.GetActorLocation()-Other->GetActorLocation();
         const double D=Delta.Size2D();
-        if (D<148.) Push+=Delta.GetSafeNormal2D()*((148.-D)/55.);
+        if (D<148. && FMath::Abs(Delta.Z)<105.) Push+=Delta.GetSafeNormal2D()*((148.-D)/55.);
     }
     return Push;
 }
@@ -192,6 +207,7 @@ FVector ACityInfectedDirector::Separation(const ACityInfected& Visitor) const
 void ACityInfectedDirector::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    TRACE_CPUPROFILER_EVENT_SCOPE(CityInfected_LocalPopulation);
     auto* PC=Cast<AFarmPlayerController>(GetWorld()->GetFirstPlayerController());
     if (!PC || !PC->GetPawn()) return;
     const float Dt=FMath::Min(.15f,DeltaSeconds/FMath::Max(.01f,UGameplayStatics::GetGlobalTimeDilation(this)));
@@ -201,9 +217,12 @@ void ACityInfectedDirector::Tick(float DeltaSeconds)
     const bool bActive=Infected::CanFight(PC);
     // Only the player needs a door lookup. Cache it for the whole group until
     // they move, and narrow the sorted data to the adjacent block first.
-    if (bActive && FVector::DistSquared(P,LastDoorSample)>25.*25.)
+    const auto* Ride=PC->IsDriving() ? PC->GetRover() : nullptr;
+    const bool bTransit=Ride || PC->IsJetpackActive();
+    if (bTransit) PlayerDoor=INDEX_NONE;
+    else if (bActive && FVector::DistSquared(P,LastDoorSample)>25.*25.)
     {
-        PlayerDoor=InfectedStreets::FindDoor(P);
+        PlayerDoor=InfectedStreets::FindDoor(FVector(P.X,P.Y,0));
         LastDoorSample=P;
     }
     Danger.Reset();
@@ -216,17 +235,36 @@ void ACityInfectedDirector::Tick(float DeltaSeconds)
         // Only a resident that acquired the survivor out on a city street can
         // cross the no-spawn perimeter. A quiet farm never generates attackers.
         if (Actor->Route==ACityInfected::ERoute::Street && !Actor->IsDead() &&
-            Actor->bHasTrail && Actor->Memory>0 && Range<6100. && InfectedStreets::Protected(P))
+            Actor->bHasTrail && Actor->Memory>0 && Range<Infected::SleepRange && InfectedStreets::Protected(P))
             if (auto* Watch=ANightWatch::Find(GetWorld())) Watch->FollowIntoFarm(*Actor);
         const bool bPursuer=Actor->Route!=ACityInfected::ERoute::Street && Actor->Route!=ACityInfected::ERoute::Vault;
-        if ((bPursuer ? (Range>22000 || Actor->Lost>100.f) : (Range>9300 || FMath::Abs(P.Z)>3800)) || (Actor->IsDead() && Actor->Timer<=0.f))
+        const double VerticalGap=FMath::Abs(P.Z-Actor->GetActorLocation().Z);
+        if ((bPursuer ? (Range>8000 || Actor->Lost>100.f) : (Range>Infected::RetireRange || VerticalGap>1200.)) ||
+            (Actor->IsDead() && Actor->Timer<=0.f))
         {
             Residents.RemoveAtSwap(I);
             Actor->Destroy();
             continue;
         }
-        if (!bPursuer && Range>6100 && !Actor->IsDead() && Actor->SpitAge<=0.f) continue;
-        Actor->Step(Dt,PC,*this,bActive);
+        // Keep the precision of melee, projectiles, vaults and close combat.
+        // Distant residents have individual clocks, not a shared burst timer.
+        const bool bStreet=Actor->Route==ACityInfected::ERoute::Street;
+        const bool bAmbient=bStreet && !Actor->IsDead() && Actor->SpitAge<=0.f &&
+            Actor->Mode!=ACityInfected::EMode::Windup && Actor->Mode!=ACityInfected::EMode::Recover;
+        if (bAmbient && Range>Infected::SleepRange)
+        {
+            Actor->Memory=Actor->PendingSeconds=Actor->UntilUpdate=0.f;
+            continue;
+        }
+        const float Period=!bAmbient || Range<1600. ? 0.f : (Range<3000. ? .05f : .10f);
+        Actor->PendingSeconds+=Dt;
+        Actor->UntilUpdate-=Dt;
+        if (Period<=0.f || Actor->UntilUpdate<=0.f)
+        {
+            Actor->Step(FMath::Min(.15f,Actor->PendingSeconds),PC,*this,bActive);
+            Actor->PendingSeconds=0.f;
+            Actor->UntilUpdate=FMath::Max(0.f,Period+Actor->UntilUpdate);
+        }
         if (bPursuer && !Actor->IsDead()) Actor->Lost=Range<2800 ? 0.f : Actor->Lost+Dt;
         if ((!bPursuer && !bActive) || Actor->IsDead()) continue;
         const bool bStriking=Actor->Mode==ACityInfected::EMode::Windup || Actor->SpitAge>0.f;
@@ -234,7 +272,12 @@ void ACityInfectedDirector::Tick(float DeltaSeconds)
         if (Priority>Score) { Danger=Actor; Score=Priority; }
     }
     NextWave=FMath::Max(0.f,NextWave-Dt);
-    if (bActive && NextWave<=0.f) Populate(PC);
+    // Keep local street encounters when boarding or hovering. A fast fly-by
+    // should not continually create and discard enemies behind the player.
+    const bool bLow=bTransit ? (Ride ? Ride->GetActorLocation().Z : P.Z-96.)<=Infected::LowFlight : P.Z<=200.;
+    const bool bPassing=Ride ? FMath::Abs(Ride->SpeedKmh())>72.f :
+        PC->IsJetpackActive() && PC->GetPawn()->GetVelocity().SizeSquared2D()>2000.*2000.;
+    if (bActive && bLow && !bPassing && NextWave<=0.f) Populate(PC);
 }
 
 ACityInfected::ACityInfected()
@@ -268,7 +311,7 @@ bool ACityInfected::Configure(int32 InKind, FRandomStream& Random)
     if (bRaider) return true;
     for (const auto& Joint:Infected::Joints)
     {
-        auto* Mesh=LoadObject<UStaticMesh>(nullptr,*Infected::MeshPath(Kind,Joint));
+        auto* Mesh=Cast<UStaticMesh>(FSoftObjectPath(Infected::MeshPath(Kind,Joint)).ResolveObject());
         if (!Mesh) return false;
         auto* Part=NewObject<UStaticMeshComponent>(this,FName(Joint.Name));
         Part->SetStaticMesh(Mesh);
@@ -285,8 +328,8 @@ bool ACityInfected::Configure(int32 InKind, FRandomStream& Random)
     if (Kind==Infected::Spitter)
     {
         Glob=NewObject<UStaticMeshComponent>(this,TEXT("Acid"));
-        Glob->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere")));
-        Glob->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/0_/Warehouse/Greyline/Materials/M_circuit_cyan.M_circuit_cyan")));
+        Glob->SetStaticMesh(Cast<UStaticMesh>(FSoftObjectPath(Infected::AcidMesh).ResolveObject()));
+        Glob->SetMaterial(0,Cast<UMaterialInterface>(FSoftObjectPath(Infected::AcidMaterial).ResolveObject()));
         Glob->SetAbsolute(true,true,true);
         Glob->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Glob->SetCanEverAffectNavigation(false);
@@ -369,48 +412,89 @@ bool ACityInfected::ApplySupportHit(float Damage,FVector Origin)
     return true;
 }
 
-bool ACityInfected::Sees(const APawn* Pawn) const
+bool ACityInfected::TrackTarget(const AFarmPlayerController* PC,double SightRange,FVector& Aim,bool& InReach) const
 {
+    InReach=false;
+    const APawn* Pawn=PC->GetPawn();
+    if (!Pawn) return false;
+    const auto& Type=Infected::Types[Kind];
+    const FVector Here=GetActorLocation();
+    const FVector Eyes=Here+FVector(0,0,143*Type.Scale);
+    const auto* Ride=PC->IsDriving() ? PC->GetRover() : nullptr;
+    // The rider has no collision. Aim at the nearest real face of the
+    // oriented hull, including the underside of a hovering aircraft.
+    Aim=Ride ? Ride->ClosestHullPoint(Eyes) : Pawn->GetActorLocation();
+    const double Range=FVector::DistSquared2D(Aim,Here);
+    if (Range>FMath::Square(SightRange)) return false;
+    const bool bFlying=PC->IsJetpackActive() || (Ride && Ride->Aircraft());
+    const double Height=Aim.Z-Here.Z;
+    const double ReachSq=FMath::Square(double(Type.Reach));
+    if (bFlying)
+    {
+        const auto* Character=Cast<ACharacter>(Pawn);
+        const double Bottom=Ride ? Ride->GetActorLocation().Z-Here.Z :
+            Height-(Character ? Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 96.);
+        if (Bottom>Infected::LowFlight || Bottom < -200.) return false;
+        const double Grasp=Kind==Infected::Brute ? 255. : Kind==Infected::Runner ? 215. : 175.;
+        InReach=Kind==Infected::Spitter ? FVector::DistSquared(Eyes,Aim)<=ReachSq :
+            Bottom<=Grasp && Range+FMath::Square(FMath::Max(0.,Bottom-100.))<=ReachSq;
+    }
+    else
+    {
+        if (FMath::Abs(Height-89.*Type.Scale)>=430.) return false;
+        InReach=Range<=ReachSq && (Kind==Infected::Spitter || FMath::Abs(Height)<=200.);
+    }
     FCollisionQueryParams Sight(SCENE_QUERY_STAT(InfectedSight),false,this);
     Sight.AddIgnoredActor(Pawn);
-    const FVector Eyes=GetActorLocation()+FVector(0,0,143*Infected::Types[Kind].Scale);
-    return !GetWorld()->LineTraceTestByChannel(Eyes,Pawn->GetActorLocation(),ECC_Visibility,Sight);
+    if (Ride) Sight.AddIgnoredActor(Ride);
+    return !GetWorld()->LineTraceTestByChannel(Eyes,Aim,ECC_Visibility,Sight);
 }
 
 bool ACityInfected::MoveAlong(FVector Heading,float Distance,const FRotator& Facing)
 {
     const FVector From=GetActorLocation();
-    FCollisionQueryParams Query(SCENE_QUERY_STAT(InfectedMove),false,this);
     const float Scale=Infected::Types[Kind].Scale;
-    const FVector Up(0,0,94*Scale);
-    const auto Hull=FCollisionShape::MakeCapsule(31*Scale,82*Scale);
-    for (float Angle : {0.f,34.f,-34.f,74.f,-74.f,122.f,-122.f})
+    FVector Wall;
+    auto TryDirection=[&](const FVector& Dir)
     {
-        const FVector Dir=Heading.RotateAngleAxis(Angle*Steering,FVector::UpVector);
-        FVector To=From+Dir*Distance;
+        const FVector Delta=Dir*Distance;
+        // Street and door masks describe the plan. Physical ground height
+        // comes exclusively from the current tread, including upper floors.
+        const FVector Flat(From.X+Delta.X,From.Y+Delta.Y,0);
+        Wall=FVector::ZeroVector;
         if (Route!=ERoute::Street)
         {
-            if (To.X < -19000 || To.X>14200 || FMath::Abs(To.Y)>13000) continue;
+            if (Flat.X < -19000 || Flat.X>14200 || FMath::Abs(Flat.Y)>13000) return false;
         }
-        else if (Doorway!=INDEX_NONE)
+        else if (Doorway!=INDEX_NONE || (Mode==EMode::Pursue && From.Z>26.))
         {
-            // Door routes relax the street mask only. Every step must still
-            // fit the enemy capsule, including on the way back outside.
-            if (!InfectedStreets::City(To)) continue;
+            if (!InfectedStreets::City(Flat)) return false;
         }
-        else if (!InfectedStreets::Street(To,Mode==EMode::Roam?490.:910.)) continue;
-        if (!Infected::RoadFloor(GetWorld(),To,Query) || FMath::Abs(To.Z-From.Z)>22) continue;
-        if (GetWorld()->SweepTestByChannel(From+Up,To+Up,FQuat::Identity,ECC_Pawn,Hull,Query))
-        {
-            if (Angle==0.f && Kind==Infected::Walker && (Route==ERoute::Inside || Route==ERoute::Street) &&
-                Mode==EMode::Pursue && TryVault(Dir.GetSafeNormal2D())) return true;
-            continue;
-        }
+        else if (!InfectedStreets::Street(Flat,Mode==EMode::Roam?490.:910.)) return false;
+        FVector To;
+        if (!InfectedGround::Travel(*this,From,Delta,Scale,To,Wall)) return false;
         // Commit translation and yaw together. Propagate only one root change
         // to the hitbox and the ten articulated meshes on each successful step.
         SetActorLocationAndRotation(To,Facing);
         return true;
+    };
+    const FVector Previous=WallTangent;
+    WallTangent=FVector::ZeroVector;
+    if (TryDirection(Heading)) return true;
+    if (!Wall.IsNearlyZero())
+    {
+        if (Kind==Infected::Walker && (Route==ERoute::Inside || Route==ERoute::Street) &&
+            Doorway==INDEX_NONE && FMath::Abs(From.Z)<28. && Mode==EMode::Pursue &&
+            TryVault(Heading.GetSafeNormal2D())) return true;
+        const FVector Tangent=InfectedGround::Slide(Heading,Wall,Steering,Previous);
+        if (TryDirection(Tangent))
+        {
+            WallTangent=Tangent.GetSafeNormal2D();
+            return true;
+        }
     }
+    for (float Angle : {34.f,-34.f,74.f,-74.f,122.f,-122.f})
+        if (TryDirection(Heading.RotateAngleAxis(Angle*Steering,FVector::UpVector))) return true;
     SetActorRotation(Facing);
     Steering*=-1.f;
     WanderTime=0;
@@ -431,14 +515,16 @@ void ACityInfected::Strike(AFarmPlayerController* PC)
         SpitAge=1.6f;
         return;
     }
-    const FVector P=PC->GetPawn()->GetActorLocation();
-    const double Range=FVector::Dist2D(P,GetActorLocation());
+    FVector P;
+    bool InReach;
+    if (!TrackTarget(PC,Profile.Reach,P,InReach) || !InReach) return;
     const double Facing=FVector::DotProduct(GetActorForwardVector(),(P-GetActorLocation()).GetSafeNormal2D());
     // Runner commits to a lane, Brute slams in a circle. A player can evade
     // either by moving out of reach or by ducking behind solid cover.
-    const bool bAngle=Kind==Infected::Brute || Facing>(Kind==Infected::Runner?.65:.12);
-    if (Range<=Profile.Reach && FMath::Abs(P.Z-GetActorLocation().Z)<=200 && bAngle && Sees(PC->GetPawn()))
-        PC->GetExpeditionLoadout()->TakeHit(Profile.Damage,this);
+    if (Kind!=Infected::Brute && Facing<=(Kind==Infected::Runner?.65:.12) &&
+        FVector::DistSquared2D(P,GetActorLocation())>40.*40.) return;
+    if (PC->IsDriving()) PC->GetRover()->TakeInfectedHit(Profile.Damage);
+    else PC->GetExpeditionLoadout()->TakeInfectedHit(Profile.Damage,this);
 }
 
 void ACityInfected::FlyGlob(float Dt,AFarmPlayerController* PC,bool bCanHurt)
@@ -452,9 +538,16 @@ void ACityInfected::FlyGlob(float Dt,AFarmPlayerController* PC,bool bCanHurt)
     FHitResult Block;
     const bool bBlocked=GetWorld()->SweepSingleByChannel(Block,From,To,FQuat::Identity,ECC_Visibility,
         FCollisionShape::MakeSphere(9),Query);
+    auto* Ride=PC->IsDriving() ? PC->GetRover() : nullptr;
     const FVector P=PC->GetPawn()->GetActorLocation();
-    const bool bImpact=bCanHurt && FMath::PointDistToSegment(P,From,bBlocked?Block.Location:To)<52 && Sees(PC->GetPawn());
-    if (bImpact) PC->GetExpeditionLoadout()->TakeHit(Infected::Types[Kind].Damage,this);
+    const bool bImpact=bCanHurt && (Ride ? bBlocked && Block.GetActor()==Ride :
+        FMath::PointDistToSegment(P,From,bBlocked?Block.Location:To)<52 &&
+        !GetWorld()->LineTraceTestByChannel(From,P,ECC_Visibility,Query));
+    if (bImpact)
+    {
+        if (Ride) Ride->TakeInfectedHit(Infected::Types[Kind].Damage);
+        else PC->GetExpeditionLoadout()->TakeInfectedHit(Infected::Types[Kind].Damage,this);
+    }
     if (SpitAge<=0 || bImpact || bBlocked || !bCanHurt)
     {
         SpitAge=0;
@@ -479,7 +572,7 @@ void ACityInfected::Step(float Dt,AFarmPlayerController* PC,ACityInfectedDirecto
     {
         if (auto* Watch=ANightWatch::Find(GetWorld()))
         {
-            FlyGlob(Dt,PC,PC->Exploring() && !PC->IsDriving() && !PC->IsJetpackActive() &&
+            FlyGlob(Dt,PC,PC->Exploring() &&
                 !PC->IsIncapacitated() && !(PC->Terminal && PC->Terminal->Modal()));
             Watch->StepBreach(*this,Dt,PC);
             if (PoseDelay<=0.f) { Pose(); PoseDelay=.033f; }
@@ -517,27 +610,38 @@ void ACityInfected::Step(float Dt,AFarmPlayerController* PC,ACityInfectedDirecto
     }
     else if (Mode!=EMode::Recover || Timer<=0)
     {
-        const bool bSeen=bEngage && Range<=3850. && FMath::Abs(P.Z-Here.Z)<245 && Sees(Pawn);
+        FVector AimPoint=P;
+        bool bCanHit=false;
+        const bool bSeen=bEngage && TrackTarget(PC,3850.,AimPoint,bCanHit);
         const int32 Entrance=Director.PlayerDoor;
+        FVector StairWaypoint=Here;
+        bool bStair=false;
+        // Follow a recent trail round the blind turn of a live stairwell.
+        // Never acquire a new target through the floor or a closed facade.
+        if (bEngage && (bSeen || Memory>0.f) && !PC->IsDriving() && !PC->IsJetpackActive() &&
+            (Doorway!=INDEX_NONE || Entrance!=INDEX_NONE || Here.Z>26.))
+            if (auto* Storeys=GetWorld()->GetSubsystem<UCityStoreys>())
+                bStair=Storeys->StairTarget(Here,Pawn,StairWaypoint);
         // An unseen player standing behind a wall cannot attract a new pursuer.
         // On losing a recent target at a threshold, search just inside that
         // entrance. Reacquire actual sight before aiming or dealing damage.
         if (bEngage && Entrance!=INDEX_NONE && Entrance!=Doorway && (bSeen || Memory>0.f))
         {
             const auto& Door=InfectedStreets::Doors[Entrance];
-            if (bSeen || FVector::Dist2D(Goal,Door.Centre())<840.)
+            if (bSeen || bStair || FVector::Dist2D(Goal,Door.Centre())<840.)
             {
                 Doorway=Entrance;
                 if (!bSeen) Goal=Door.Centre()+Door.Inward()*245.;
                 Memory=FMath::Min(18.f,4.f+float(FVector::Dist2D(Here,Door.Centre()))/Type.Chase);
             }
         }
-        if (bSeen) { bHasTrail=true; Memory=FMath::Max(Memory,3.5f); Goal=P; }
+        if (bSeen) { bHasTrail=true; Memory=FMath::Max(Memory,3.5f); Goal=AimPoint; }
+        else if (bStair) Memory=FMath::Max(Memory,3.5f);
         else Memory=FMath::Max(0.f,Memory-Dt);
-        if (bSeen && Range<=Type.Reach)
+        if (bSeen && !bStair && bCanHit)
         {
-            LockedAim=P;
-            SetActorRotation(FRotator(0,(P-Here).Rotation().Yaw,0));
+            LockedAim=AimPoint;
+            SetActorRotation(FRotator(0,(AimPoint-Here).Rotation().Yaw,0));
             Enter(EMode::Windup,Type.Tell);
         }
         else
@@ -554,7 +658,12 @@ void ACityInfected::Step(float Dt,AFarmPlayerController* PC,ACityInfectedDirecto
             }
             FVector Target=Goal;
             double Spread=1.;
-            if (Doorway!=INDEX_NONE)
+            if (bStair)
+            {
+                Target=StairWaypoint;
+                Spread=.025;
+            }
+            else if (Doorway!=INDEX_NONE)
             {
                 const auto& Door=InfectedStreets::Doors[Doorway];
                 const bool bEntering=bChasing && Door.Along(Goal)>=-24;
@@ -578,7 +687,9 @@ void ACityInfected::Step(float Dt,AFarmPlayerController* PC,ACityInfectedDirecto
             {
                 const FRotator Facing=FMath::RInterpConstantTo(GetActorRotation(),Aim.Rotation(),Dt,Kind==Infected::Runner?415.f:210.f);
                 const float Desired=bChasing ? Type.Chase : Type.Walk;
-                if (MoveAlong(Aim,Desired*Dt,Facing)) Speed=Desired;
+                // Do not overshoot either turn on the 119 cm landing.
+                const float StepSize=bStair ? FMath::Min3(Desired*Dt,22.f,float(FVector::Dist2D(Here,Target))) : Desired*Dt;
+                if (StepSize>.01f && MoveAlong(Aim,StepSize,Facing)) Speed=Desired;
             }
         }
     }
@@ -639,7 +750,8 @@ void ACityInfected::Pose(TArray<FTransform>* Batch)
         const bool Support=Route==ERoute::Brace;
         const bool Descend=Route==ERoute::Drop;
         const float Pull=Route==ERoute::Crest || Route==ERoute::Vault ? FMath::Sin(Progress*UE_PI) : 0.f;
-        const float Lift=Support ? 0.f : FMath::Sin(Progress*UE_TWO_PI*2.f);
+        const float Cycles=Route==ERoute::Climb ? FMath::Max(2.f,FMath::RoundToFloat(Lip/310.f)) : 2.f;
+        const float Lift=Support ? 0.f : FMath::Sin(Progress*UE_TWO_PI*Cycles);
         const double Bend=Support ? 24. : Pull*16.;
         J[Torso].SetTranslation(FVector(0,0,93.-Bend));
         Rotate(Torso,Support?-26.f:Descend?-8.f:-14.f-42*Pull,9*Lift,5*Lift);

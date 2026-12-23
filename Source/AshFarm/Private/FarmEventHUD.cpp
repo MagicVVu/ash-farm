@@ -299,6 +299,18 @@ void AFarmEventHUD::DrawHUD()
     using GreylineField::FPlate;
     const auto* Kit=PC->GetExpeditionLoadout();
     const bool InTransit=PC->IsDriving() || PC->IsJetpackActive();
+    if (InTransit)
+    {
+        if (const auto* City=ACityInfectedDirector::Find(GetWorld()))
+            Banner(City->GetWarning(),H*.25f,GreylineField::Amber);
+        if (PC->IsDriving())
+        {
+            const float Hull=PC->GetRover()->GetHullPercent();
+            const FString Status=Hull<=0.f ? TEXT("HULL  0%    /    Power limited    /    Break contact to repair") :
+                FString::Printf(TEXT("HULL  %d%%"),FMath::CeilToInt(Hull));
+            Banner(Status,H*.71f,Hull<=30.f ? GreylineField::Danger : GreylineField::Aqua);
+        }
+    }
     const float S=FMath::Clamp(FMath::Min(W/1100.f,H/625.f),.75f,1.65f);
     const float DPI=UWidgetLayoutLibrary::GetViewportScale(this);
     if (Kit && !Kit->IsDowned() && !PC->IsKitOpen())

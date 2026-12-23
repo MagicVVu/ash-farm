@@ -266,7 +266,7 @@ bool ANightWatch::SpawnRaider()
         Wave>1 && Index%(Wave==2?12:7)==6 ? 3 : RaidRandom.FRand()<.23f?1:0;
     if (!PrepareMeshes(Kind)) return false;
     const FVector Up(0,0,121);
-    for (int32 Try=0;Try<16;++Try)
+    for (int32 Try=0;Try<8;++Try)
     {
         const int32 Seat=Slot++%180;
         const int32 File=Seat%9;
@@ -372,13 +372,15 @@ void ANightWatch::Tick(float DeltaSeconds)
     TRACE_CPUPROFILER_EVENT_SCOPE(NightWatch_Raid);
     if (Pending>0 && (Interval-=Dt)<=0)
     {
-        for (int32 I=0;I<8 && Pending>0;++I)
+        // The watch ticks at 30 Hz. Spread arrivals across consecutive
+        // ticks without changing each wave's roster or flank assignments.
+        for (int32 I=0;I<4 && Pending>0;++I)
         {
             if (!SpawnRaider()) { ++SpawnMisses; break; }
             SpawnMisses=0;
             --Pending;
         }
-        Interval=.06f;
+        Interval=.03f;
         Peak=FMath::Max(Peak,GetRaiders());
     }
     // Remote players still need a live gate, sentries and hittable enemies.

@@ -24,6 +24,8 @@ public:
     float LandingKick() const;
     bool Fire(FHitResult* OutHit=nullptr);
     UFUNCTION(BlueprintCallable, Category="Combat") bool TakeHit(float Damage, AActor* InstigatorActor=nullptr);
+    // Infected resolve range, elevation and line of sight at impact.
+    bool TakeInfectedHit(float Damage, AActor* Source);
     UFUNCTION(BlueprintCallable, Category="Combat") bool Equip(EFieldWeapon Slot);
     UFUNCTION(BlueprintCallable, Category="Combat") bool Cycle(int32 Step);
     UFUNCTION(BlueprintCallable, Category="Combat") bool Reload();
@@ -101,6 +103,7 @@ private:
     void SpendStamina(float Cost);
     float Invulnerability = 0.f;
     UFUNCTION() void HandleLanding(const FHitResult& Hit);
+    bool ApplyCombatDamage(float Damage);
     void ApplyInjury(float Damage, bool bPhysical = true);
     float LandingTime = 0.f;
     float LandingDuration = 0.f;

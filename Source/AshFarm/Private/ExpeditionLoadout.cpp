@@ -1,4 +1,5 @@
 #include "ExpeditionLoadout.h"
+#include "CityInfected.h"
 #include "CitySupplies.h"
 #include "Sound/SoundWave.h"
 
@@ -10,6 +11,7 @@
 #include "Engine/World.h"
 #include "FarmGameMode.h"
 #include "FarmPlayerController.h"
+#include "FarmTerminal.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -314,7 +316,22 @@ void UExpeditionLoadoutComponent::AttachWeapon()
 
 bool UExpeditionLoadoutComponent::TakeHit(float Damage, AActor* InstigatorActor)
 {
-    if (!CanAct() || Invulnerability > 0.f || !FMath::IsFinite(Damage) || Damage <= 0.f) return false;
+    return CanAct() && ApplyCombatDamage(Damage);
+}
+
+bool UExpeditionLoadoutComponent::TakeInfectedHit(float Damage, AActor* Source)
+{
+    // This exception is only for infected attacks that actually reached a
+    // flying player. Keep normal hits and field actions gated by CanAct().
+    if (!IsValid(Source) || !Source->IsA<ACityInfected>() || Source->GetWorld()!=GetWorld()) return false;
+    const auto* PC = Expedition::ControllerFor(GetOwner());
+    if (!PC || !PC->Exploring() || PC->IsDriving() || (PC->Terminal && PC->Terminal->Modal())) return false;
+    return ApplyCombatDamage(Damage);
+}
+
+bool UExpeditionLoadoutComponent::ApplyCombatDamage(float Damage)
+{
+    if (IsDowned() || Invulnerability > 0.f || !FMath::IsFinite(Damage) || Damage <= 0.f) return false;
     ApplyInjury(Damage);
     return true;
 }
