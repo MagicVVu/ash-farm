@@ -199,9 +199,9 @@ float ACityTitan::TakeDamage(float DamageAmount,const FDamageEvent& DamageEvent,
             Site->Cooldown=180.f;
             Site->Pending+=4;
             const int32 Before=Site->Pending;
-            Site->RecoverTimber();
+            Site->RecoverMaterials();
             if (const auto* PC=Cast<AFarmPlayerController>(GetWorld()->GetFirstPlayerController()); PC && PC->Terminal)
-                PC->Terminal->Notify(FString::Printf(TEXT("%s defeated   /   +%d timber   /   %d at relay"),
+                PC->Terminal->Notify(FString::Printf(TEXT("%s defeated   /   +%d materials   /   %d at relay"),
                     *GetVariant().ToString(),Before-Site->Pending,Site->Pending));
         }
     }

@@ -422,7 +422,7 @@ def _turnover_rack(s):
         s.beam(group, "zinc", (x1, y + half_depth, 24), (x2, y + half_depth, 204), 3)
         s.beam(group, "zinc", (x2, y + half_depth, 24), (x1, y + half_depth, 204), 3)
     # Category tags remain with the shelf, independently of available inventory.
-    for x, z, label in ((-122, 14, "WATER"), (122, 14, "WOOD"),
+    for x, z, label in ((-122, 14, "WATER"), (122, 14, "MATERIALS"),
                          (-122, 103, "CARROT"), (122, 103, "CABBAGE")):
         s.box(group, "dark", (x, y - 52, z), (57, 2, 10))
         s.text(group, "white", label, (x, y - 53.5, z), 4.4)
@@ -431,7 +431,7 @@ def _turnover_rack(s):
         left = -209 + (level - 1) * 80
         right = 49 + (level - 1) * 80
         _water_can(s, f"Stock_Water_{level}", left, y - 7, 22)
-        _timber_bundle(s, f"Stock_Wood_{level}", right, y - 4, 22)
+        _timber_bundle(s, f"Stock_Materials_{level}", right, y - 4, 22)
         for resource, x in (("Crop_Carrot", left), ("Crop_Cabbage", right)):
             stock = f"Stock_{resource}_{level}"
             _produce_tray(s, stock, x, y - 6, 111, "carrot" if resource == "Crop_Carrot" else "leaf")

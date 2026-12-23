@@ -5,7 +5,7 @@
 #include "GameplayTagContainer.h"
 #include "GreenhouseCoverComponent.generated.h"
 
-/** Optional greenhouse shell that reduces crop water consumption. */
+/** Optional greenhouse shell that shortens both watering intervals. */
 UCLASS(ClassGroup=(AshFarm), meta=(BlueprintSpawnableComponent))
 class ASHFARM_API UGreenhouseCoverComponent : public UStaticMeshComponent
 {
@@ -17,6 +17,6 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Farm|Greenhouse")
     FGameplayTag UpgradeTag;
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Farm|Greenhouse", meta=(ClampMin="0.0", ClampMax="1.0"))
-    float WaterUseMultiplier = 0.5f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Farm|Greenhouse", meta=(ClampMin="1.0"))
+    float GrowthMultiplier = 1.25f;
 };

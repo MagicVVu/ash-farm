@@ -4,7 +4,9 @@ UE 5.8.4，Win64 Development Editor，Main。建筑由 Farmstead 在开局装配
 
 ![沿南门望向北侧主楼](Approach.png)
 
-## 参观路线
+## 早期版本参观路线
+
+下图记录旧版室内布局。当前门厅与升降台路线见[灰线 04](../Onyx/README.md)，浇水、收获和补种方法见[农庄指南](../README.md)。
 
 [从主路看向北侧](Walk.png)，从南门朝北走，温室在左，木屋在右。先沿东侧向北参观，再从主楼绕到西侧返回。木屋入口朝南。
 
@@ -43,7 +45,7 @@ exec((root / "Tools/Farmstead/interiors.py").read_text(encoding="utf-8-sig"))
 ## 2026-12-18 回归记录
 
 - AshFarmEditor 编译成功。AshFarm 自动化套件 43 项通过。
-- Main 独立 PIE 复测通过。M10 工人调度 32 项，M12 交易与用水 78 项，SeedLab 研究和作物 49 项。
+- Main 独立 PIE 复测通过。M10 工人调度 32 项，M12 旧版设施与用水 78 项，SeedLab 研究和作物 49 项。
 - 截图使用关闭硬件光追和虚拟阴影贴图的本机预览配置。未进行打包版或其他显卡测试。
 - 导航日志提示原场景 Greyline_NY_Desert 碰撞几何较密，保留原资产。未修改城市路网或队友的地图文件。
 - 原画面检查脚本 30 项通过，生成 56 张实机图，抽查了清晨、前场、原住宅、沙暴、黄昏与暮光。

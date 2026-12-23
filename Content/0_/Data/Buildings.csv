@@ -1,2 +1,2 @@
-Name,TypeTag,BuildingClass,Mesh,WoodCost,CollisionExtent
+Name,TypeTag,BuildingClass,Mesh,MaterialCost,CollisionExtent
 Shelter,Farm.Building.Shelter,/Game/0_/Warehouse/Greyline/BP_FieldShelter.BP_FieldShelter_C,/Game/0_/Warehouse/Greyline/Meshes/SM_FieldShelter.SM_FieldShelter,4,"(X=170,Y=170,Z=180)"

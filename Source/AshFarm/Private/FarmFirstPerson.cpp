@@ -1,5 +1,10 @@
 #include "FarmPlayerController.h"
-#include "CitySupplies.h"
+#include "CitySupplyArt.h"
+#include "FieldPack.h"
+#include "FarmVRRig.h"
+#include "Engine/GameViewportClient.h"
+#include "Widgets/Layout/SScaleBox.h"
+#include "Widgets/Layout/SBox.h"
 
 #include "Camera/CameraComponent.h"
 #include "CharacterAppearanceComponent.h"
@@ -54,27 +59,6 @@ bool AFarmPlayerController::HasFieldControl() const
         && (!Terminal || Terminal->GetPage().IsNone()) && !IsIncapacitated();
 }
 
-FVector2D AFarmPlayerController::KitTile(int32 Slot, float Width, float Height, float& Size)
-{
-    Size=FMath::Min(1.35f,FMath::Min(Width/850.f,Height/495.f));
-    if (Slot>=6) return FVector2D(Width*.5f+(Slot-8)*109.f*Size,Height*.5f+162.f*Size);
-    return FVector2D(Width*.5f+((Slot%3)-1)*182.f*Size,Height*.5f+((Slot/3)-.5f)*78.f*Size);
-}
-
-int32 AFarmPlayerController::HoveredKitSlot() const
-{
-    float X,Y,S;
-    if (!bKitMenu || !GetMousePosition(X,Y)) return INDEX_NONE;
-    int32 W,H;
-    GetViewportSize(W,H);
-    for (int32 I=0;I<6+FCitySupplyInfo::FoodSlots;++I)
-    {
-        const FVector2D Delta=KitTile(I,W,H,S)-FVector2D(X,Y);
-        if (FMath::Abs(Delta.X)<(I<6?87:51)*S && FMath::Abs(Delta.Y)<(I<6?35:28)*S) return I;
-    }
-    return INDEX_NONE;
-}
-
 void AFarmPlayerController::StopFire()
 {
     bTriggerHeld=bVehicleTriggerHeld=false;
@@ -113,11 +97,26 @@ void AFarmPlayerController::ReleaseKit()
 void AFarmPlayerController::ToggleKit()
 {
     if (bKitMenu) { CloseKit(); return; }
-    if (!HasFieldControl()) return;
+    if (IsDriving() || IsFarmVR() || IsIncapacitated() || IsVaulting() || bJetpackActive || bBuildMode) return;
+    auto* Viewport=GetWorld()->GetGameViewport();
+    if (!Viewport || !GetExpeditionLoadout()) return;
+    if (Terminal && !Terminal->GetPage().IsNone())
+    {
+        Terminal->Command("Close");
+        if (!Terminal->GetPage().IsNone()) return;
+    }
     StopFire();
     StopAim();
     bKitMenu=true;
     if (Terminal) Terminal->SetVisibility(ESlateVisibility::Collapsed);
+    PackWidget=SNew(SBox).Padding(32)
+    [
+        SNew(SScaleBox).Stretch(EStretch::ScaleToFit)
+        [
+            SNew(SBox).WidthOverride(800).HeightOverride(540)[FieldPack::Build(this,false)]
+        ]
+    ];
+    Viewport->AddViewportWidgetContent(PackWidget.ToSharedRef(),100);
     SyncFirstPersonInput();
 }
 
@@ -125,8 +124,21 @@ void AFarmPlayerController::CloseKit()
 {
     if (!bKitMenu) return;
     bKitMenu=false;
+    if (PackWidget)
+    {
+        if (auto* Viewport=GetWorld()->GetGameViewport()) Viewport->RemoveViewportWidgetContent(PackWidget.ToSharedRef());
+        PackWidget.Reset();
+    }
     if (Terminal) Terminal->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
     SyncFirstPersonInput();
+}
+
+void AFarmPlayerController::OpenPackBuild()
+{
+    if (VRRig) { VRRig->ShowConstruction(); return; }
+    if (!bKitMenu || !Terminal) return;
+    CloseKit();
+    Terminal->Command("Build");
 }
 
 void AFarmPlayerController::StartReach()
@@ -140,34 +152,24 @@ void AFarmPlayerController::StartReach()
 void AFarmPlayerController::ChooseSlot(int32 Slot)
 {
     CloseKit();
-    if (!HasFieldControl() || HealTime>0.f || Slot<0) return;
-    if (Slot==4) { ReloadWeapon(); return; }
-    if (Slot==5) { HealPlayer(); return; }
-    if (Slot>=6 && Slot<6+FCitySupplyInfo::FoodSlots)
-    {
-        auto* Kit=GetExpeditionLoadout();
-        if (!Kit) return;
-        const auto& Food=FCitySupplyInfo::Get(ECitySupply(Slot-6));
-        const bool Drink=Food.Id=="Water";
-        const float Before=Drink?Kit->GetThirst():Kit->GetHunger();
-        if (Kit->ConsumeProvision(Food.Id))
-        {
-            StartReach();
-            const float After=Drink?Kit->GetThirst():Kit->GetHunger();
-            if (Terminal) Terminal->Notify(FString::Printf(TEXT("%s   +%.0f %s"),Food.Label,After-Before,
-                Drink?TEXT("water"):TEXT("food")));
-        }
-        else if (Terminal) Terminal->Notify(!Kit->GetCarryQuantity(Food.Id)?TEXT("None in pack"):
-            Kit->IsReloading()?TEXT("Finish reloading first"):Drink?TEXT("Fully hydrated"):TEXT("Already full"));
-        return;
-    }
-    if (Slot>3) return;
+    auto* Loadout=GetExpeditionLoadout();
+    const bool CanHandleFood=Loadout && Loadout->GetHeldCount()>0 && !IsVaulting() &&
+        !IsDriving() && !bJetpackActive && !bBuildMode && (!Terminal || !Terminal->Modal());
+    if ((!HasFieldControl() && !CanHandleFood) || HealTime>0.f || Slot<0 || Slot>1) return;
     StopFire();
     StopAim();
     if (auto* Kit=GetExpeditionLoadout())
     {
-        if (!Kit->Equip(static_cast<EFieldWeapon>(Slot)) && !Kit->Owns(static_cast<EFieldWeapon>(Slot)) && Terminal)
-            Terminal->Notify(TEXT("Find the armory crate in the farm courtyard"));
+        const bool Holding=Kit->GetHeldCount()>0;
+        if (!Kit->PressSlot(Slot))
+        {
+            if (Terminal) Terminal->Notify(Holding ? TEXT("Pack full") : TEXT("Assign an unlocked weapon in the backpack"));
+        }
+        else if (Holding)
+        {
+            StartReach();
+            if (Terminal && Terminal->GetPage()=="Inspect") Terminal->Refresh();
+        }
     }
 }
 
@@ -234,10 +236,20 @@ void AFarmPlayerController::EnterFieldView()
         Piece->RegisterComponent();
         ViewParts.Add(Piece);
     }
+    HandProvision=NewObject<UStaticMeshComponent>(GetPawn());
+    HandProvision->SetupAttachment(ViewParts[Grip]);
+    HandProvision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    HandProvision->SetCanEverAffectNavigation(false);
+    HandProvision->SetCastShadow(false);
+    HandProvision->SetOnlyOwnerSee(true);
+    HandProvision->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+    HandProvision->SetVisibility(false);
+    HandProvision->RegisterComponent();
 }
 
 void AFarmPlayerController::StowHands()
 {
+    if (HandProvision) HandProvision->SetVisibility(false);
     for (const auto& Part : ViewParts)
         if (IsValid(Part) && Part->IsVisible()) Part->SetVisibility(false);
     DrawnWeapon=INDEX_NONE;
@@ -300,7 +312,7 @@ void AFarmPlayerController::TickFieldView(float Dt)
     if (!Kit || !IsLocalPlayerController()) return;
     const bool bDown=Kit->IsDowned();
     const bool bMenu=Terminal && !Terminal->GetPage().IsNone();
-    if (bDown || bMenu || !Exploring() || bJetpackActive || IsDriving()) CloseKit();
+    if (bDown || bMenu || bJetpackActive || IsDriving()) CloseKit();
     if (bDown)
     {
         bMovingToDestination=false;
@@ -321,7 +333,7 @@ void AFarmPlayerController::TickFieldView(float Dt)
     else if (bTriggerHeld && ReachTime<=0.f && HealTime<=0.f) Kit->Fire();
     // An empty magazine can start reloading inside Fire. Keep the trigger
     // held for automatic weapons but require a new sight command afterwards.
-    if (Kit->IsReloading() || Kit->GetWeapon()==EFieldWeapon::Knife) StopAim();
+    if (Kit->IsHolstered() || Kit->IsReloading() || Kit->GetWeapon()==EFieldWeapon::Knife) StopAim();
     Kit->SetWeaponHidden(bFirstPerson || IsDriving() || bJetpackActive || IsVaulting());
     Dt/=FMath::Max(.01f,UGameplayStatics::GetGlobalTimeDilation(this));
     HealTime=FMath::Max(0.f,HealTime-Dt);
@@ -374,6 +386,27 @@ void AFarmPlayerController::TickFieldView(float Dt)
         }
         return;
     }
+    if (Kit->IsHolstered())
+    {
+        if (DrawnWeapon!=INDEX_NONE) StowHands();
+        Camera->SetFieldOfView(WalkFov);
+        Camera->SetFirstPersonFieldOfView(HandFov);
+        const bool Holding=Kit->GetHeldCount()>0;
+        const float Reach=Bell(ReachTime/.49f);
+        ViewParts[Left]->SetVisibility(true);
+        ViewParts[Left]->SetRelativeLocationAndRotation(FVector(34+Reach*15,-18+Reach*8,-22+Reach*13),FRotator(15,11,-17));
+        ViewParts[Right]->SetVisibility(!Holding);
+        ViewParts[Right]->SetRelativeLocationAndRotation(FVector(34,18,-22),FRotator(15,-11,17));
+        ViewParts[Grip]->SetVisibility(Holding);
+        HandProvision->SetVisibility(Holding);
+        if (Holding)
+        {
+            ViewParts[Grip]->SetRelativeLocationAndRotation(FVector(42+Reach*5,16,-13+Reach*3),FRotator(-4,-16,3));
+            CitySupplyArt::InHand(HandProvision,Kit->GetHeldItem());
+        }
+        return;
+    }
+    HandProvision->SetVisibility(false);
     const int32 Slot=static_cast<int32>(Kit->GetWeapon());
     const FMount& Mount=Mounts[Slot];
     if (DrawnWeapon!=Slot)

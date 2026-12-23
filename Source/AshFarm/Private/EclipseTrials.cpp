@@ -17,7 +17,7 @@ namespace EclipseCourts
     const FVector Sockets[]={{-384,-665,9},{-384,665,9},{768,0,9}};
     const TCHAR* const Sites[]={TEXT("Observatory"),TEXT("Spiral Furnace")};
     const TCHAR* const Guardians[]={TEXT("Star Ray Matriarch"),TEXT("Molten Forge King")};
-    const TCHAR* const Spoils[]={TEXT("2 clean water"),TEXT("3 timber")};
+    const TCHAR* const Spoils[]={TEXT("2 clean water"),TEXT("3 materials")};
     constexpr float LensRadius=204.f;
     float FrontSpeed(int32 Health, bool bQuenched)
     {
@@ -117,14 +117,14 @@ bool AEclipseBasin::UseTrial(const FVector& P)
         {
             auto* Stock=GetGameInstance()->GetSubsystem<UAshFarmInventorySubsystem>();
             const int32 Count=I?3:2;
-            const FName Resource(I?TEXT("Wood"):TEXT("Water"));
-            if (Stock && Stock->HasResource(Resource) && Stock->GetFreeCapacity()>=Count)
+            const FName Resource(I?TEXT("Materials"):TEXT("Water"));
+            if (Stock && Stock->GetRoomFor(Resource)>=Count)
             {
                 Trial.Stage=EEclipsePhase::Claimed;
                 Stock->AddResource(Resource,Count);
                 Note(FString::Printf(TEXT("%s stored   /   Claimed this season"),Spoils[I]));
             }
-            else Note(FString::Printf(TEXT("Free %d storage slots   /   Reward reserved"),Count));
+            else Note(I ? FString(TEXT("Materials limit   /   Reward reserved")) : FString::Printf(TEXT("Free %d storage slots   /   Reward reserved"),Count));
         }
         else
         {

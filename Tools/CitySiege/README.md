@@ -16,11 +16,11 @@ Both creatures start by attacking the relay. They can alternate between the buil
 ## Saving a relay
 
 1. Stop the titan quickly. Each building strike tears off a storey over 2.1 seconds. Structural members and equipment fall separately. Collision height follows the surviving structure. After three hits only the foundation, salvage, rubble and panel remain.
-2. A kill recovers four timber. Overflow remains at this particular relay until the warehouse has room. Use the console to claim it.
-3. Approach the roadside pedestal on foot. Aim at it and press LMB or E in first person. Repair uses warehouse stock. Each missing floor costs two timber, up to six for a complete rebuild. An empty depot, ongoing attack, falling fragments or repeated click cannot spend timber.
+2. A titan kill adds four building materials to your backpack, even if the warehouse is full.
+3. Approach the roadside pedestal on foot and stand clear of the foundation. Aim at the panel and press **E** in first person. Each missing floor uses two materials, up to six for a complete rebuild. Nothing is spent if an attack is under way, debris is still falling, you lack materials or you repeat the command.
 4. Watch the original pieces return one level at a time. Stand clear of the foundation. The repair blocks new attacks here for 180 seconds.
 
-The new relay buildings are independent of the baked New York blocks. The latter combine many properties into one draw mesh. Existing landmarks, homes, roads, doorways and occupied interiors retain their original meshes. Sites are surveyed on demand, at least 165 m apart, with a 36-site session limit. Leaving the encounter retires the giant beyond 306 m. The relay and unclaimed timber remain for the current game session. A new game starts a fresh survey.
+The new relay buildings are independent of the baked New York blocks. The latter combine many properties into one draw mesh. Existing landmarks, homes, roads, doorways and occupied interiors retain their original meshes. Sites are surveyed on demand, at least 165 m apart, with a 36-site session limit. Leaving the encounter retires the giant beyond 306 m. The relay and its repairs persist for the current game session. A new game starts a fresh survey.
 
 The two giant variants build on the team's Maw and Veil geometry and Blender joint pivots. New armour, conductors, combat poses and warning effects distinguish them from the wildlife. The buildings use the existing Farmstead and Greyline materials. No map reimport is required.
 
@@ -28,6 +28,6 @@ The two giant variants build on the team's Maw and Veil geometry and Blender joi
 
 Run the following separately in fresh development games on Main. The commands only exist outside shipping builds.
 
-- `FarmSiege Test` uses real world collision to find a plot. It advances the siege simulation through three strikes, samples an actual mesh instance in motion, checks collision height, uses both damage routes and verifies full storage, one-time salvage, insufficient timber, double spending and exact reassembly. It restores the warehouse quantities and removes the probe actors. Look for `CitySiege TEST PASS` in the log.
+- `FarmSiege Test` uses real world collision to find a plot. It advances the siege simulation through three strikes, samples an actual mesh instance in motion, checks collision height, uses both damage routes and verifies one-time salvage with a full warehouse, insufficient materials, duplicate repairs and exact reassembly. It restores the building material count and removes the probe actors. Look for `CitySiege TEST PASS` in the log.
 - `FarmSiege Ground` and `FarmSiege Air` select the respective creature and move the camera to its street for inspection.
 - For rendered evidence, run `verify_main.py` from the Unreal Python console with Main loaded and PIE stopped. It starts two temporary sessions. It elevates the camera to isolate the raid, uses the engine damage function to finish the ground titan, and injects the existing first-person select action to test the repair console. The extra portrait angle briefly hides the HUD. Street, impact and repair shots keep it. Results and stills go to `Saved/CitySiege`. Use `ASHFARM_SIEGE_QUIT=1` only with a dedicated editor.

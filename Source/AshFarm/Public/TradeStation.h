@@ -5,7 +5,7 @@
 #include "GameFramework/Actor.h"
 #include "TradeStation.generated.h"
 
-/** Point of access to the world's market. No stock or currency is owned by the radio. */
+/** Radio desk for replacing depleted starter seed varieties. */
 UCLASS(Blueprintable)
 class ASHFARM_API ATradeStation : public AActor, public IFarmInteractable
 {
@@ -16,8 +16,8 @@ public:
     static ATradeStation* Find(UWorld* World);
     static void InstallAtWarehouse(UWorld* World);
 
-    UFUNCTION(BlueprintCallable, Category="Trade")
-    bool RequestTrade(FName ResourceId, int32 Quantity, bool bBuying);
+    UFUNCTION(BlueprintCallable, Category="Seeds")
+    bool RequestSeed(FName ResourceId);
 
     virtual void OnFarmInteracted_Implementation(APlayerController* Controller) override;
 };

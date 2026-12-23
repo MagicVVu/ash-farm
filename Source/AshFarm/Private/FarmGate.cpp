@@ -341,7 +341,7 @@ bool AFarmGate::Restore()
     auto* Session=GetWorld()->GetGameInstance();
     auto* Depot=Session?Session->GetSubsystem<UAshFarmInventorySubsystem>():nullptr;
     TGuardValue<bool> InTransaction(bRepairing,true);
-    if (!Depot || Depot->GetQuantity("Wood")<2 || Depot->RemoveResource("Wood",2)!=2) return false;
+    if (!Depot || Depot->GetQuantity("Materials")<2 || Depot->RemoveResource("Materials",2)!=2) return false;
     const bool Broken=Integrity<=0;
     Integrity=100;
     ImpactTime=-1.f;
@@ -354,7 +354,7 @@ bool AFarmGate::Restore()
 FString AFarmGate::GetPrompt() const
 {
     const TCHAR* Name=bNorthGate?TEXT("north gate"):TEXT("south gate");
-    if (Integrity<=0) return FString::Printf(TEXT("Repair %s  /  2 timber"),Name);
+    if (Integrity<=0) return FString::Printf(TEXT("Repair %s  /  2 materials"),Name);
     if (bBlocked) return FString::Printf(TEXT("Reopen %s  /  Lane blocked"),Name);
     if (Hold>0 && Aperture>=1)
         return FString::Printf(TEXT("Close %s  /  Auto in %d s"),Name,FMath::CeilToInt(Hold));
@@ -374,7 +374,7 @@ void AFarmGate::OnFarmInteracted_Implementation(APlayerController* Controller)
     if (Integrity<=0)
     {
         const bool Repaired=Restore();
-        if (PC->Terminal) PC->Terminal->Notify(Repaired ? TEXT("Gate restored") : TEXT("Repair requires 2 timber"));
+        if (PC->Terminal) PC->Terminal->Notify(Repaired ? TEXT("Gate restored") : TEXT("Repair requires 2 materials"));
         return;
     }
     Drive(!bOpening);

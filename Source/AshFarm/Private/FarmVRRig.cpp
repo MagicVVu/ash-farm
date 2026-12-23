@@ -1,4 +1,6 @@
 #include "FarmVRRig.h"
+#include "CitySupplyArt.h"
+#include "CitySupplies.h"
 #include "FarmPlayerController.h"
 #include "FarmVRPanel.h"
 #include "FarmVRWeapon.h"
@@ -69,6 +71,19 @@ void UFarmVRRig::Start(AFarmPlayerController& Controller, ACharacter& Body)
     GearLabel->SetOnlyOwnerSee(true);
     GearLabel->SetVisibility(false);
     GearLabel->RegisterComponent();
+    HandLabel=NewObject<UTextRenderComponent>(&Body);
+    HandLabel->SetupAttachment(Eyes);
+    HandLabel->SetRelativeLocationAndRotation(FVector(90,0,-27),FRotator(16,180,0));
+    HandLabel->SetHorizontalAlignment(EHTA_Center);
+    HandLabel->SetVerticalAlignment(EVRTA_TextCenter);
+    HandLabel->SetWorldSize(2.9f);
+    HandLabel->SetTextRenderColor(FColor(248,232,190));
+    HandLabel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    HandLabel->SetCanEverAffectNavigation(false);
+    HandLabel->SetCastShadow(false);
+    HandLabel->SetOnlyOwnerSee(true);
+    HandLabel->SetVisibility(false);
+    HandLabel->RegisterComponent();
     HideBody();
     BuildHands();
     if (PC->GetLocalPlayer()) BuildPanel();
@@ -178,12 +193,18 @@ void UFarmVRRig::BuildHands()
     Plate->SetRelativeLocation(FVector(-.35,0,0));
     Plate->SetRelativeScale3D(FVector(.003,.23,.054));
 
+    auto* Back=Mesh(HandLabel,TEXT("/Engine/BasicShapes/Cube.Cube"));
+    Back->SetMaterial(0,Plate->GetMaterial(0));
+    Back->SetRelativeLocation(FVector(-.35,0,0));
+    Back->SetRelativeScale3D(FVector(.003,.69,.05));
+
     LeftHand = Item(Left, TEXT("OpenL"));
     RightHand = Item(Right, TEXT("OpenR"));
     for (auto* Hand : {LeftHand.Get(), RightHand.Get()})
         Hand->SetRelativeLocation(FVector(-8,0,0));
     // Keep the gun at the grip position but use the Touch aim orientation.
     Grip = Item(Aim, TEXT("GripR"));
+    Provision=Mesh(Grip,TEXT("/Engine/BasicShapes/Cube.Cube"));
     for (const TCHAR* Name : {TEXT("Knife"), TEXT("Rifle"), TEXT("Rocket"), TEXT("Laser")})
         Weapons.Add(Item(Grip, Name));
     Magazine = Item(Grip, TEXT("Mag"));
@@ -204,15 +225,36 @@ bool UFarmVRRig::WeaponPose(FTransform& OutGrip) const
     return true;
 }
 
+void UFarmVRRig::HandMessage(const FString& Message)
+{
+    if (Message!=LastMessage)
+    {
+        LastMessage=Message;
+        HandLabel->SetText(FText::FromString(Message));
+    }
+    HandTime=1.65f;
+}
+
 void UFarmVRRig::UpdateHands(bool bLeft, bool bRight)
 {
     const auto* Kit = PC->GetExpeditionLoadout();
     FTransform Pose;
     const bool bArmed = bRight && Kit && WeaponPose(Pose);
+    const bool bHolding=bRight && Kit && Kit->GetHeldCount()>0 && CanPoint() && !bSeatedDriver &&
+        !PC->IsJetpackActive() && Placement.IsNone();
+    if (bHolding)
+    {
+        CitySupplyArt::InHand(Provision,Kit->GetHeldItem());
+        if (const auto* Food=FCitySupplyInfo::FindFood(Kit->GetHeldItem()))
+            HandMessage(FString::Printf(TEXT("%s x%d    A  %s    B  Pack"),Food->Label,Kit->GetHeldCount(),
+                Food->Id=="Water"?TEXT("Drink"):TEXT("Eat")));
+    }
+    Provision->SetVisibility(bHolding);
+    HandLabel->SetVisibility(HandTime>0.f && CanPoint() && !bSeatedDriver && !PC->IsJetpackActive(),true);
     LeftHand->SetVisibility(bLeft);
-    RightHand->SetVisibility(bRight && !bArmed);
-    Grip->SetVisibility(bArmed);
-    if (bArmed) Grip->SetWorldLocation(Pose.GetLocation());
+    RightHand->SetVisibility(bRight && !bArmed && !bHolding);
+    Grip->SetVisibility(bArmed || bHolding);
+    if (bArmed || bHolding) Grip->SetWorldLocation(Right->GetComponentLocation());
     const int32 Slot = bArmed ? static_cast<int32>(Kit->GetWeapon()) : INDEX_NONE;
     for (int32 I = 0; I < Weapons.Num(); ++I)
         Weapons[I]->SetVisibility(I == Slot);

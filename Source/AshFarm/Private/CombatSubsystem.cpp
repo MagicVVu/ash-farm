@@ -22,7 +22,7 @@ void UCombatSubsystem::RegisterCombatResources()
         if (!Inventory) return;
         // Water is already a farm resource. Food travels in the same pack
         // and gets its own labels when the player returns it to the warehouse.
-        for (int32 I=1;I<FCitySupplyInfo::FoodSlots;++I)
+        for (int32 I=1;I<FCitySupplyInfo::Rations;++I)
         {
             const auto& Food=FCitySupplyInfo::Get(ECitySupply(I));
             Inventory->RegisterResource({Food.Id,TEXT("Food"),FText::FromString(Food.Label)});
@@ -31,7 +31,6 @@ void UCombatSubsystem::RegisterCombatResources()
             {TEXT("Ammo_556"),TEXT("Combat"),FText::FromString(TEXT("5.56 mm rounds"))},
             {TEXT("Ammo_Rocket"),TEXT("Combat"),FText::FromString(TEXT("Rockets"))},
             {TEXT("Medkit"),TEXT("Combat"),FText::FromString(TEXT("Medkit"))},
-            {TEXT("Scrap"),TEXT("Material"),FText::FromString(TEXT("Scrap"))},
             {TEXT("Maw_Trophy"),TEXT("Combat"),FText::FromString(TEXT("Riftjaw trophy"))},
             {TEXT("Weapon_Launcher"),TEXT("Combat"),FText::FromString(TEXT("Rocket launcher"))},
             {TEXT("Weapon_Laser"),TEXT("Combat"),FText::FromString(TEXT("Laser cannon"))},
@@ -78,13 +77,13 @@ void UCombatSubsystem::InstallMainCaches()
         Loot(TEXT("Weapon_Rifle"),TEXT("Combat"),1,ECombatLootKind::Weapon,TEXT("Carbine")),
         Loot(TEXT("Ammo_556"),TEXT("Combat"),30,ECombatLootKind::Ammunition,TEXT("Rounds")),
         Loot(TEXT("Water"),TEXT("Water"),5,ECombatLootKind::Supply,TEXT("Water")),
-        Loot(TEXT("Wood"),TEXT("Material"),4,ECombatLootKind::Supply,TEXT("Timber")),
+        Loot(TEXT("Materials"),TEXT("Material"),4,ECombatLootKind::Supply,TEXT("Building materials")),
         Loot(TEXT("Seed_Carrot"),TEXT("Seed"),2,ECombatLootKind::Supply,TEXT("Carrot seeds"))});
     Spawn(TEXT("BasinApproachSupply"),Basin,{
         Loot(TEXT("Ammo_556"),TEXT("Combat"),15,ECombatLootKind::Ammunition,TEXT("Rounds")),
         Loot(TEXT("Ammo_Rocket"),TEXT("Combat"),2,ECombatLootKind::Ammunition,TEXT("Rockets")),
         Loot(TEXT("Medkit"),TEXT("Combat"),1,ECombatLootKind::Supply,TEXT("Medkit")),
-        Loot(TEXT("Scrap"),TEXT("Material"),5,ECombatLootKind::Supply,TEXT("Scrap")),
+        Loot(TEXT("Materials"),TEXT("Material"),5,ECombatLootKind::Supply,TEXT("Building materials")),
         Loot(TEXT("Water"),TEXT("Water"),3,ECombatLootKind::Supply,TEXT("Water"))});
 }
 

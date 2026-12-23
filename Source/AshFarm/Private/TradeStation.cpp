@@ -4,7 +4,10 @@
 #include "EngineUtils.h"
 #include "FarmPlayerController.h"
 #include "FarmTerminal.h"
-#include "TradeSubsystem.h"
+#include "AshFarmInventorySubsystem.h"
+#include "Engine/GameInstance.h"
+#include "FarmSeason.h"
+#include "Kismet/GameplayStatics.h"
 
 ATradeStation::ATradeStation()
 {
@@ -43,17 +46,21 @@ void ATradeStation::InstallAtWarehouse(UWorld* World)
         if (Station) Station->AttachToComponent(Radio, FAttachmentTransformRules::KeepWorldTransform);
         return;
     }
-    UE_LOG(LogTemp, Warning, TEXT("Trade station offline: no warehouse RadioDesk marker"));
+    UE_LOG(LogTemp, Warning, TEXT("Seed radio offline: no warehouse RadioDesk marker"));
 }
 
-bool ATradeStation::RequestTrade(FName ResourceId, int32 Quantity, bool bBuying)
+bool ATradeStation::RequestSeed(FName ResourceId)
 {
-    auto* Market = GetWorld()->GetSubsystem<UTradeSubsystem>();
-    return Market && (bBuying ? Market->Buy(ResourceId, Quantity) : Market->Sell(ResourceId, Quantity));
+    if (ResourceId != "Seed_Carrot" && ResourceId != "Seed_Cabbage") return false;
+    auto* Season = GetWorld()->GetGameState<AFarmSeason>();
+    if ((Season && !Season->Result.IsNone()) || UGameplayStatics::IsGamePaused(this)) return false;
+    auto* Inventory = UGameInstance::GetSubsystem<UAshFarmInventorySubsystem>(GetGameInstance());
+    return Inventory && Inventory->HasCategory(ResourceId, "Seed") && !Inventory->GetQuantity(ResourceId)
+        && Inventory->AddResource(ResourceId, 1) == 1;
 }
 
 void ATradeStation::OnFarmInteracted_Implementation(APlayerController* Controller)
 {
     auto* PC = Cast<AFarmPlayerController>(Controller);
-    if (PC && PC->Terminal) PC->Terminal->Command("Trade");
+    if (PC && PC->Terminal) PC->Terminal->Command("SeedRadio");
 }

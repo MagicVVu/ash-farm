@@ -15,14 +15,22 @@ Open **Main** in Unreal Engine 5.8 and press **Play**. The first light at the so
 | Right mouse | Tap to aim. Tap again to lower the weapon. In a panel or build preview it cancels instead. |
 | E | Inspect, collect supplies, operate a door or device, salvage a sentry or counter in the Old Basin. |
 | F | Board a nearby vehicle or leave it at rest. Release the fire button and press again to fire from a vehicle. |
-| B | Open or close the warehouse inventory. |
+| B / middle mouse | Open or close the backpack. Assign two unlocked weapons and check carried food, water and building materials. |
 | I | Preview a shelter. Left click to build or right click to cancel. |
-| 1–4 / wheel | Select a weapon / cycle available weapons. |
+| 1 / 2 | Draw the weapon in that slot. Press again to stow it. While holding food, water or produce, press 1 to consume one serving or 2 to pack the stack. |
+| Wheel | Switch between the two assigned weapons. |
 | R / H | Reload / use a medkit. Both lower the weapon. |
-| Middle mouse | Open the field kit. Use its buttons or the number keys, R and H. |
 | T | Preview a sentry, then switch between machine gun and laser. Left click places it. |
 
-In management view, left click selects an object. Right click uses the object or sets a walking destination. Check the well at the northeast edge of the farm. The **Build** panel lists the two gate repairs separately.
+In management view, left click selects an object. Right click uses the object or sets a walking destination. Use **Stock** to inspect storage and **Pack 1** to retrieve a serving. The **Build** panel lists the two gate repairs separately.
+
+## Food, water and construction
+
+On Quest, squeeze the **right grip** for the pack. Choose a slot and assign a weapon. **A** draws the first and **B** the second. Press the same button again to stow it. To pick up food, a water bottle or ripe produce, point at it and squeeze the **right trigger**. Your weapon goes away. Press **A** to eat or drink one serving, or **B** to keep the rest. On PC use **E**, then **1** or **2**.
+
+A newly planted bed uses one bottle from your pack when planted and another at 50% growth. Water each bed separately. Dry crops wait until watered. The six starting beds are halfway grown, so the six starting bottles can finish that first planting. For a fresh cycle of all six beds, set aside twelve bottles plus drinking water. The well’s reserve stays separate.
+
+You start with twelve building materials. A machine gun uses two, a greenhouse three, a shelter four and a laser sentry five. Dismantle a sentry to recover all its materials. Read the [supplies guide](../Supplies.md) for collection sites.
 
 ![Over the city in fifth gear](Main/Gear5.png)
 
@@ -64,7 +72,7 @@ The 19:00 warning gives you an hour to park clear of the gates. **Both gates clo
 
 A runner can climb alone. A walker needs three others at the same wall. Shoot the climber or take away its support before it reaches the top. Spitters need a clear shot and can use an open gate. Street infected can follow you home during the day. Keep a second line of sentries inside to cover the fields. Both types have unlimited ammunition and require a clear line of fire.
 
-A breach lets the attackers through. You keep your funds. A broken gate stays open until repaired for **two timber**. Raiders inside look for a visible survivor, active crops, the well and finally idle beds. No more than three can claim a facility at once. Each hit costs 2 durability for a runner, 3 for a walker or 8 for a brute. A ruined field stops growing but retains its crop. A disabled well stops working. Repair either for **one timber per 40 durability**, up to 100.
+A breach lets the attackers through. A broken gate stays open until repaired for **two building materials**. Raiders inside look for a visible survivor, active crops, the well and finally idle beds. No more than three can claim a facility at once. Each hit costs 2 durability for a runner, 3 for a walker or 8 for a brute. You can still plant, water and harvest a damaged bed. Repair a ruined bed before fitting a greenhouse. A disabled well stops working. Each repair uses **one building material** and restores up to 40 durability, capped at 100.
 
 ![The south gate during a breach](Main/Invasion.png)
 

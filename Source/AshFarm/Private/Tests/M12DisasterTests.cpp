@@ -93,7 +93,7 @@ bool FM12DisasterProtection::RunTest(const FString& Parameters)
     FFarmBuildingRecipe Recipe;
     Recipe.TypeTag = FGameplayTag::RequestGameplayTag(TEXT("Farm.Building.Shelter"));
     Shelter->Configure(Recipe);
-    Stock->AddResource(TEXT("Wood"), 3);
+    Stock->AddResource(TEXT("Materials"), 3);
     if (!TestTrue(TEXT("Install M06 greenhouse"), Buildings->InstallGreenhouse(Covered))) return false;
     TestTrue(TEXT("Trigger acid rain"), Hazards->Trigger(TEXT("AcidRain"), 60));
     TestEqual(TEXT("Unprotected"), Open->GetDurability(), 76.f);
@@ -105,14 +105,14 @@ bool FM12DisasterProtection::RunTest(const FString& Parameters)
     TestEqual(TEXT("Shelter blocks sand"), Nearby->GetDurability(), 88.f);
     TestEqual(TEXT("Greenhouse reduces sand"), Covered->GetDurability(), 91.f);
     Hazards->EndDisaster();
-    const float Normal = Open->GetPlantEnvironment().SoilGrowthMultiplier;
+    const float Normal = Open->GetGrowthSpeedMultiplier();
     Hazards->Trigger(TEXT("Radiation"), 60);
-    TestEqual(TEXT("Open bed slowed"), Open->GetPlantEnvironment().SoilGrowthMultiplier, Normal * .5f);
-    TestEqual(TEXT("Shelter softens temporary penalty"), Nearby->GetPlantEnvironment().SoilGrowthMultiplier, Normal * .75f);
+    TestEqual(TEXT("Open bed keeps its growth rate"), Open->GetGrowthSpeedMultiplier(), Normal);
+    TestEqual(TEXT("Shelter does not change watering rhythm"), Nearby->GetGrowthSpeedMultiplier(), Normal);
     TestEqual(TEXT("Greenhouse radiation damage"), Covered->GetDurability(), 82.f);
     Covered->Destroy();
     Hazards->EndDisaster();
-    TestEqual(TEXT("Exposure cleared"), Open->GetPlantEnvironment().SoilGrowthMultiplier, Normal);
+    TestEqual(TEXT("Exposure cleared"), Open->GetGrowthSpeedMultiplier(), Normal);
     TestEqual(TEXT("Damage remains"), Open->GetDurability(), 46.f);
     TestFalse(TEXT("Destroyed targets cannot be repaired"), Hazards->Repair(Covered));
     for (int32 N = 0; N < 2; ++N)
@@ -123,11 +123,11 @@ bool FM12DisasterProtection::RunTest(const FString& Parameters)
     TestEqual(TEXT("Destroyed shelter no longer protects"), Hazards->GetDurability(Shelter), 0.f);
     TestEqual(TEXT("Same impact used pre-wave shelter status"), Nearby->GetDurability(), 58.f);
     TestEqual(TEXT("Next wave no longer shielded"), Hazards->GetDamageMultiplier(Nearby, TEXT("Sandstorm")), 1.f);
-    TestFalse(TEXT("Broken bed refuses work"), Open->AcceptsWork(TEXT("Carrot")));
-    TestEqual(TEXT("Broken bed refuses water"), Open->ApplyWater(10.f), 0.f);
+    TestTrue(TEXT("Broken bed still supports planting"), Open->AcceptsWork(TEXT("Carrot")));
+    TestFalse(TEXT("Empty bed never requests a bottle"), Open->NeedsWater());
     TestFalse(TEXT("Broken bed refuses upgrade"), Buildings->InstallGreenhouse(Open));
     TestTrue(TEXT("Broken bed can be repaired"), Hazards->Repair(Open));
-    TestTrue(TEXT("Repair restores work"), Open->AcceptsWork(TEXT("Carrot")));
+    TestTrue(TEXT("Repaired bed still accepts work"), Open->AcceptsWork(TEXT("Carrot")));
     Fixture.ForwardErrorMessages(this);
     return true;
 }
@@ -144,15 +144,15 @@ bool FM12DisasterRepair::RunTest(const FString& Parameters)
     auto* Stock = World->GetGameInstance()->GetSubsystem<UAshFarmInventorySubsystem>();
     auto* Pump = World->SpawnActor<AHandPump>();
     if (!Hazards || !Stock || !Pump) return false;
-    Stock->RemoveResource(TEXT("Wood"), Stock->GetQuantity(TEXT("Wood")));
+    Stock->RemoveResource(TEXT("Materials"), Stock->GetQuantity(TEXT("Materials")));
     Pump->SetDurability(10.f);
     TestEqual(TEXT("Shared state with legacy API"), Hazards->GetDurability(Pump), 10.f);
     Hazards->Trigger(TEXT("AcidRain"), 60);
     TestEqual(TEXT("Clamped to zero"), Pump->GetDurability(), 0.f);
     TestEqual(TEXT("Broken pump disabled"), Pump->PressPump(), 0.f);
-    TestFalse(TEXT("No wood rejects repair"), Hazards->Repair(Pump));
+    TestFalse(TEXT("No materials rejects repair"), Hazards->Repair(Pump));
     TestEqual(TEXT("No free health"), Pump->GetDurability(), 0.f);
-    Stock->AddResource(TEXT("Wood"), 4);
+    Stock->AddResource(TEXT("Materials"), 4);
     auto* Bus = World->GetSubsystem<UFarmEventSubsystem>();
     auto* Listener = NewObject<UFarmEventTestListener>(Bus);
     auto* Channel = Bus->GetChannel(FarmEvents::StockChanged());
@@ -160,7 +160,7 @@ bool FM12DisasterRepair::RunTest(const FString& Parameters)
     Channel->OnEvent.AddUniqueDynamic(Listener, &UFarmEventTestListener::Record);
     Listener->AfterRecord = [this, Pump, Hazards](const FFarmEvent& Event)
     {
-        TestEqual(TEXT("Wood listener sees restored pump"), Pump->GetDurability(), 40.f);
+        TestEqual(TEXT("Materials listener sees restored pump"), Pump->GetDurability(), 40.f);
         TestFalse(TEXT("Nested repair rejected"), Hazards->Repair(Pump));
     };
     TestTrue(TEXT("Repair while hazard active"), Hazards->Repair(Pump));
@@ -173,7 +173,7 @@ bool FM12DisasterRepair::RunTest(const FString& Parameters)
     Hazards->Repair(Pump);
     TestEqual(TEXT("Healing clamped"), Pump->GetDurability(), 100.f);
     TestFalse(TEXT("No repair at full health"), Hazards->Repair(Pump));
-    TestEqual(TEXT("Only three repairs charged"), Stock->GetQuantity(TEXT("Wood")), 1);
+    TestEqual(TEXT("Only three repairs charged"), Stock->GetQuantity(TEXT("Materials")), 1);
     Fixture.ForwardErrorMessages(this);
     return true;
 }

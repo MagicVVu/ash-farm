@@ -18,8 +18,6 @@ namespace FarmEvents
     ASHFARM_API FGameplayTag StockChanged();
     ASHFARM_API FGameplayTag StockLow();
     ASHFARM_API FGameplayTag CapacityChanged();
-    ASHFARM_API FGameplayTag TradeCompleted();
-    ASHFARM_API FGameplayTag TradeRestocked();
     ASHFARM_API FGameplayTag DisasterStarted();
     ASHFARM_API FGameplayTag DisasterEnded();
     ASHFARM_API FGameplayTag FacilityDurabilityChanged();
@@ -39,7 +37,7 @@ struct ASHFARM_API FFarmEvent
     UPROPERTY(BlueprintReadOnly, Category="Farm|Events")
     int32 BedId = INDEX_NONE;
 
-    /** Crop row, traded or stored resource ID, or the disaster type. */
+    /** Crop row, stored resource ID, or the disaster type. */
     UPROPERTY(BlueprintReadOnly, Category="Farm|Events")
     FName ItemId;
 

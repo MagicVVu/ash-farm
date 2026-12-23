@@ -36,11 +36,19 @@ If UnrealPak reports that Zen is healthy but AutomationTool cannot read its log 
 | Right stick left or right | Turn 30° once, then return to neutral |
 | X | Board a nearby vehicle or exit when stopped and landed. Leave clearance beside the vehicle |
 | Y | Start the jetpack or cut thrust. Cutting thrust in the air causes a fall |
-| A / B | Next / previous owned weapon on foot. Collect another weapon first |
+| A / B | Draw the weapon assigned to slot A or B. Press the same button to holster. With food or water in hand, A consumes one and B packs the rest |
 | Right grip (side button) | Squeeze once to open the backpack. Release and squeeze again to close it or any other panel |
-| Right trigger | Pick up an item, interact with a target or select a panel button. Otherwise, attack along the controller's aim. Hold to repeat with the carbine or laser |
+| Right trigger | Take food, water or a ripe harvest into the right hand, open a cabinet, interact or select a panel button. Aim away from interactions to fire a drawn weapon. Hold to repeat with the carbine or laser |
 | Right stick click | Reload the equipped firearm |
-| Field inventory | Check health, food, water and stamina. Use a medkit or select **Eat and drink** |
+| Backpack | Point at A or B to assign an unlocked weapon. Select a ration, vegetable or medkit to use one. Select **Build** to spend building materials. |
+
+![Backpack in the Main map at the start of the season](Backpack.png)
+
+The knife starts in slot A. Collect the courtyard armory to unlock the other weapons. The first firearm fills the free slot. Choosing the same weapon in the opposite slot swaps the two. Slot changes never fire a shot. The depot has a separate stock list. Building materials are a shared count and use no depot space.
+
+**Fields.** Point at a planted bed and choose **Water**. A new plot needs one bottle at planting and one at half growth. Each of the six established plots needs just the second bottle. Dry plots wait for you. Point at the ripe bed and pull the trigger once to take the harvest directly into your hand.
+
+**Construction.** Choose a turret or shelter, aim at clear, level ground and pull the trigger when the prompt says **Build**. Squeeze the right grip to cancel. Choose **Extend depot** for a storage expansion. Select a field to install a greenhouse.
 
 Point at a nearby item to see the cyan ray and amber dot. A squeeze that picked something up cannot start firing when the item disappears. Release the trigger to attack again. The panel stays in front of the opening position while you look around. Close it to resume stick movement. Recentre both sticks after changing travel modes or losing tracking.
 

@@ -9,6 +9,11 @@
 #include "GreylineConsole.h"
 #include "HandPump.h"
 #include "PlantBed.h"
+#include "PlantBase.h"
+#include "TradeStation.h"
+#include "NightWatch.h"
+#include "ExpeditionLoadout.h"
+#include "FarmBuildingSubsystem.h"
 #include "SeedLab.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -128,7 +133,12 @@ void UFarmVRRig::SelectTarget(const FHitResult& Hit)
     AActor* Target = Hit.GetActor();
     if (!IsValid(Target) || !Target->GetClass()->ImplementsInterface(UFarmInteractable::StaticClass())) return;
     if (const auto* Lab = Cast<ASeedLab>(Target); Lab && !Lab->CanUse(PC)) return;
-    if (Target->IsA<AHandPump>() || Target->IsA<APlantBed>() || Target->IsA<AAshFarmWarehouse>()
+    if (auto* Bed=Cast<APlantBed>(Target); Bed && Bed->CurrentPlant && Bed->CurrentPlant->IsMature())
+    {
+        if (!Bed->HarvestToHand()) HandMessage(TEXT("Use A or B to free your hand"));
+        return;
+    }
+    if (Target->IsA<ATradeStation>() || Target->IsA<AHandPump>() || Target->IsA<APlantBed>() || Target->IsA<AAshFarmWarehouse>()
         || Target->IsA<AFarmGate>() || Target->IsA<ASeedLab>())
     {
         if (Panel && PC->SelectFarmActor(Target))
@@ -143,6 +153,18 @@ void UFarmVRRig::SelectTarget(const FHitResult& Hit)
         if (Console->CanUse(PC)) Console->ToggleLights();
     }
     else IFarmInteractable::Execute_OnFarmInteracted(Target, PC);
+}
+
+void UFarmVRRig::ShowConstruction()
+{
+    if (bOpen && Panel && !PC->IsJetpackActive() && !bSeatedDriver) Panel->ShowConstruction();
+}
+
+void UFarmVRRig::BeginPlacement(FName Recipe)
+{
+    SetPanel(false);
+    Placement=Recipe;
+    bRequireRelease=true;
 }
 
 // A custom plane hit keeps the display out of gameplay collision and gun traces.
@@ -200,6 +222,28 @@ bool UFarmVRRig::UpdateRay(bool bTracked, bool bPressed, bool bReleased)
             Pointer->PressPointerKey(EKeys::LeftMouseButton);
         }
     }
+    else if (!Placement.IsNone() && bPoint && CanPoint() && IsHandClear(From))
+    {
+        const FVector End=From+Forward*1250.;
+        const bool Ground=GetWorld()->LineTraceSingleByChannel(Hit,From,End,ECC_Visibility,
+            FCollisionQueryParams(SCENE_QUERY_STAT(FarmBuildVR),true,Player.Get())) &&
+            !FarmVR::IntactPane(GetWorld(),From,End,Hit) && Hit.GetActor() && Hit.ImpactNormal.Z>.93;
+        const bool Shelter=Placement=="Shelter";
+        const bool Laser=Placement=="WatchBeam";
+        auto* Watch=ANightWatch::Find(GetWorld());
+        auto* Buildings=GetWorld()->GetSubsystem<UFarmBuildingSubsystem>();
+        const bool Clear=Ground && (Shelter
+            ? Hit.GetActor()->ActorHasTag("FarmGround") && Buildings && Buildings->CanBuild("Shelter",Hit.ImpactPoint)
+            : Watch && FMath::Abs(Hit.ImpactPoint.Z)<30. && Watch->SiteError(Hit.ImpactPoint,Laser).IsEmpty());
+        const TCHAR* Label=Shelter?TEXT("Shelter"):Laser?TEXT("Laser"):TEXT("Auto MG");
+        HandMessage(FString::Printf(TEXT("%s    %s    Grip: Cancel"),Label,Clear?TEXT("Trigger: Build"):TEXT("Site blocked")));
+        if (Clear && bPressed)
+        {
+            const bool Done=Shelter ? Buildings->Build("Shelter",Hit.ImpactPoint)!=nullptr : Watch->Deploy(Hit.ImpactPoint,Laser);
+            if (Done) Placement=NAME_None;
+            HandMessage(Done?TEXT("Built"):TEXT("Check site and materials"));
+        }
+    }
     else if (bPoint && CanPoint() && IsHandClear(From))
     {
         auto* Supplies = GetWorld()->GetSubsystem<UCitySupplies>();
@@ -228,6 +272,7 @@ bool UFarmVRRig::UpdateRay(bool bTracked, bool bPressed, bool bReleased)
         }
     }
 
+    if (bOpen && Panel && !Panel->PlacementRequest().IsNone()) BeginPlacement(Panel->PlacementRequest());
     const bool bPointer = bPoint && !bAttack;
     Beam->SetVisibility(bPointer);
     Tip->SetVisibility(bPointer && Hit.bBlockingHit);

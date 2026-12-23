@@ -7,7 +7,6 @@
 #include "NPCWork.generated.h"
 
 class APlantBed;
-class AHandPump;
 class AFieldWorker;
 class UFarmDispatch;
 
@@ -32,6 +31,7 @@ struct FWorkOrder
     FName Kind;
     TWeakObjectPtr<APlantBed> Bed;
     TWeakObjectPtr<class UPlantBase> Crop;
+    int32 Waterings=0;
     FVector Site=FVector::ZeroVector;
     TWeakObjectPtr<AFieldWorker> Assigned;
     bool bSettling=false;
@@ -51,13 +51,11 @@ class ASHFARM_API UFieldWork : public UActorComponent
     GENERATED_BODY()
 public:
     int32 Job=0;
-    float Carried=0;
     float Elapsed=0;
     float Duration=0;
     FVector Goal=FVector::ZeroVector;
     FVector Home=FVector::ZeroVector;
     FName Phase="Idle";
-    TWeakObjectPtr<AHandPump> Pump;
     bool Move(FVector Center,FVector Extent,FName Next);
     void Step(float Delta);
     void Release();

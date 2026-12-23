@@ -21,8 +21,7 @@
 
 namespace
 {
-    const FName WoodId(TEXT("Wood"));
-    constexpr int32 GreenhouseWoodCost = 3;
+    const FName MaterialsId(TEXT("Materials"));
     const TCHAR* RecipePath = TEXT("/Game/0_/Data/DT_Buildings.DT_Buildings");
 }
 
@@ -110,18 +109,24 @@ bool UFarmBuildingSubsystem::IsLocationFree(FVector Location, FVector Extent) co
     return true;
 }
 
+int32 UFarmBuildingSubsystem::GetBuildCost(FName RecipeId) const
+{
+    const auto* Recipe = FindRecipe(RecipeId);
+    return Recipe ? Recipe->MaterialCost : 0;
+}
+
 bool UFarmBuildingSubsystem::CanBuild(FName RecipeId, FVector Location) const
 {
     const FFarmBuildingRecipe* Recipe = FindRecipe(RecipeId);
     UAshFarmInventorySubsystem* Inventory = GetInventory();
     const bool bClass = Recipe && Recipe->BuildingClass;
     const bool bTag = Recipe && Recipe->TypeTag.IsValid();
-    const bool bCost = Recipe && Recipe->WoodCost > 0;
-    const bool bInventory = Inventory && Recipe && Inventory->GetQuantity(WoodId) >= Recipe->WoodCost;
-    const bool bWoodCategory = Inventory && Inventory->HasCategory(WoodId, TEXT("Material"));
+    const bool bCost = Recipe && Recipe->MaterialCost > 0;
+    const bool bInventory = Inventory && Recipe && Inventory->GetQuantity(MaterialsId) >= Recipe->MaterialCost;
+    const bool bMaterialCategory = Inventory && Inventory->HasCategory(MaterialsId, TEXT("Material"));
     const bool bMesh = Recipe && Recipe->Mesh.LoadSynchronous();
     const bool bFree = Recipe && IsLocationFree(Location, Recipe->CollisionExtent);
-    return !bBuildInProgress && bClass && bTag && bCost && bInventory && bWoodCategory && bMesh && bFree;
+    return !bBuildInProgress && bClass && bTag && bCost && bInventory && bMaterialCategory && bMesh && bFree;
 }
 
 AFarmBuilding* UFarmBuildingSubsystem::Build(FName RecipeId, FVector Location)
@@ -146,8 +151,8 @@ AFarmBuilding* UFarmBuildingSubsystem::Build(FName RecipeId, FVector Location)
     AFarmBuilding* NewBuilding = World->SpawnActorDeferred<AFarmBuilding>(Recipe.BuildingClass,
         FTransform(Center), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
     if (!NewBuilding) return nullptr;
-    if (!Inventory->HasCategory(WoodId, TEXT("Material"))
-        || Inventory->RemoveResource(WoodId, Recipe.WoodCost) != Recipe.WoodCost)
+    if (!Inventory->HasCategory(MaterialsId, TEXT("Material")) || Inventory->GetQuantity(MaterialsId) < Recipe.MaterialCost
+        || Inventory->RemoveResource(MaterialsId, Recipe.MaterialCost) != Recipe.MaterialCost)
     {
         NewBuilding->Destroy();
         return nullptr;
@@ -156,7 +161,7 @@ AFarmBuilding* UFarmBuildingSubsystem::Build(FName RecipeId, FVector Location)
     NewBuilding->FinishSpawning(FTransform(Center));
     if (!IsValid(NewBuilding) || NewBuilding->IsActorBeingDestroyed())
     {
-        Inventory->AddResource(WoodId, Recipe.WoodCost);
+        Inventory->AddResource(MaterialsId, Recipe.MaterialCost);
         return nullptr;
     }
     Buildings.Add(NewBuilding);
@@ -169,7 +174,7 @@ bool UFarmBuildingSubsystem::InstallGreenhouse(APlantBed* Bed)
     UAshFarmInventorySubsystem* Inventory = GetInventory();
     if (!IsValid(Bed) || Bed->IsActorBeingDestroyed() || Bed->GetWorld() != GetWorld() || !Bed->IsOperational()
         || Bed->FindComponentByClass<UGreenhouseCoverComponent>() || !Inventory
-        || Inventory->GetQuantity(WoodId) < GreenhouseWoodCost) return false;
+        || Inventory->GetQuantity(MaterialsId) < GreenhouseCost) return false;
 
     UGreenhouseCoverComponent* Cover = NewObject<UGreenhouseCoverComponent>(Bed);
     if (!Cover) return false;
@@ -190,7 +195,7 @@ bool UFarmBuildingSubsystem::InstallGreenhouse(APlantBed* Bed)
         Cover->SetRelativeScale3D(Scale);
         Cover->SetRelativeLocation(-Scale*FVector(Bounds.GetCenter().X,Bounds.GetCenter().Y,Bounds.Min.Z));
     }
-    if (Inventory->RemoveResource(WoodId, GreenhouseWoodCost) != GreenhouseWoodCost)
+    if (Inventory->GetQuantity(MaterialsId) < GreenhouseCost || Inventory->RemoveResource(MaterialsId, GreenhouseCost) != GreenhouseCost)
     {
         Cover->DestroyComponent();
         return false;

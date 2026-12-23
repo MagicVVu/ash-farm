@@ -98,6 +98,12 @@ def exercise():
         center, _ = item.get_actor_bounds(False)
         yield from aim(center.to_tuple())
         yield from interact()
+        if resource=="Water" or resource.startswith("Food_"):
+            check(name + " in hand", str(kit.get_held_item()), resource)
+            check(name + " waits for B",quantity(resource),before)
+            if name in ("Locker","Kitchen","Bedside"):
+                photo(name+"InHand")
+            yield from input_action(pc, "FarmGear2")
         check(name + " collected", quantity(resource), before + count)
         check(name + " removed", len(opened_item(base, resource)), 0)
         photo(name + "Empty")
@@ -183,6 +189,7 @@ def exercise():
     before = quantity(resource)
     yield from aim(serving.get_actor_bounds(False)[0].to_tuple())
     yield from interact()
+    yield from input_action(pc, "FarmGear2")
     check("upper cabinet collected", quantity(resource), before+1)
     yield from face(*bed[:2])
     check("upper cabinet unloaded", len(nearby("SupplyCabinet", front.to_tuple())), 0)

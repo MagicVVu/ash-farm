@@ -76,31 +76,32 @@ bool FM04CapacityTest::RunTest(const FString& Parameters)
     UAshFarmInventorySubsystem* Inventory = M04Tests::StartEmptyWarehouse(Fixture, *this);
     if (!Inventory) return false;
 
-    const FName Wood(TEXT("Wood"));
+    const FName Materials(TEXT("Materials"));
     const FName Water(TEXT("Water"));
-    TestTrue(TEXT("Wood registered at game startup"), Inventory->HasResource(Wood));
+    TestTrue(TEXT("Materials registered at game startup"), Inventory->HasResource(Materials));
     TestTrue(TEXT("Water registered at game startup"), Inventory->HasResource(Water));
     TestTrue(TEXT("Start with a 100-unit warehouse"), Inventory->SetCapacity(100));
-    TestEqual(TEXT("Accept 50 wood"), Inventory->AddResource(Wood, 50), 50);
-    TestEqual(TEXT("Of the next 80 wood only 50 fit"), Inventory->AddResource(Wood, 80), 50);
-    TestEqual(TEXT("Take 30 wood"), Inventory->RemoveResource(Wood, 30), 30);
-    TestEqual(TEXT("Documented example ends with 70 wood"), Inventory->GetQuantity(Wood), 70);
-    TestEqual(TEXT("Water can take only the 30 remaining slots"), Inventory->AddResource(Water, 50), 30);
+    TestEqual(TEXT("Accept building materials"), Inventory->AddResource(Materials, 50), 50);
+    TestEqual(TEXT("Materials have a separate counter"), Inventory->GetUsedCapacity(), 0);
+    TestEqual(TEXT("Fill remaining warehouse slots"), Inventory->AddResource(Water, 120), 100);
+    TestEqual(TEXT("Full warehouse still accepts materials"), Inventory->AddResource(Materials, 50), 50);
+    TestEqual(TEXT("Spend 30 materials"), Inventory->RemoveResource(Materials, 30), 30);
+    TestEqual(TEXT("70 materials remain"), Inventory->GetQuantity(Materials), 70);
     TestEqual(TEXT("No free capacity"), Inventory->GetFreeCapacity(), 0);
     TestFalse(TEXT("Cannot shrink below total stock"), Inventory->SetCapacity(99));
 
     const TArray<FAshFarmInventoryEntry> Matches = Inventory->FindResources(
-        [](const FAshFarmInventoryEntry& Entry) { return Entry.Quantity > 50; });
-    if (TestEqual(TEXT("Only one resource is above 50"), Matches.Num(), 1))
+        [](const FAshFarmInventoryEntry& Entry) { return Entry.Category == "Material" && Entry.Quantity > 50; });
+    if (TestEqual(TEXT("One construction resource is above 50"), Matches.Num(), 1))
     {
-        TestEqual(TEXT("Predicate returned wood"), Matches[0].ResourceId, Wood);
+        TestEqual(TEXT("Predicate returned materials"), Matches[0].ResourceId, Materials);
         TestEqual(TEXT("Query returns current stock"), Matches[0].Quantity, 70);
     }
-    TestEqual(TEXT("Over-removal takes only the available wood"), Inventory->RemoveResource(Wood, 100), 70);
-    TestEqual(TEXT("Wood quantity stops at zero"), Inventory->GetQuantity(Wood), 0);
+    TestEqual(TEXT("Over-removal takes only the available materials"), Inventory->RemoveResource(Materials, 100), 70);
+    TestEqual(TEXT("Materials quantity stops at zero"), Inventory->GetQuantity(Materials), 0);
     TestEqual(TEXT("Unknown ID cannot consume space"), Inventory->AddResource(TEXT("MissingTestResource"), 1), 0);
     TestEqual(TEXT("Negative withdrawal cannot create stock"), Inventory->RemoveResource(Water, -5), 0);
-    TestEqual(TEXT("Inventory still contains just the 30 water"), Inventory->GetUsedCapacity(), 30);
+    TestEqual(TEXT("Warehouse still contains all 100 water"), Inventory->GetUsedCapacity(), 100);
     return true;
 }
 
@@ -139,7 +140,7 @@ bool FM04FarmCycleTest::RunTest(const FString& Parameters)
     UDataTable* InvalidTable = NewObject<UDataTable>();
     InvalidTable->RowStruct = FPlantConfig::StaticStruct();
     FPlantConfig InvalidProduct = *Config;
-    InvalidProduct.HarvestItemId = TEXT("Wood");
+    InvalidProduct.HarvestItemId = TEXT("Materials");
     InvalidTable->AddRow(Row, InvalidProduct);
     Bed->PlantConfigTable = InvalidTable;
     TestFalse(TEXT("An invalid product category cannot leave a crop stranded at harvest"), Bed->PlantSeed(Row));
@@ -152,8 +153,7 @@ bool FM04FarmCycleTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Planting an occupied bed fails"), Bed->PlantSeed(Row));
     TestEqual(TEXT("Occupied bed does not consume another seed"), Inventory->GetQuantity(Config->SeedItemId), 1);
     TestFalse(TEXT("An unripe crop cannot be collected"), Bed->HarvestToWarehouse());
-    Bed->Moisture = 100.0f;
-    Bed->AdvancePlantGrowth(10000.0f);
+    Bed->DebugMatureCrop();
     UPlantBase* MatureCrop = Bed->CurrentPlant.Get();
     if (!TestTrue(TEXT("The M03 crop matured"), MatureCrop && MatureCrop->IsMature())) return false;
 
@@ -183,8 +183,7 @@ bool FM04FarmCycleTest::RunTest(const FString& Parameters)
     Inventory->RemoveResource(Config->HarvestItemId, Config->HarvestAmount);
     Inventory->AddResource(Config->SeedItemId, 1);
     if (!TestTrue(TEXT("The bed accepts another planting"), Bed->PlantSeed(Row))) return false;
-    Bed->Moisture = 100.0f;
-    Bed->AdvancePlantGrowth(10000.0f);
+    Bed->DebugMatureCrop();
     TestTrue(TEXT("The other warehouse accepts the next full harvest"), Bed->Harvest(SecondWarehouse));
     TestEqual(TEXT("Physical delivery credits the same inventory"), Inventory->GetQuantity(Config->HarvestItemId), Config->HarvestAmount);
     return true;
@@ -211,7 +210,7 @@ bool FM04StockDisplayTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("The terminal reads existing stock on arrival"), Station->GetTerminalReadout().ToString().Contains(TEXT("10 / 100")));
     Inventory->RemoveResource(Water, 10);
 
-    for (const FName Resource : {Water, FName(TEXT("Wood")), FName(TEXT("Seed_Carrot")), FName(TEXT("Seed_Cabbage")),
+    for (const FName Resource : {Water, FName(TEXT("Materials")), FName(TEXT("Seed_Carrot")), FName(TEXT("Seed_Cabbage")),
                                  FName(TEXT("Crop_Carrot")), FName(TEXT("Crop_Cabbage"))})
     {
         const TArray<FAshFarmInventoryEntry> Entries = Inventory->GetEntries(NAME_None, true);
@@ -230,7 +229,7 @@ bool FM04StockDisplayTest::RunTest(const FString& Parameters)
             Station->GetTerminalReadout().ToString().ParseIntoArrayLines(Lines);
             TestTrue(TEXT("Terminal row shows the resource and its exact quantity"),
                 Lines.Contains(FString::Printf(TEXT("%s   %d"), *Label, Quantity)));
-            TestEqual(TEXT("Displaying goods does not credit inventory"), Inventory->GetUsedCapacity(), Quantity);
+            TestEqual(TEXT("Displaying goods does not credit inventory"), Inventory->GetUsedCapacity(), Resource == "Materials" ? 0 : Quantity);
         }
     }
     Inventory->SetCapacity(42);
@@ -263,7 +262,7 @@ bool FGreylineConstructionTest::RunTest(const FString& Parameters)
     Floor->Tags.Add(TEXT("FarmGround"));
     Floor->GetStaticMeshComponent()->SetStaticMesh(Mesh);
     Floor->SetActorScale3D(FVector(2, 3, 1));
-    Stock->AddResource(TEXT("Wood"), 12);
+    Stock->AddResource(TEXT("Materials"), 12);
     if (!Fixture.BeginPlayInTestWorld()) return false;
 
     const FVector Dock(600, -600, 0);
@@ -282,17 +281,17 @@ bool FGreylineConstructionTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Controller selects Greyline"), Controller->SelectFarmActor(Hit.GetActor()) && Highlight->IsHighlighted());
     TestTrue(TEXT("Warehouse interaction dispatched"), Controller->InteractWithSelected());
     TestNull(TEXT("Shelter cannot occupy the loading lane"), Controller->BuildAt(Dock, TEXT("Shelter")));
-    TestEqual(TEXT("Interaction and refusal keep wood"), Stock->GetQuantity(TEXT("Wood")), 12);
-    M04Tests::CheckShelf(*this, *Station, TEXT("Wood"), 3);
+    TestEqual(TEXT("Interaction and refusal keep materials"), Stock->GetQuantity(TEXT("Materials")), 12);
+    M04Tests::CheckShelf(*this, *Station, TEXT("Materials"), 3);
     TestNotNull(TEXT("Free ground accepts shelter"), Controller->BuildAt(FVector(600, 600, 0), TEXT("Shelter")));
-    TestEqual(TEXT("Construction uses four wood"), Stock->GetQuantity(TEXT("Wood")), 8);
-    M04Tests::CheckShelf(*this, *Station, TEXT("Wood"), 2);
-    TestTrue(TEXT("Terminal updates after construction"), Station->GetTerminalReadout().ToString().Contains(TEXT("8 / 100")));
+    TestEqual(TEXT("Construction uses four materials"), Stock->GetQuantity(TEXT("Materials")), 8);
+    M04Tests::CheckShelf(*this, *Station, TEXT("Materials"), 2);
+    TestTrue(TEXT("Shelter does not consume warehouse space"), Station->GetTerminalReadout().ToString().Contains(TEXT("0 / 100")));
     TestTrue(TEXT("Switch to bed clears warehouse highlight"), Controller->SelectFarmActor(Bed) && !Highlight->IsHighlighted());
     TestTrue(TEXT("Selected bed receives greenhouse"), Controller->UpgradeSelectedBed());
-    TestEqual(TEXT("Upgrade spends three more wood"), Stock->GetQuantity(TEXT("Wood")), 5);
-    TestTrue(TEXT("Terminal updates after upgrade"), Station->GetTerminalReadout().ToString().Contains(TEXT("5 / 100")));
-    M04Tests::CheckShelf(*this, *Station, TEXT("Wood"), 2);
+    TestEqual(TEXT("Upgrade spends three more materials"), Stock->GetQuantity(TEXT("Materials")), 5);
+    TestTrue(TEXT("Greenhouse does not consume warehouse space"), Station->GetTerminalReadout().ToString().Contains(TEXT("0 / 100")));
+    M04Tests::CheckShelf(*this, *Station, TEXT("Materials"), 2);
     return true;
 }
 

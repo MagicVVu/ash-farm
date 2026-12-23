@@ -197,6 +197,8 @@ Main 中保存的主光朝向为俯角 16°、偏航 33°，对应 06:00 开局�
 
 [主界面图册](Docs/NightWatch/Fieldbook.html#field-ledger)记录了粮仓、巡护机器人臂章和站内物资簿共用的麦穗纹样。手绘标记集中在 [FieldLedger.h](Source/AshFarm/Private/FieldLedger.h)，第一人称剪影和 HUD 在 [GreylineFieldPlate.h](Source/AshFarm/Private/GreylineFieldPlate.h)。选择水井或种植床时保留中央视野，探索时收起经营菜单。
 
+[随身背包](Docs/Arsenal/Kit.png)和[手柄面板](Docs/VR/Backpack.png)复用 [FieldPack](Source/AshFarm/Private/FieldPack.cpp)。左侧两个武器槽和建造材料数量常驻，右侧用图标、名称和件数区分饮食、收成和补给。点选武器槽时在右侧[更换装备](Docs/Arsenal/Assign.png)。仓库用独立的 Stock 页。拿取食物或[田里的收成](Docs/Arsenal/HarvestInHand.png)后检查右手持物、收枪及吃喝和收纳提示。
+
 保持标牌和交互反馈在强光与夜景里都能读清。新增模型避开种植床、道路、视线射线和第一人称入口。保留仓库编号、灯具开关、角色净空及动物识别色。
 
 ## 修改和复查
@@ -219,7 +221,7 @@ root = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir(
 exec((root / "Tools/M04/Warehouse/verify_look.py").read_text(encoding="utf-8"))
 ```
 
-按实际改动补查 `V` 徒步、`G` 第一人称、持枪左键射击、右键单击切镜、`E` 交互、`F` 上下车、`G` 切换驾驶舱视角、`B` 开关库存、`I` 预览避难屋和终端悬停、选中、告警状态。用 [Arsenal 实机检查](Tools/Arsenal/verify_main.py) 检查开箱、开镜、换弹、治疗和返场。切换载具、飞行和装备面板时核对武器收起、双手平衡动作与输入恢复。交接时写明验证过的场景，区分实机结果与尚未验证的部分。
+按实际改动补查 `V` 徒步、`G` 第一人称、持枪左键射击、右键单击切镜、`E` 交互、`F` 上下车、`G` 切换驾驶舱视角、`B` 开关随身背包、`I` 预览避难屋和终端悬停、选中、告警状态。用 [Arsenal 实机检查](Tools/Arsenal/verify_main.py) 检查开箱、开镜、换弹、治疗和返场。切换载具、飞行和装备面板时核对武器收起、双手平衡动作与输入恢复。交接时写明验证过的场景，区分实机结果与尚未验证的部分。
 
 南门矮墙和生活区用 [Traversal](Tools/Traversal/verify_main.py) 检查跳跃、翻越、手部动作和日夜交替。日月同时发光时，强度较高的一方优先影响玻璃、水面和体积雾，日月在天空中的索引仍为 0、1。用 [Infected](Tools/Infected/verify_main.py) 检查城区敌人、掩体和受击预警。
 

@@ -40,6 +40,14 @@ public:
     UFUNCTION(BlueprintPure, Category="Survival") bool IsExhausted() const { return bExhausted; }
     UFUNCTION(BlueprintPure, Category="Survival") bool CanConsumeProvision(FName ResourceId) const;
     UFUNCTION(BlueprintCallable, Category="Survival") bool ConsumeProvision(FName ResourceId);
+    UFUNCTION(BlueprintPure, Category="Pack") FName GetHeldItem() const { return HeldItem; }
+    UFUNCTION(BlueprintPure, Category="Pack") int32 GetHeldCount() const { return HeldCount; }
+    UFUNCTION(BlueprintCallable, Category="Pack") bool TakeInHand(FName ResourceId, int32 Quantity);
+    UFUNCTION(BlueprintCallable, Category="Pack") bool PressSlot(int32 Slot);
+    UFUNCTION(BlueprintCallable, Category="Pack") bool AssignSlot(int32 Slot, EFieldWeapon Weapon);
+    UFUNCTION(BlueprintPure, Category="Pack") EFieldWeapon GetSlotWeapon(int32 Slot) const { return Slots[Slot==1?1:0]; }
+    UFUNCTION(BlueprintPure, Category="Pack") bool IsHolstered() const { return bHolstered; }
+    bool SpendBottle();
     void ExertForClimb(bool bVault);
     bool PackProvision(UAshFarmInventorySubsystem* Stock,FName ResourceId);
     bool ReceiveCare();
@@ -75,10 +83,18 @@ public:
 
 private:
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> WeaponMesh;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> HeldMesh;
     UPROPERTY(Transient) TArray<TObjectPtr<class USoundBase>> Cues;
     void PlayCue(int32 Index) const;
     UPROPERTY(Transient) TMap<FName,int32> Carry;
     TSet<EFieldWeapon> Unlocked { EFieldWeapon::Knife };
+    // Unlocked weapons form the armoury. Only the two assigned slots are field shortcuts.
+    EFieldWeapon Slots[2] = {EFieldWeapon::Knife, EFieldWeapon::Rifle};
+    bool bHolstered = true;
+    FName HeldItem;
+    int32 HeldCount = 0;
+    void StowWeapon();
+    bool RestoreNeed(FName ResourceId);
     EFieldWeapon Equipped = EFieldWeapon::Knife;
     bool bWeaponHidden = false;
     int32 RifleRounds = 0;

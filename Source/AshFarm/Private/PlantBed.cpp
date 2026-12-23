@@ -1,6 +1,8 @@
 #include "PlantBed.h"
 #include "Farmstead.h"
 #include "FarmGameMode.h"
+#include "FarmPlayerController.h"
+#include "ExpeditionLoadout.h"
 #include "FarmDisaster.h"
 
 #include "AshFarmInventorySubsystem.h"
@@ -22,11 +24,20 @@ DEFINE_LOG_CATEGORY_STATIC(LogAshFarmCropBed, Log, All);
 
 int32 APlantBed::TotalCount = 0;
 
+namespace
+{
+    UExpeditionLoadoutComponent* FindGrowersPack(UWorld* World)
+    {
+        const auto* PC = World ? Cast<AFarmPlayerController>(World->GetFirstPlayerController()) : nullptr;
+        return PC ? PC->GetExpeditionLoadout() : nullptr;
+    }
+}
+
 void APlantBed::OnFarmSelected_Implementation(APlayerController* Controller)
 {
     if (HighlightComponent) HighlightComponent->SetHighlighted(true);
-    UE_LOG(LogAshFarmCropBed, Display, TEXT("Selected bed %d: %s, fertility %.1f, moisture %.1f"),
-        BedID, *GetSoilQualityText().ToString(), SoilFertility, Moisture);
+    UE_LOG(LogAshFarmCropBed, Display, TEXT("Selected bed %d: watered %d/%d"),
+        BedID, Waterings, UPlantBase::WateringsPerCrop);
 }
 
 void APlantBed::OnFarmDeselected_Implementation(APlayerController* Controller)
@@ -40,15 +51,18 @@ void APlantBed::OnFarmInteracted_Implementation(APlayerController* Controller)
     {
         if (CurrentPlant->IsMature())
         {
-            HarvestToWarehouse();
+            HarvestToHand();
         }
-        else
+        else if (NeedsWater())
         {
-            UE_LOG(LogAshFarmCropBed, Display, TEXT("Bed %d crop is not mature"), BedID);
+            WaterFromPack();
         }
     }
     else
     {
+        // A second interact just after harvesting must not spend a seed
+        // while the player is still deciding what to do with the fresh crop.
+        if (const auto* Kit = FindGrowersPack(GetWorld()); Kit && Kit->GetHeldCount() > 0) return;
         PlantSeed(SeedRow);
     }
 }
@@ -136,7 +150,7 @@ void APlantBed::BeginPlay()
         BedID, SoilFertility, Moisture, RadiationLevel);
     if (bPlantOnBeginPlay)
     {
-        PlantSeed(SeedRow);
+        StartCrop(SeedRow, true, true);
     }
 }
 
@@ -145,18 +159,13 @@ void APlantBed::Tick(float DeltaTime)
     Super::Tick(DeltaTime);
     if (OnDisplayChanged.IsBound())
     {
-        const int32 Reading = FMath::RoundToInt(GetMoisture()) + 101*FMath::RoundToInt(GetSoilFertility())
-            + 10201*(CurrentPlant ? FMath::RoundToInt(CurrentPlant->GetProgress()*100) + 1 : 0);
+        const int32 Reading = FMath::RoundToInt(GetMoisture()) + 101*Waterings
+            + 303*(CurrentPlant ? FMath::RoundToInt(CurrentPlant->GetProgress()*100) + 1 : 0);
         if (Reading != LastReading)
         {
             LastReading=Reading;
             OnDisplayChanged.Broadcast();
         }
-    }
-
-    if (FertilityLossPerSecond > 0.0f && SoilFertility > 0.0f)
-    {
-        SetSoilFertility(SoilFertility - FertilityLossPerSecond * DeltaTime);
     }
 
     if (IsValid(CurrentPlant))
@@ -210,7 +219,7 @@ float APlantBed::GetMoisture() const
 
 float APlantBed::GetRemainingMoistureCapacity() const
 {
-    if (!IsOperational() || !FMath::IsFinite(Moisture) || !FMath::IsFinite(MaxMoisture)
+    if (IsValid(CurrentPlant) || !IsOperational() || !FMath::IsFinite(Moisture) || !FMath::IsFinite(MaxMoisture)
         || Moisture < 0.0f || MaxMoisture < 1.0f)
     {
         return 0.0f;
@@ -239,17 +248,9 @@ float APlantBed::ApplyWater(float Amount)
 
 float APlantBed::GetGrowthSpeedMultiplier() const
 {
-    switch (SoilQuality)
-    {
-    case ESoilQuality::Poor:
-        return 0.5f;
-    case ESoilQuality::Normal:
-        return 1.0f;
-    case ESoilQuality::Fertile:
-        return 1.5f;
-    default:
-        return 1.0f;
-    }
+    const auto* Cover = FindComponentByClass<UGreenhouseCoverComponent>();
+    return IsValid(Cover) && Cover->IsRegistered() && Cover->IsActive()
+        ? FMath::Max(1.f, Cover->GrowthMultiplier) : 1.f;
 }
 
 FText APlantBed::GetSoilQualityText() const
@@ -304,7 +305,7 @@ int32 APlantBed::GetTotalCount()
 
 bool APlantBed::CanRunCropOperation() const
 {
-    return GetWorld() && GetWorld()->IsGameWorld() && !IsActorBeingDestroyed() && IsOperational();
+    return GetWorld() && GetWorld()->IsGameWorld() && !IsActorBeingDestroyed();
 }
 
 bool APlantBed::PlantSeed(FName RowName)
@@ -314,14 +315,13 @@ bool APlantBed::PlantSeed(FName RowName)
 
 void APlantBed::PlantEstateCrop(FName RowName)
 {
-    if (ActorHasTag("ProductionField") && !ActorHasTag("EstateSeeded") && StartCrop(RowName,false))
+    if (ActorHasTag("ProductionField") && !ActorHasTag("EstateSeeded") && StartCrop(RowName, false, true))
     {
         Tags.Add("EstateSeeded");
-        AdvancePlantGrowth(CurrentPlant->GetConfig().GrowthSeconds*.65f);
     }
 }
 
-bool APlantBed::StartCrop(FName RowName,bool bFromStock)
+bool APlantBed::StartCrop(FName RowName, bool bFromStock, bool bStarter)
 {
     if (!CanRunCropOperation() || bCropOperationInProgress || IsValid(CurrentPlant))
     {
@@ -374,6 +374,11 @@ bool APlantBed::StartCrop(FName RowName,bool bFromStock)
         CurrentPlant = nullptr;
         return false;
     }
+    // The six existing fields start at the second watering. A new seed
+    // always starts dry, even if the empty soil was rinsed before planting.
+    Waterings = bStarter ? 1 : 0;
+    Moisture = 0.f;
+    if (bStarter) Plant->Grow(Config->GrowthSeconds, Waterings);
     bSimulateGrowth = false;
     GrowthProgress = 0.0f;
     DisplayedCropStage = INDEX_NONE;
@@ -383,37 +388,36 @@ bool APlantBed::StartCrop(FName RowName,bool bFromStock)
     return true;
 }
 
-FPlantEnvironment APlantBed::GetPlantEnvironment() const
+bool APlantBed::NeedsWater() const
 {
-    FPlantEnvironment Environment;
-    Environment.AvailableWater = GetMoisture();
-    if (const UGreenhouseCoverComponent* Cover = FindComponentByClass<UGreenhouseCoverComponent>();
-        IsValid(Cover) && Cover->IsRegistered() && Cover->IsActive())
-    {
-        Environment.WaterUseMultiplier = FMath::IsFinite(Cover->WaterUseMultiplier)
-            ? FMath::Clamp(Cover->WaterUseMultiplier, 0.0f, 1.0f) : 1.0f;
-    }
-    Environment.MoistureRatio = FMath::IsFinite(MaxMoisture) && MaxMoisture > 0.0f ? GetMoisture() / MaxMoisture : 0.0f;
-    Environment.FertilityRatio = FMath::IsFinite(MaxFertility) && MaxFertility > 0.0f ? GetSoilFertility() / MaxFertility : 0.0f;
-    Environment.SoilGrowthMultiplier = GetGrowthSpeedMultiplier() * Condition->GetGrowthMultiplier();
-    Environment.Temperature = Temperature;
-    Environment.Radiation = RadiationLevel;
-    Environment.Toxicity = Toxicity;
-    return Environment;
+    return IsValid(CurrentPlant) && Waterings < UPlantBase::WateringsPerCrop
+        && CurrentPlant->GetProgress() >= float(Waterings) / UPlantBase::WateringsPerCrop;
+}
+
+bool APlantBed::WaterFromPack()
+{
+    if (!CanRunCropOperation() || bCropOperationInProgress || !NeedsWater()) return false;
+    auto* Kit = FindGrowersPack(GetWorld());
+    TGuardValue<bool> Guard(bCropOperationInProgress, true);
+    if (!Kit || !Kit->SpendBottle()) return false;
+    ++Waterings;
+    Moisture = MaxMoisture;
+    OnDisplayChanged.Broadcast();
+    return true;
 }
 
 void APlantBed::AdvancePlantGrowth(float DeltaSeconds)
 {
-    if (!CanRunCropOperation() || bCropOperationInProgress || !IsValid(CurrentPlant))
-    {
-        return;
-    }
+    if (!CanRunCropOperation() || bCropOperationInProgress || !IsValid(CurrentPlant)
+        || CurrentPlant->IsMature() || NeedsWater()) return;
+
     const float PreviousProgress = CurrentPlant->GetProgress();
-    const float UsedWater = CurrentPlant->Grow(DeltaSeconds, GetPlantEnvironment());
-    if (UsedWater > 0.0f)
-    {
-        Moisture = FMath::Clamp(GetMoisture() - UsedWater, 0.0f, FMath::Max(1.0f, MaxMoisture));
-    }
+    CurrentPlant->Grow(DeltaSeconds * GetGrowthSpeedMultiplier(), Waterings);
+    const float Remaining = Waterings - CurrentPlant->GetProgress() * UPlantBase::WateringsPerCrop;
+    Moisture = FMath::Clamp(Remaining, 0.f, 1.f) * MaxMoisture;
+    // The preceding tick can already round to 50% or 100% on the display.
+    // Refresh once more when the actionable state actually changes.
+    if (NeedsWater() || CurrentPlant->IsMature()) LastReading = INDEX_NONE;
     UpdateCropVisual();
 
     if (PreviousProgress < 1.0f && CurrentPlant->IsMature())
@@ -461,7 +465,8 @@ bool APlantBed::Harvest(UObject* Receiver)
         UE_LOG(LogAshFarmCropBed, Log, TEXT("Bed %d Harvest rejected: no mature crop or operation in progress"), BedID);
         return false;
     }
-    if (!IsValid(Receiver) || !Receiver->GetClass()->ImplementsInterface(UPlantHarvestReceiver::StaticClass())
+    auto* Hand = Cast<UExpeditionLoadoutComponent>(Receiver);
+    if (!IsValid(Receiver) || (!Hand && !Receiver->GetClass()->ImplementsInterface(UPlantHarvestReceiver::StaticClass()))
         || (Receiver->GetWorld() && Receiver->GetWorld() != GetWorld()))
     {
         UE_LOG(LogAshFarmCropBed, Log, TEXT("Bed %d Harvest rejected: invalid receiver"), BedID);
@@ -469,14 +474,18 @@ bool APlantBed::Harvest(UObject* Receiver)
     }
     TGuardValue<bool> Guard(bCropOperationInProgress, true);
     const FPlantYield Yield = CurrentPlant->GetYield();
-    if (!IPlantHarvestReceiver::Execute_TryReceiveHarvest(Receiver, Yield))
+    const bool Accepted = Hand ? Hand->TakeInHand(Yield.ItemId, Yield.Amount)
+                               : IPlantHarvestReceiver::Execute_TryReceiveHarvest(Receiver, Yield);
+    if (!Accepted)
     {
         UE_LOG(LogAshFarmCropBed, Log, TEXT("Bed %d Harvest rejected by receiver; mature crop retained"), BedID);
         return false;
     }
     CurrentPlant = nullptr;
+    Waterings = 0;
+    Moisture = 0.f;
     UpdateCropVisual();
-    if (Receiver->IsA<UAshFarmInventorySubsystem>())
+    if (Hand || Receiver->IsA<UAshFarmInventorySubsystem>())
         if (auto* Mode=GetWorld()->GetAuthGameMode<AFarmGameMode>()) Mode->Record(Yield.Amount,0,0);
     OnDisplayChanged.Broadcast();
     UE_LOG(LogAshFarmCropBed, Log, TEXT("Bed %d Harvest delivered %s x%d; bed cleared"), BedID, *Yield.ItemId.ToString(), Yield.Amount);
@@ -487,6 +496,20 @@ void APlantBed::DebugPlantSeed()
 {
     PlantSeed(SeedRow);
 }
+
+bool APlantBed::HarvestToHand()
+{
+    return Harvest(FindGrowersPack(GetWorld()));
+}
+
+#if WITH_DEV_AUTOMATION_TESTS
+void APlantBed::DebugMatureCrop()
+{
+    if (!IsValid(CurrentPlant)) return;
+    Waterings = UPlantBase::WateringsPerCrop;
+    AdvancePlantGrowth(CurrentPlant->GetConfig().GrowthSeconds);
+}
+#endif
 
 bool APlantBed::HarvestToWarehouse()
 {

@@ -100,9 +100,10 @@ def exercise():
             row = ["Carrot", "Cabbage", "Corn", "Beet", "Cabbage", "Potato"][i]
             stock.add_resource("Seed_"+row, 1)
             check("plant "+row, bed.plant_seed(row), True)
-        bed.apply_water(80)
         bed.set_editor_property("debug_growth_seconds", 10000)
-        bed.debug_advance_growth()
+        for _ in range(2 - bed.get_waterings()):
+            check("bottle for field "+str(i), bed.water_from_pack(), True)
+            bed.debug_advance_growth()
         check("maturity "+str(i), bed.get_editor_property("current_plant").is_mature(), True)
         rows = bed.get_component_by_class(unreal.InstancedStaticMeshComponent)
         check("rows "+str(i), rows.get_instance_count() in (255, 300), True)

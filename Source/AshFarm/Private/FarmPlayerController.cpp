@@ -31,6 +31,7 @@
 #include "FarmBuildingSubsystem.h"
 #include "FarmBuilding.h"
 #include "PlantBed.h"
+#include "PlantBase.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -129,6 +130,7 @@ void AFarmPlayerController::OnPossess(APawn* InPawn)
 
 void AFarmPlayerController::OnUnPossess()
 {
+    CloseKit();
     if (VRRig) bAwaitingStereo = true;
     StopVR();
     Super::OnUnPossess();
@@ -136,12 +138,7 @@ void AFarmPlayerController::OnUnPossess()
 
 void AFarmPlayerController::OpenInventory()
 {
-    if (IsVaulting()) return;
-    if (IsIncapacitated()) return;
-    CloseKit();
-    StopFire();
-    StopAim();
-    if (Terminal && !bBuildMode && !IsDriving() && !bJetpackActive) Terminal->Command("Stock");
+    ToggleKit();
 }
 
 
@@ -335,16 +332,12 @@ void AFarmPlayerController::HandleSelect()
         bVehicleShot = bVehicleTriggerHeld = true;
         return;
     }
-    if (bKitMenu)
-    {
-        const int32 Slot=HoveredKitSlot();
-        ChooseSlot(Slot);
-        return;
-    }
+    if (bKitMenu) return;
     if (HasFieldControl())
     {
         auto* Kit=GetExpeditionLoadout();
-        if ((!Kit || Kit->GetWeapon()==EFieldWeapon::Knife) && UseFieldTarget(false)) return;
+        if ((!Kit || Kit->IsHolstered() || Kit->GetWeapon()==EFieldWeapon::Knife) && UseFieldTarget(false)) return;
+        if (Kit && Kit->IsHolstered()) return;
         if (!Kit || HealTime>0.f || ReachTime>0.f) return;
         bTriggerHeld=Kit->GetWeapon()==EFieldWeapon::Rifle || Kit->GetWeapon()==EFieldWeapon::Laser;
         Kit->Fire();
@@ -498,6 +491,11 @@ bool AFarmPlayerController::UseFieldTarget(bool bSecondary)
     if (IsValid(Target) && Target->GetClass()->ImplementsInterface(UFarmInteractable::StaticClass()))
     {
         StartReach();
+        if (auto* Bed=Cast<APlantBed>(Target); Bed && Bed->CurrentPlant && Bed->CurrentPlant->IsMature())
+        {
+            if (!Bed->HarvestToHand() && Terminal) Terminal->Notify(TEXT("Use 1 or 2 to clear your hand first"));
+            return true;
+        }
         // Loot has no inspection page. Selecting a crate would open the stock ledger.
         if (Target->IsA<AExpeditionCache>() || Target->IsA<ACityRelay>() || Target->IsA<AWatchGun>() || Target->IsA<AFarmGate>())
             IFarmInteractable::Execute_OnFarmInteracted(Target,this);
@@ -525,7 +523,7 @@ void AFarmPlayerController::HandleContext()
         if (Terminal && Terminal->GetPage()=="Inspect") { ClearSelection(); return; }
         if (bAiming) { StopAim(); return; }
         const auto* Kit=GetExpeditionLoadout();
-        if (!HasFieldControl() || !Kit || Kit->GetWeapon()==EFieldWeapon::Knife ||
+        if (!HasFieldControl() || !Kit || Kit->IsHolstered() || Kit->GetWeapon()==EFieldWeapon::Knife ||
             Kit->IsReloading() || HealTime>0.f || ReachTime>0.f) return;
         // A held Shift must be released before it can cancel the new sight.
         bSprintBlocked = bSprinting || bSprintRequested || IsInputKeyDown(EKeys::LeftShift);
@@ -676,7 +674,7 @@ void AFarmPlayerController::UpdateBuildPreview()
             MountGhost->SetActorLocationAndRotation(BuildPreviewLocation,FRotator(0,Watch->GetGate().X<0?180:0,0));
             MountGhost->SetIndicator(bBuildPreviewValid);
         }
-        MountHint=FString::Printf(TEXT("%s   /   %d timber     T  Switch     RMB  Cancel     %s"),
+        MountHint=FString::Printf(TEXT("%s   /   %d materials     T  Switch     RMB  Cancel     %s"),
             Laser?TEXT("Laser"):TEXT("Auto MG"),AWatchGun::Cost(Laser),bBuildPreviewValid?TEXT("LMB  Place"):*Problem);
         return;
     }
@@ -689,7 +687,7 @@ void AFarmPlayerController::UpdateBuildPreview()
     bBuildPreviewValid = Buildings->CanBuild(BuildRecipeId, BuildPreviewLocation);
     PreviewExtent=Extent;
     MountHint=bBuildPreviewValid?TEXT("Shelter     LMB Place     RMB Cancel"):
-        TEXT("Shelter     Check the site and timber     RMB Cancel");
+        TEXT("Shelter     Check the site and materials     RMB Cancel");
 }
 
 void AFarmPlayerController::HandleUpgrade()
@@ -1303,6 +1301,7 @@ void AFarmPlayerController::Tick(float DeltaSeconds)
 void AFarmPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     StopVR();
+    CloseKit();
     if (MountGhost) CancelBuildMode();
     if (IsDriving()) Rover->Dismount(true);
     if (Terminal) { Terminal->DeactivateWidget(); Terminal->RemoveFromParent(); Terminal = nullptr; }

@@ -17,6 +17,8 @@ public:
     void RefreshPanel(AFarmPlayerController* PC);
     bool BeginVisit(APawn* Pawn);
     void ClearContext();
+    void ShowConstruction();
+    FName PlacementRequest() const { return Placement; }
     bool StillInRange(APawn* Pawn) const;
     bool VisitingClinic() const;
     bool TravelRequested() const;
@@ -32,6 +34,8 @@ private:
     TWeakObjectPtr<AActor> Subject;
     int32 StockPage = 0;
     bool bLabSeeds = false;
+    bool bConstruction = false;
+    FName Placement;
     FString Feedback;
     double FeedbackUntil = 0;
 };

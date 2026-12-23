@@ -1,4 +1,8 @@
 #include "FarmVRPanel.h"
+#include "FieldPack.h"
+#include "FarmBuildingSubsystem.h"
+#include "NightWatch.h"
+#include "TradeStation.h"
 #include "AshFarmInventorySubsystem.h"
 #include "AshFarmWarehouse.h"
 #include "CitySupplies.h"
@@ -65,7 +69,10 @@ struct FFarmVRReadout
     Farmstead::FStation Source;
     Farmstead::EClinicReply Reply = Farmstead::EClinicReply::Welcome;
     int32 Destination = INDEX_NONE;
-    bool bProvisions = false;
+    int32 ProvisionPage = INDEX_NONE;
+    TSharedPtr<SBox> Root;
+    TSharedPtr<SWidget> Station;
+    TSharedPtr<SWidget> Pack;
     TSharedPtr<STextBlock> Status, Heading, Capacity, Note;
     TSharedPtr<STextBlock> Values[FarmVRDisplay::PageSize];
     TSharedPtr<SVerticalBox> Actions;
@@ -79,14 +86,24 @@ bool UFarmVRPanel::BeginVisit(APawn* Pawn)
     return Readout->Source.Kind != Farmstead::EStation::None;
 }
 
+void UFarmVRPanel::ShowConstruction()
+{
+    bConstruction=true;
+    RefreshPanel(GetOwningPlayer<AFarmPlayerController>());
+}
+
 void UFarmVRPanel::ClearContext()
 {
+    bConstruction=false;
+    Placement=NAME_None;
     bLabSeeds = false;
     Feedback.Reset();
     StockPage = 0;
     if (!Readout) return;
     Readout->Source = {};
-    Readout->bProvisions = false;
+    Readout->Root->SetContent(Readout->Station.ToSharedRef());
+    Readout->Pack.Reset();
+    Readout->ProvisionPage = INDEX_NONE;
     Readout->Reply = Farmstead::EClinicReply::Welcome;
     Readout->Destination = INDEX_NONE;
 }
@@ -183,8 +200,11 @@ TSharedRef<SWidget> UFarmVRPanel::RebuildWidget()
     Layout->AddSlot().AutoHeight().Padding(0,10,0,0)
         [Label(17,Mist,TEXT("Right trigger   Select          Right grip   Backpack / Close"))];
 
+    UI.Root = SNew(SBox);
+    UI.Station = Plate(Ink,22,Layout);
+    UI.Root->SetContent(UI.Station.ToSharedRef());
     RefreshPanel(GetOwningPlayer<AFarmPlayerController>());
-    return Plate(Ink,22,Layout);
+    return UI.Root.ToSharedRef();
 }
 
 void UFarmVRPanel::RefreshPanel(AFarmPlayerController* PC)
@@ -198,7 +218,7 @@ void UFarmVRPanel::RefreshPanel(AFarmPlayerController* PC)
     if (Subject.Get()!=Target || Subject.IsStale())
     {
         Subject = Target;
-        UI.bProvisions = false;
+        UI.ProvisionPage = INDEX_NONE;
         StockPage = 0;
         bLabSeeds = false;
         Feedback.Reset();
@@ -207,6 +227,21 @@ void UFarmVRPanel::RefreshPanel(AFarmPlayerController* PC)
     }
     const auto* Kit = PC->GetExpeditionLoadout();
     const auto* Season = PC->GetWorld()->GetGameState<AFarmSeason>();
+    if (!Target && UI.Source.Kind==Farmstead::EStation::None && !bConstruction &&
+        (!Season || Season->Result.IsNone()))
+    {
+        if (!UI.Pack)
+        {
+            UI.Pack=FieldPack::Build(PC,true);
+            UI.Root->SetContent(UI.Pack.ToSharedRef());
+        }
+        return;
+    }
+    if (UI.Pack)
+    {
+        UI.Root->SetContent(UI.Station.ToSharedRef());
+        UI.Pack.Reset();
+    }
     FString Status = Season ? FString::Printf(TEXT("D%d  %02d:%02d"),Season->Day,Season->Minute/60,Season->Minute%60) : FString();
     if (Kit) Status += FString::Printf(TEXT("   HP %d   Food %d   Water %d   STA %d"),
         FMath::CeilToInt(Kit->GetHealth()), FMath::CeilToInt(Kit->GetHunger()),
@@ -231,6 +266,24 @@ void UFarmVRPanel::RefreshPanel(AFarmPlayerController* PC)
         Values[3] = FString::Printf(TEXT("Score   %d"),Season->Score);
         Hint = TEXT("Start a new season to reset the farm.");
         Key("Restart",TEXT("Start new season"));
+    }
+    else if (bConstruction)
+    {
+        auto* Buildings=PC->GetWorld()->GetSubsystem<UFarmBuildingSubsystem>();
+        Heading=TEXT("Build facilities");
+        UI.Capacity->SetText(FText::FromString(FString::Printf(TEXT("Materials   %d"),Stock->GetQuantity("Materials"))));
+        Values[0]=FString::Printf(TEXT("Auto MG   /   %d"),AWatchGun::Cost(false));
+        Values[1]=FString::Printf(TEXT("Laser turret   /   %d"),AWatchGun::Cost(true));
+        Values[2]=FString::Printf(TEXT("Shelter   /   %d"),Buildings?Buildings->GetBuildCost("Shelter"):0);
+        Values[3]=TEXT("Greenhouse   /   3 at bed");
+        Values[4]=TEXT("Depot extension");
+        Values[5]=Stock->GetInstalledBays()<Stock->MaxBays ? FString::Printf(TEXT("%d materials"),Stock->NextBayCost()) : TEXT("Full size");
+        Hint=TEXT("Choose a site with the trigger. Right grip cancels.");
+        Key("WatchMG",TEXT("Auto MG"));
+        Key("WatchBeam",TEXT("Laser turret"));
+        Key("Shelter",TEXT("Shelter"));
+        if (Stock->GetInstalledBays()<Stock->MaxBays) Key("Extend",TEXT("Extend depot"));
+        Key("ToPack",TEXT("Back"));
     }
     else if (VisitingClinic())
     {
@@ -271,19 +324,15 @@ void UFarmVRPanel::RefreshPanel(AFarmPlayerController* PC)
     else if (auto* Bed = Cast<APlantBed>(Target))
     {
         Heading = FString::Printf(TEXT("Planting bed %02d"),Bed->BedID);
-        Values[0] = FString::Printf(TEXT("Moisture   %.0f / %.0f"),Bed->GetMoisture(),Bed->MaxMoisture);
-        Values[1] = FString::Printf(TEXT("Fertility   %.0f / %.0f"),Bed->GetSoilFertility(),Bed->MaxFertility);
-        Values[2] = FString::Printf(TEXT("Soil   %.0f C     Rad %.0f"),Bed->Temperature,Bed->RadiationLevel);
-        Values[3] = FString::Printf(TEXT("Durability   %.0f%%"),Bed->GetDurability());
         const auto* Plant = Bed->CurrentPlant.Get();
         const bool Covered = Bed->FindComponentByClass<UGreenhouseCoverComponent>()!=nullptr;
-        Values[4] = Plant ? FString::Printf(TEXT("%s   %.0f%%"),*Stock->ResourceLabel(Plant->GetConfig().HarvestItemId),
-            FMath::FloorToFloat(100.f*Plant->GetProgress())) : TEXT("No crop planted");
-        Values[5] = Covered ? TEXT("Greenhouse") : TEXT("Open field");
-        Hint = TEXT("Repair this bed to resume production.");
-        // Estate harvests do not unlock their seed lines. Give research its own
-        // page so repair, cover and watering stay large enough for a controller.
-        if (Plant || !Bed->IsOperational()) bLabSeeds = false;
+        Values[0]=Plant?Stock->ResourceLabel(Plant->GetConfig().HarvestItemId):FString(TEXT("No crop planted"));
+        Values[1]=Plant?FString::Printf(TEXT("Growth   %.0f%%"),FMath::FloorToFloat(100.f*Plant->GetProgress())):FString();
+        Values[2]=FString::Printf(TEXT("Watered   %d / 2"),Bed->GetWaterings());
+        Values[3]=FString::Printf(TEXT("Bottles in pack   %d"),Kit?Kit->GetCarryQuantity("Water"):0);
+        Values[4]=Covered ? TEXT("Greenhouse   +25%") : TEXT("Open field");
+        Values[5]=FString::Printf(TEXT("Materials   %d"),Stock->GetQuantity("Materials"));
+        if (Plant) bLabSeeds=false;
         if (bLabSeeds)
         {
             Heading = FString::Printf(TEXT("Lab seeds   /   Bed %02d"),Bed->BedID);
@@ -299,20 +348,29 @@ void UFarmVRPanel::RefreshPanel(AFarmPlayerController* PC)
             }
             Key("FieldCare",TEXT("Back to bed"));
         }
-        else if (Bed->IsOperational())
+        else
         {
-            Hint = TEXT("Water draws up to 25 units from a working well.");
             if (!Plant)
             {
+                Hint=TEXT("Plant, then water once at 0% and once at 50%.");
                 Key("Carrot",TEXT("Plant carrot"));
                 Key("Cabbage",TEXT("Plant cabbage"));
                 Key("LabSeeds",TEXT("Lab seeds"));
             }
-            else if (Plant->IsMature()) Key("Harvest",TEXT("Harvest"));
-            Key("Irrigate",TEXT("Water"));
-            if (!Covered) Key("Cover",TEXT("Cover / 3 wood"));
+            else if (Plant->IsMature())
+            {
+                Hint=TEXT("Ready to harvest. A eats one, B packs the rest.");
+                Key("Harvest",TEXT("Harvest"));
+            }
+            else if (Bed->NeedsWater())
+            {
+                Hint=TEXT("Growth paused. Use one bottle from your backpack.");
+                Key("Irrigate",TEXT("Water / 1 bottle"));
+            }
+            else Hint=Bed->GetWaterings()==1 ? TEXT("Growing. Water again at 50%.") : TEXT("Growing. No more watering needed.");
+            if (!Covered && Bed->IsOperational()) Key("Cover",TEXT("Cover / 3 mats"));
+            if (Bed->GetDurability()<100) Key("Repair",TEXT("Repair / 1 mat"));
         }
-        if (!bLabSeeds && Bed->GetDurability()<100) Key("Repair",TEXT("Repair / 1 wood"));
     }
     else if (auto* Lab = Cast<ASeedLab>(Target))
     {
@@ -352,12 +410,12 @@ void UFarmVRPanel::RefreshPanel(AFarmPlayerController* PC)
         Values[0] = FString::Printf(TEXT("Reserve   %.0f / %.0f"),Well->GetCurrentWater(),Well->GetMaxWater());
         Values[1] = FString::Printf(TEXT("Durability   %.0f%%"),Well->GetDurability());
         Values[2] = Well->GetDurability()>0 ? TEXT("Pump online") : TEXT("Pump offline");
-        Values[3] = FString::Printf(TEXT("Timber   %d"),Stock->GetQuantity("Wood"));
-        Values[4] = TEXT("Packed water");
-        Values[5] = FString::Printf(TEXT("%d in depot"),Stock->GetQuantity("Water"));
-        Hint = TEXT("Fill the reserve here. Select a bed to water it.");
+        Values[3] = FString::Printf(TEXT("Materials   %d"),Stock->GetQuantity("Materials"));
+        Values[4] = TEXT("Bottled water");
+        Values[5] = FString::Printf(TEXT("%d in pack"),Kit?Kit->GetCarryQuantity("Water"):0);
+        Hint = TEXT("The pump holds utility water. Crops need sealed bottles.");
         if (Well->GetDurability()>0) Key("Pump",TEXT("Pump water"));
-        if (Well->GetDurability()<100) Key("Repair",TEXT("Repair / 1 wood"));
+        if (Well->GetDurability()<100) Key("Repair",TEXT("Repair / 1 material"));
     }
     else if (auto* Gate = Cast<AFarmGate>(Target))
     {
@@ -365,36 +423,40 @@ void UFarmVRPanel::RefreshPanel(AFarmPlayerController* PC)
         Values[0] = FString::Printf(TEXT("Opening   %.0f%%"),100.f*Gate->GetOpenFraction());
         Values[1] = FString::Printf(TEXT("Integrity   %.0f%%"),Gate->GetIntegrity());
         Values[2] = Gate->IsObstructed() ? TEXT("Lane blocked") : Gate->CanPass() ? TEXT("Passable") : TEXT("Wait for clearance");
-        Values[3] = FString::Printf(TEXT("Timber   %d"),Stock->GetQuantity("Wood"));
+        Values[3] = FString::Printf(TEXT("Materials   %d"),Stock->GetQuantity("Materials"));
         Values[4] = TEXT("Night lockdown");
         Values[5] = TEXT("20:00 to 06:00");
         Hint = Gate->GetPrompt();
         if (Gate->GetIntegrity()>0) Key("Gate",TEXT("Operate gate"));
-        if (Gate->GetIntegrity()<100) Key("GateRepair",TEXT("Repair / 2 wood"));
+        if (Gate->GetIntegrity()<100) Key("GateRepair",TEXT("Repair / 2 materials"));
     }
-    else if (UI.bProvisions && Kit)
+    else if (Target && Target->IsA<ATradeStation>())
     {
-        const bool Depot = IsValid(Cast<AAshFarmWarehouse>(Target));
-        Heading = Depot ? TEXT("Pack provisions") : TEXT("Eat and drink");
-        Hint = Depot ? TEXT("Select a ration to take one from the depot.")
-                     : TEXT("Select a ration to use one from your pack.");
-        for (int32 I=0; I<FCitySupplyInfo::FoodSlots; ++I)
+        Heading=TEXT("Seed reserve");
+        Hint=TEXT("Replace a starter seed when the depot runs out.");
+        Values[0]=FString::Printf(TEXT("Carrot   %d"),Stock->GetQuantity("Seed_Carrot"));
+        Values[1]=FString::Printf(TEXT("Cabbage   %d"),Stock->GetQuantity("Seed_Cabbage"));
+        Key("Seed_Carrot",TEXT("Carrot"));
+        Key("Seed_Cabbage",TEXT("Cabbage"));
+    }
+    else if (UI.ProvisionPage!=INDEX_NONE && Kit)
+    {
+        Heading = UI.ProvisionPage ? TEXT("Pack produce") : TEXT("Pack rations");
+        Hint = TEXT("Select an item to take one from the depot.");
+        for (int32 I=0; I<FCitySupplyInfo::Rations; ++I)
         {
-            const auto& Item = FCitySupplyInfo::Get(ECitySupply(I));
-            const int32 Count = Depot ? Stock->GetQuantity(Item.Id) : Kit->GetCarryQuantity(Item.Id);
-            Values[I] = FString::Printf(TEXT("%s   x%d    +%d"),Item.Label,Count,Item.Restore);
+            const auto& Item = FCitySupplyInfo::Food(I+UI.ProvisionPage*FCitySupplyInfo::Rations);
+            Values[I]=FString::Printf(TEXT("%s   x%d    +%d"),Item.Label,Stock->GetQuantity(Item.Id),Item.Restore);
             Key(Item.Id,Item.Label);
         }
-        Values[5] = FString::Printf(TEXT("Medkits   %d"), Kit->GetMedkits());
         Key("Inventory",TEXT("Back"));
     }
     else
     {
-        const bool Depot = IsValid(Cast<AAshFarmWarehouse>(Target));
         auto Entries = Stock->GetEntries();
         const int32 Pages = FMath::Max(1,FMath::DivideAndRoundUp(Entries.Num(),PageSize));
         StockPage %= Pages;
-        Heading = Depot ? TEXT("Seed depot") : TEXT("Field inventory");
+        Heading = TEXT("Seed depot");
         if (Pages>1) Heading += FString::Printf(TEXT("   %d / %d"),StockPage+1,Pages);
         if (Entries.IsEmpty()) Values[0] = TEXT("Depot empty");
         for (int32 I=0; I<PageSize && Entries.IsValidIndex(I+PageSize*StockPage); ++I)
@@ -402,15 +464,11 @@ void UFarmVRPanel::RefreshPanel(AFarmPlayerController* PC)
             const auto& Item = Entries[I+PageSize*StockPage];
             Values[I] = FString::Printf(TEXT("%s   %d"),*Stock->ResourceLabel(Item.ResourceId),Item.Quantity);
         }
-        Hint = Depot ? TEXT("Transfer supplies from your pack to the depot.")
-                     : TEXT("Close to move. Left stick walks, right stick turns.");
-        if (Depot) Key("Deposit",TEXT("Store pack"));
+        Hint = TEXT("Store pack here. Materials and equipment stay with you.");
+        Key("Deposit",TEXT("Store pack"));
         if (Pages>1) Key("Next",TEXT("Next page"));
-        if (Kit)
-        {
-            Key("Medkit",TEXT("Use medkit"));
-            Key("Provisions",Depot ? TEXT("Pack rations") : TEXT("Eat and drink"));
-        }
+        Key("Provisions",TEXT("Pack rations"));
+        Key("Produce",TEXT("Pack produce"));
     }
     UI.Heading->SetText(FText::FromString(Heading));
     for (int32 I=0; I<PageSize; ++I) UI.Values[I]->SetText(FText::FromString(Values[I]));
@@ -459,7 +517,19 @@ FReply UFarmVRPanel::ActivateKey(FName Action)
     auto* Target = Subject.Get();
     auto* Kit = PC->GetExpeditionLoadout();
     Feedback.Reset();
-    if (VisitingClinic())
+    if (bConstruction)
+    {
+        if (Action=="ToPack") bConstruction=false;
+        else if (Action=="Extend")
+        {
+            auto* Stock=PC->GetGameInstance()->GetSubsystem<UAshFarmInventorySubsystem>();
+            Feedback=Stock && Stock->FitBay()?TEXT("Depot extended."):TEXT("Check your building materials.");
+        }
+        else Placement=Action;
+    }
+    else if (auto* Desk=Cast<ATradeStation>(Target))
+        Feedback=Desk->RequestSeed(Action)?TEXT("One seed delivered."):TEXT("Use your remaining seeds first.");
+    else if (VisitingClinic())
         Readout->Reply = Farmstead::ClinicAction(PC->GetPawn(), Action);
     else if (Readout->Source.Kind != Farmstead::EStation::None)
     {
@@ -469,17 +539,13 @@ FReply UFarmVRPanel::ActivateKey(FName Action)
             Readout->Destination = FCString::Atoi(*Action.ToString().RightChop(4));
     }
     else if (Action=="Next") ++StockPage;
-    else if (Action=="Provisions" || Action=="Inventory")
-        Readout->bProvisions = Action=="Provisions";
-    else if (Readout->bProvisions && Kit)
+    else if (Action=="Provisions" || Action=="Produce" || Action=="Inventory")
+        Readout->ProvisionPage = Action=="Inventory" ? INDEX_NONE : Action=="Produce" ? 1 : 0;
+    else if (Readout->ProvisionPage!=INDEX_NONE && Kit)
     {
         if (auto* Depot = Cast<AAshFarmWarehouse>(Target))
             Feedback = Kit->PackProvision(Depot->GetInventory(),Action) ? TEXT("Added to pack.") : TEXT("Check depot stock and pack space.");
-        else
-            Feedback = Kit->ConsumeProvision(Action) ? TEXT("Used one ration.") : TEXT("Check your pack, reserves and reload status.");
     }
-    else if (Action=="Medkit" && Kit)
-        Feedback = Kit->UseMedkit() ? TEXT("Medkit used") : TEXT("Check health, medkits and reload status.");
     else if (Action=="Repair")
     {
         if (auto* Hazards = PC->GetWorld()->GetSubsystem<UFarmDisasterSubsystem>())
@@ -490,24 +556,19 @@ FReply UFarmVRPanel::ActivateKey(FName Action)
     }
     else if (auto* Lab = Cast<ASeedLab>(Target))
         Feedback = Lab->Act(PC,Action);
-    else if (auto* Bed = Cast<APlantBed>(Target); Bed && Bed->IsOperational())
+    else if (auto* Bed = Cast<APlantBed>(Target); Bed)
     {
         if (Action=="LabSeeds" || Action=="FieldCare")
             bLabSeeds = Action=="LabSeeds" && !Bed->CurrentPlant;
         else if (Action=="Carrot" || Action=="Cabbage" || ASeedLab::Unlocked(PC->GetWorld(),Action))
             Feedback = Bed->PlantSeed(Action) ? TEXT("Seeds planted") : TEXT("Check seed stock and bed.");
         else if (Action=="Harvest")
-            Feedback = Bed->HarvestToWarehouse() ? TEXT("Harvest stored") : TEXT("Check ripeness and free space.");
+            Feedback = Bed->HarvestToHand() ? TEXT("In hand. Close, then A to eat or B to pack.") : TEXT("Check ripeness and free your hand.");
         else if (Action=="Cover")
-            Feedback = PC->UpgradeSelectedBed() ? TEXT("Greenhouse installed") : TEXT("Requires 3 timber and an open bed.");
+            Feedback = PC->UpgradeSelectedBed() ? TEXT("Greenhouse installed") : TEXT("Requires 3 materials and an open bed.");
         else if (Action=="Irrigate")
         {
-            AHandPump* Source = nullptr;
-            for (TActorIterator<AHandPump> It(PC->GetWorld()); It; ++It)
-                if (It->GetDurability()>0 && It->GetCurrentWater()>0 && (!Source || It->GetDistanceTo(Bed)<Source->GetDistanceTo(Bed)))
-                    Source = *It;
-            const float Added = Source ? Source->WaterBed(Bed,25.f) : 0.f;
-            Feedback = Added>0 ? FString::Printf(TEXT("Moisture   +%.1f"),Added) : TEXT("Check the well and soil capacity.");
+            Feedback=Bed->WaterFromPack()?TEXT("Watered. One bottle used."):TEXT("Check your backpack for bottled water.");
         }
     }
     else if (auto* Well = Cast<AHandPump>(Target); Well && Action=="Pump")
@@ -519,7 +580,7 @@ FReply UFarmVRPanel::ActivateKey(FName Action)
     {
         if (Action=="Gate" && Gate->GetIntegrity()>0) PC->InteractWithSelected();
         if (Action=="GateRepair")
-            Feedback = Gate->Restore() ? TEXT("Gate restored") : TEXT("Repair requires 2 timber.");
+            Feedback = Gate->Restore() ? TEXT("Gate restored") : TEXT("Repair requires 2 materials.");
     }
     else if (auto* Depot = Cast<AAshFarmWarehouse>(Target); Depot && Kit && Action=="Deposit")
     {

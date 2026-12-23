@@ -118,6 +118,10 @@ float AHandPump::WaterBed(APlantBed* TargetBed, float RequestedAmount)
     }
 
     const float MoistureBefore = TargetBed->GetMoisture();
+    if (TargetBed->CurrentPlant)
+    {
+        return ReportWaterOperation(Operation, TEXT("BottledWaterOnly"), RequestedAmount, 0.f, WaterBefore, TargetBed, MoistureBefore);
+    }
     if (bIsBroken)
     {
         return ReportWaterOperation(Operation, TEXT("Damaged"), RequestedAmount, 0.0f, WaterBefore, TargetBed, MoistureBefore);

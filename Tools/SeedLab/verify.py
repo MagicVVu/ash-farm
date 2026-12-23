@@ -13,6 +13,7 @@ def exercise():
     world, pc, _, mode = yield from start()
     state = unreal.GameplayStatics.get_game_state(world)
     ui = pc.get_editor_property("terminal")
+    kit = pc.get_expedition_loadout()
     mode.speed(1)
     yield from until(lambda: state.get_editor_property("minute") >= 361, "opening", 180)
     pawn = unreal.GameplayStatics.get_player_pawn(world, 0)
@@ -26,27 +27,26 @@ def exercise():
     fields = sorted(actors(world, unreal.PlantBed), key=lambda b: b.get_editor_property("bed_id"))
     beds = [b for b in fields if not b.get_editor_property("current_plant")]
     # Main starts with all six fields planted. Harvest only the standard crops in
-    # this PIE fixture so potato, corn and beet yield and sale checks still start at zero.
+    # this PIE fixture so potato, corn and beet yield checks still start at zero.
     for bed in fields:
         if len(beds) >= 3:
             break
         plant = bed.get_editor_property("current_plant")
         if not plant or str(plant.get_editor_property("crop_row")) not in ("Carrot", "Cabbage"):
             continue
-        bed.apply_water(80)
+        check("water starter", bed.water_from_pack(), True)
         bed.set_editor_property("debug_growth_seconds", 10000)
         bed.debug_advance_growth()
         check("prepare field " + str(bed.get_editor_property("bed_id")), bed.harvest_to_warehouse(), True)
         beds.append(bed)
     check("three empty research plots", len(beds) >= 3, True)
     stock = actors(world, unreal.AshFarmWarehouse)[0].get_inventory()
-    # Check live offers first. A merge can leave DT_TradeItems older than the CSV,
-    # causing a missing button to look like a failed sale later in the run.
-    market = next(m for m in unreal.ObjectIterator(unreal.TradeSubsystem) if m.get_outer() == world)
-    prices = {str(q.get_editor_property("resource_id")): q.get_editor_property("sell_price")
-              for q in market.get_offers()}
-    for item, price in (("Crop_Potato", 11), ("Crop_Corn", 17), ("Crop_Beet", 19)):
-        check("trade quote " + item, prices.get(item), price)
+    # Replenish the three bottles used to prepare the test fields.
+    check("collect bottled water", kit.take_in_hand("Water", 3), True)
+    check("stow bottles", kit.press_slot(1), True)
+    station = actors(world, unreal.TradeStation)[0]
+    for row in ("Potato", "Corn", "Beet"):
+        check("radio cannot bypass research " + row, station.request_seed("Seed_" + row), False)
     labs = actors(world, unreal.SeedLab)
     check("stations", len(labs), 5)
     desk, hatch, a, b, c = [min(labs, key=lambda lab: abs(lab.get_actor_location().x-x))
@@ -113,13 +113,14 @@ def exercise():
     yield from photo("Recovered")
     for i, row in enumerate(["Potato", "Corn", "Beet"]):
         bed = beds[i]
-        bed.apply_water(60)
         pc.select_farm_actor(bed)
         yield from frames(5)
         ui.command("TestClick_"+row)
         check("sow "+row, stock.get_quantity("Seed_"+row), 2)
         bed.set_editor_property("debug_growth_seconds", 10000)
-        bed.debug_advance_growth()
+        for stage in (1, 2):
+            check("water "+row+" "+str(stage), bed.water_from_pack(), True)
+            bed.debug_advance_growth()
         check("mature "+row, bed.get_editor_property("current_plant").is_mature(), True)
         ui.command("Close")
     yield from view((-1350, 1210, 645), (0, 1060, 85), False)
@@ -128,19 +129,12 @@ def exercise():
         pc.select_farm_actor(beds[i])
         yield from frames(5)
         ui.command("TestClick_Collect")
-        check("yield "+row, stock.get_quantity("Crop_"+row), [3, 4, 3][i])
+        item = "Crop_" + row
+        amount = [3, 4, 3][i]
+        check("yield in hand " + row, [str(kit.get_held_item()), kit.get_held_count()], [item, amount])
+        check("pack " + row, kit.press_slot(1), True)
+        check("packed crop " + row, kit.get_carry_quantity(item), amount)
         ui.command("Close")
-    station = actors(world, unreal.TradeStation)[0]
-    check("select trade station", pc.select_farm_actor(station), True)
-    yield from frames(4)
-    check("trade page", str(ui.get_page()), "Trade")
-    for row, amount in [("Potato", 3), ("Corn", 4), ("Beet", 3)]:
-        before = pc.player_state.get_balance()
-        ui.command("TestClick_Sell_Crop_"+row)
-        yield from frames(3)
-        check("sale "+row, stock.get_quantity("Crop_"+row), amount-1)
-        check("sale revenue " + row, pc.player_state.get_balance()-before, prices["Crop_"+row])
-    ui.command("Close")
     yield from view((-2930, 888, 143), (-3100, 985, 87))
     yield from use(desk)
     stock.remove_resource("Seed_Potato", 2)

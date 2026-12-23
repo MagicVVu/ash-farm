@@ -128,6 +128,54 @@ struct FGoods : AshMotorArt::FCoach
         for (int S:{-1,1}) Panel(Orange,{-7.2,S*6.97,11.45},{1.04,.66,12});
     }
 
+    void Harvest(ECitySupply Kind)
+    {
+        if (Kind==ECitySupply::Corn)
+        {
+            Rod(Wheat,{0,0,0},{0,0,17},2.5,12,.67);
+            for (int J=0; J<12; ++J)
+                for (int I=0; I<10; ++I)
+                {
+                    const V P=FRotator(0,36.*I,0).Vector()*(2.25-J*.055)+V(0,0,J*1.28+1.5);
+                    Rod(Gold,P,P+V(0,0,1.08),.66,6);
+                }
+            for (int I=0; I<4; ++I)
+                Draped(Leaf,{0,0,0},FRotator(0,I*90.,0).Vector()*3.5+V(0,0,7.+I),1.6,.65,6);
+        }
+        else if (Kind==ECitySupply::Cabbage)
+        {
+            Loft(Leaf,{{{0,0,0},2,2},{{0,0,2},5,5},{{0,0,6},6.6,6.6},{{0,0,10},5.1,5.1},{{0,0,12},2.1,2.1}},
+                V::ForwardVector,V::RightVector);
+            for (int I=0; I<8; ++I)
+            {
+                const V D=FRotator(0,I*45.,0).Vector();
+                Loft(I%2?Olive:Leaf,{{D*2.+V(0,0,.4),1,1},{D*5.+V(0,0,3),1.1,2.8},
+                    {D*6.+V(0,0,6),1.25,3.1},{D*4.7+V(0,0,10.),.65,2.5},{D*2.+V(0,0,12),.4,.7}},
+                    D,V::CrossProduct(V::UpVector,D),8);
+            }
+        }
+        else if (Kind==ECitySupply::Potato)
+        {
+            Loft(Wheat,{{{0,0,0},1.7,2.4},{{.3,0,1},3.2,4.7},{{0,0,3.4},3.9,5.9},
+                {{-.3,.4,5.1},3.5,5.1},{{0,.6,6.8},1.65,2.85}},V::ForwardVector,V::RightVector,12);
+            for (int I=-1; I<=1; ++I) Rod(Brass,{-3.25,I*1.6,4.1},{-3.87,I*1.6,4.45},.27,6);
+        }
+        else
+        {
+            const bool Carrot=Kind==ECitySupply::Carrot;
+            const double Z=Carrot?16.:10.;
+            if (Carrot) Rod(Orange,{0,0,0},{0,0,Z},.38,12,7.);
+            else Loft(Red,{{{0,0,0},.4,.4},{{0,0,3},2,2},{{0,0,6},4.5,4.5},{{0,0,9},4.,4.},
+                {{0,0,Z},1.6,1.6}},V::ForwardVector,V::RightVector,12);
+            for (int I=-2; I<=2; ++I)
+            {
+                const V P(double(I%2),1.55*I,Z+6.-FMath::Abs(I));
+                Rod(Olive,{0,0,Z-1},P,.24,6);
+                Draped(I%2?Leaf:Olive,V(0,0,Z)+.48*(P-V(0,0,Z)),P,.92,.56,6);
+            }
+        }
+    }
+
     void SeedPacket(bool Carrot)
     {
         // Folded kraft envelope with a coloured crop stamp and a crimped seam.
@@ -228,6 +276,8 @@ UStaticMesh* Model(ECitySupply Kind)
             case ECitySupply::Medkit: Art.Medkit(); break;
             case ECitySupply::CarrotSeed: Art.SeedPacket(true); break;
             case ECitySupply::CabbageSeed: Art.SeedPacket(false); break;
+            case ECitySupply::Carrot: case ECitySupply::Cabbage: case ECitySupply::Potato:
+            case ECitySupply::Corn: case ECitySupply::Beet: Art.Harvest(Kind); break;
             default: return nullptr;
         }
         Part=Art.Bake(Surface);
@@ -263,6 +313,21 @@ V Attach(AActor* Owner,UStaticMesh* ModelMesh,bool Weapon)
 FVector Build(AActor* Item,ECitySupply Kind)
 {
     return Attach(Item,Model(Kind),Kind==ECitySupply::Rifle || Kind==ECitySupply::Laser);
+}
+
+void InHand(UStaticMeshComponent* Part,FName Id)
+{
+    ECitySupply Kind;
+    if (!Part || !FCitySupplyInfo::FindFood(Id,&Kind)) return;
+    auto* Mesh=Model(Kind);
+    if (!Mesh || Part->GetStaticMesh()==Mesh) return;
+    Part->SetStaticMesh(Mesh);
+    const FBox Bounds=Mesh->GetBoundingBox();
+    const double Scale=FMath::Min(1.,14./Bounds.GetSize().Y);
+    // Match the grip pivot used by the knife and the Touch right hand.
+    const V Centre(3.,-1.,3.+Bounds.GetExtent().Z*Scale*.39);
+    Part->SetRelativeLocationAndRotation(Centre-Bounds.GetCenter()*Scale,FRotator::ZeroRotator);
+    Part->SetRelativeScale3D(V(Scale));
 }
 
 void AddCase(AActor* Stand)

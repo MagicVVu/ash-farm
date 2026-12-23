@@ -1,6 +1,7 @@
 #include "ExpeditionLoadout.h"
 #include "CityInfected.h"
 #include "CitySupplies.h"
+#include "CitySupplyArt.h"
 #include "Sound/SoundWave.h"
 
 #include "AshFarmInventorySubsystem.h"
@@ -9,6 +10,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Engine/GameInstance.h"
 #include "FarmGameMode.h"
 #include "FarmPlayerController.h"
 #include "FarmTerminal.h"
@@ -57,6 +59,8 @@ void UExpeditionLoadoutComponent::BeginPlay()
     Super::BeginPlay();
     if (auto* Player = Cast<ACharacter>(GetOwner()))
         Player->LandedDelegate.AddUniqueDynamic(this, &UExpeditionLoadoutComponent::HandleLanding);
+    // The six established plots each need one last bottle before the first harvest.
+    Carry.Add("Water",6);
     RecoveryPoint = GetOwner()->GetActorTransform();
     // Main replaces and translates the moving floor after BeginPlay. Wait for
     // CharacterMovement to resolve its base before recording the courtyard.
@@ -200,27 +204,97 @@ bool UExpeditionLoadoutComponent::Owns(EFieldWeapon Slot) const
     return Unlocked.Contains(Slot);
 }
 
+void UExpeditionLoadoutComponent::StowWeapon()
+{
+    bHolstered=true;
+    ReloadTime=0.f;
+    SetWeaponHidden(bWeaponHidden);
+}
+
+bool UExpeditionLoadoutComponent::AssignSlot(int32 Slot, EFieldWeapon Weapon)
+{
+    if ((Slot!=0 && Slot!=1) || !Owns(Weapon) || !CanAct()) return false;
+    if (Slots[Slot]==Weapon) return true;
+    if (Slots[1-Slot]==Weapon) Swap(Slots[0],Slots[1]);
+    else Slots[Slot]=Weapon;
+    if (Equipped!=Slots[0] && Equipped!=Slots[1]) StowWeapon();
+    return true;
+}
+
 bool UExpeditionLoadoutComponent::Equip(EFieldWeapon Slot)
 {
-    if (!CanAct() || !Owns(Slot)) return false;
-    if (Equipped == Slot) return true;
-    Equipped = Slot;
-    ReloadTime = 0.f; // Stowing before completion leaves both counts untouched.
+    if (!CanAct() || !Owns(Slot) || HeldCount>0) return false;
+    if (Slot!=Slots[0] && Slot!=Slots[1] && !AssignSlot(1,Slot)) return false;
+    if (Equipped==Slot && !bHolstered) return true;
+    bHolstered=false;
+    Equipped=Slot;
+    ReloadTime=0.f;
     AttachWeapon();
     return true;
 }
 
 bool UExpeditionLoadoutComponent::Cycle(int32 Step)
 {
-    if (Step == 0) return false;
-    constexpr int32 Count = int32(EFieldWeapon::Laser) + 1;
-    const int32 Direction = Step > 0 ? 1 : -1;
-    for (int32 I = 1; I < Count; ++I)
+    if (!Step || !CanAct() || HeldCount>0) return false;
+    const int32 Next=bHolstered ? (Step>0?0:1) : (Equipped==Slots[0]?1:0);
+    if (Owns(Slots[Next])) return Equip(Slots[Next]);
+    return bHolstered && Equip(Slots[1-Next]);
+}
+
+bool UExpeditionLoadoutComponent::TakeInHand(FName Id, int32 Quantity)
+{
+    if (HeldCount || Quantity<=0 || Quantity>999 || !CanAct() || !FCitySupplyInfo::FindFood(Id)) return false;
+    StowWeapon();
+    HeldItem=Id;
+    HeldCount=Quantity;
+    if (WeaponMesh)
     {
-        const EFieldWeapon Slot = EFieldWeapon((int32(Equipped) + Direction * I + Count) % Count);
-        if (Owns(Slot)) return Equip(Slot);
+        if (!HeldMesh)
+        {
+            HeldMesh=NewObject<UStaticMeshComponent>(GetOwner());
+            HeldMesh->SetupAttachment(WeaponMesh);
+            HeldMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            HeldMesh->SetGenerateOverlapEvents(false);
+            HeldMesh->SetCanEverAffectNavigation(false);
+            HeldMesh->RegisterComponent();
+        }
+        CitySupplyArt::InHand(HeldMesh,Id);
+        SetWeaponHidden(bWeaponHidden);
     }
-    return false;
+    return true;
+}
+
+bool UExpeditionLoadoutComponent::PressSlot(int32 Slot)
+{
+    if ((Slot!=0 && Slot!=1) || !CanAct()) return false;
+    if (HeldCount>0)
+    {
+        // A uses one portion, B keeps the entire balance. A full pack never loses a serving.
+        if (Slot==0)
+        {
+            if (!RestoreNeed(HeldItem)) return false;
+            --HeldCount;
+        }
+        else
+        {
+            const int32 Added=Expedition::Collect(Carry.FindOrAdd(HeldItem),HeldCount,999);
+            if (!Added) return false;
+            HeldCount-=Added;
+            PlayPickup();
+        }
+        if (!HeldCount)
+        {
+            HeldItem=NAME_None;
+            SetWeaponHidden(bWeaponHidden);
+        }
+        return true;
+    }
+    if (!bHolstered && Slots[Slot]==Equipped)
+    {
+        StowWeapon();
+        return true;
+    }
+    return Equip(Slots[Slot]);
 }
 
 FString UExpeditionLoadoutComponent::GetWeaponName() const
@@ -262,7 +336,7 @@ float UExpeditionLoadoutComponent::GetReloadProgress() const
 
 bool UExpeditionLoadoutComponent::Reload()
 {
-    if (!CanAct() || IsReloading() || GetReserve() <= 0 || GetMagazine() >= GetCapacity()) return false;
+    if (!CanAct() || bHolstered || IsReloading() || GetReserve() <= 0 || GetMagazine() >= GetCapacity()) return false;
     ReloadTime = ReloadDuration();
     PlayCue(4);
     return true;
@@ -277,7 +351,8 @@ void UExpeditionLoadoutComponent::FinishReload()
 void UExpeditionLoadoutComponent::SetWeaponHidden(bool bHide)
 {
     bWeaponHidden = bHide;
-    if (WeaponMesh) WeaponMesh->SetHiddenInGame(bHide || IsDowned());
+    if (HeldMesh) HeldMesh->SetHiddenInGame(bHide || IsDowned() || !HeldCount);
+    if (WeaponMesh) WeaponMesh->SetHiddenInGame(bHide || IsDowned() || bHolstered);
 }
 
 void UExpeditionLoadoutComponent::AttachWeapon()
@@ -397,7 +472,7 @@ bool UExpeditionLoadoutComponent::ReceiveCare()
 bool UExpeditionLoadoutComponent::PackProvision(UAshFarmInventorySubsystem* Stock,FName ResourceId)
 {
     if (!Stock || !CanAct() || GetCarryQuantity(ResourceId)>=999 ||
-        (ResourceId!="Water" && !Stock->HasCategory(ResourceId,"Food"))) return false;
+        !FCitySupplyInfo::FindFood(ResourceId)) return false;
     if (Stock->RemoveResource(ResourceId,1)!=1) return false;
     ++Carry.FindOrAdd(ResourceId);
     return true;
@@ -406,28 +481,33 @@ bool UExpeditionLoadoutComponent::PackProvision(UAshFarmInventorySubsystem* Stoc
 bool UExpeditionLoadoutComponent::CanConsumeProvision(FName ResourceId) const
 {
     if (!CanAct() || IsReloading() || GetCarryQuantity(ResourceId) <= 0) return false;
-    // Avoid spending a whole portion on an invisible fraction of a point.
-    if (ResourceId == "Water") return Thirst <= 99.;
-    for (int32 I=1; I<FCitySupplyInfo::FoodSlots; ++I)
-        if (FCitySupplyInfo::Get(ECitySupply(I)).Id == ResourceId) return Hunger <= 99.;
-    return false;
+    // Inventory clicks protect full gauges. Using a portion explicitly held in hand is deliberate.
+    return FCitySupplyInfo::FindFood(ResourceId) && (ResourceId=="Water"?Thirst:Hunger)<=99.;
+}
+
+bool UExpeditionLoadoutComponent::RestoreNeed(FName ResourceId)
+{
+    const auto* Food=FCitySupplyInfo::FindFood(ResourceId);
+    if (!Food) return false;
+    const bool Drink=ResourceId=="Water";
+    double& Reserve=Drink?Thirst:Hunger;
+    Reserve=FMath::Min(100.,Reserve+Food->Restore);
+    if (Reserve>CriticalNeed) (Drink?ThirstDamageTime:HungerDamageTime)=0.f;
+    return true;
 }
 
 bool UExpeditionLoadoutComponent::ConsumeProvision(FName ResourceId)
 {
-    if (!CanConsumeProvision(ResourceId)) return false;
-    for (int32 I=0;I<FCitySupplyInfo::FoodSlots;++I)
-    {
-        const auto& Food=FCitySupplyInfo::Get(ECitySupply(I));
-        if (Food.Id!=ResourceId) continue;
-        if (--Carry.FindChecked(ResourceId)==0) Carry.Remove(ResourceId);
-        const bool Drink = ECitySupply(I) == ECitySupply::Water;
-        double& Reserve = Drink ? Thirst : Hunger;
-        Reserve = FMath::Min(100., Reserve + Food.Restore);
-        if (Reserve > CriticalNeed) (Drink ? ThirstDamageTime : HungerDamageTime) = 0.f;
-        return true;
-    }
-    return false;
+    if (!CanConsumeProvision(ResourceId) || !RestoreNeed(ResourceId)) return false;
+    if (--Carry.FindChecked(ResourceId)==0) Carry.Remove(ResourceId);
+    return true;
+}
+
+bool UExpeditionLoadoutComponent::SpendBottle()
+{
+    if (!CanAct() || Carry.FindRef("Water")<=0) return false;
+    if (--Carry.FindChecked("Water")==0) Carry.Remove("Water");
+    return true;
 }
 
 bool UExpeditionLoadoutComponent::UseMedkit()
@@ -501,7 +581,9 @@ int32 UExpeditionLoadoutComponent::Loot(FName ResourceId, int32 Quantity)
             : ResourceId == TEXT("Weapon_Launcher") ? EFieldWeapon::Launcher : EFieldWeapon::Laser;
         if (Owns(Slot)) return 0;
         Unlocked.Add(Slot);
-        if (Equipped == EFieldWeapon::Knife || Slot == EFieldWeapon::Rifle) Equip(Slot);
+        // Unlocking a new gun must not replace an existing assignment or draw it.
+        if (!Owns(Slots[1])) Slots[1]=Slot;
+        else if (!Owns(Slots[0])) Slots[0]=Slot;
         return 1;
     }
     if (ResourceId == TEXT("Ammo_556"))
@@ -518,13 +600,19 @@ int32 UExpeditionLoadoutComponent::Loot(FName ResourceId, int32 Quantity)
         return Added;
     }
     if (ResourceId == TEXT("Medkit")) return Expedition::Collect(Medkits, Quantity, Expedition::MaxMedkits);
+    if (ResourceId=="Materials")
+    {
+        auto* GI=GetWorld()->GetGameInstance();
+        auto* Stock=GI?GI->GetSubsystem<UAshFarmInventorySubsystem>():nullptr;
+        return Stock?Stock->AddResource(ResourceId,Quantity):0;
+    }
     return Expedition::Collect(Carry.FindOrAdd(ResourceId), Quantity, 999);
 }
 
 int32 UExpeditionLoadoutComponent::Deposit(UAshFarmInventorySubsystem* Inventory,FName ResourceId)
 {
     if (!Inventory || ResourceId.IsNone() || ResourceId==TEXT("Weapon_Rifle") || ResourceId==TEXT("Ammo_556")) return 0;
-    const int32 Held=GetCarryQuantity(ResourceId);
+    const int32 Held=Carry.FindRef(ResourceId);
     if (Held<=0) return 0;
     if (!Inventory->HasResource(ResourceId))
     {
@@ -556,5 +644,14 @@ int32 UExpeditionLoadoutComponent::DepositAll(UAshFarmInventorySubsystem* Invent
 
 int32 UExpeditionLoadoutComponent::GetCarryQuantity(FName ResourceId) const
 {
+    if (ResourceId=="Ammo_556") return GetAmmo();
+    if (ResourceId=="Ammo_Rocket") return Rockets+RocketStock;
+    if (ResourceId=="Medkit") return Medkits;
+    if (ResourceId=="Materials")
+    {
+        auto* GI=GetWorld()->GetGameInstance();
+        auto* Stock=GI?GI->GetSubsystem<UAshFarmInventorySubsystem>():nullptr;
+        return Stock?Stock->GetQuantity(ResourceId):0;
+    }
     return Carry.FindRef(ResourceId);
 }

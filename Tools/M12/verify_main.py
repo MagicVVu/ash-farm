@@ -19,7 +19,6 @@ harness = (root / "Tools/M07/verify_main.py").read_text(encoding="utf-8-sig")
 exec(harness.split("def exercise():")[0])
 output = Path(os.environ.get("ASHFARM_M12_EVIDENCE_DIR", root / "Saved/M12"))
 report["screenshots"] = []
-report["rejections"] = {}
 
 
 def subsystem(world, cls):
@@ -37,11 +36,6 @@ def screenshot(ui, name):
     filename = name + ".png"
     shutil.copyfile(source, output / filename)
     report["screenshots"].append(filename)
-
-
-def quotes(market):
-    return {str(row.get_editor_property("resource_id")): row.get_editor_property("remaining_stock")
-            for row in market.get_offers()}
 
 
 def shelter_site(buildings, beds):
@@ -66,98 +60,64 @@ def exercise():
     world, pc, _, mode = yield from start()
     ui = pc.get_editor_property("terminal")
     state = unreal.GameplayStatics.get_game_state(world)
-    ledger = pc.player_state
     warehouse, = actors(world, unreal.AshFarmWarehouse)
     stock = warehouse.get_inventory()
-    market = subsystem(world, unreal.TradeSubsystem)
     disaster = subsystem(world, unreal.FarmDisasterSubsystem)
     beds = sorted(actors(world, unreal.PlantBed), key=lambda b: b.get_editor_property("bed_id"))
     pump, = actors(world, unreal.HandPump)
     station, = actors(world, unreal.TradeStation)
     mode.speed(1)
-    check("opening balance", ledger.get_balance(), 500)
-    initial = quotes(market)
-    check("eleven configured Main offers", initial,
-          {"Seed_Carrot": 8, "Seed_Cabbage": 6, "Wood": 12, "Water": 20,
-           "Maw_Trophy": 0, "Scrap": 0,
-           "Crop_Carrot": 0, "Crop_Cabbage": 0, "Crop_Potato": 0, "Crop_Corn": 0, "Crop_Beet": 0})
+    pack = pc.get_expedition_loadout()
+    check("opening materials", pack.get_carry_quantity("Materials"), 12)
+    check("capacity counts seeds only", stock.get_used_capacity(), 4)
 
-    # Use the actual terminal commands. Only one bed is harvested, so installing
-    # a greenhouse afterwards must not end the session under M09's default rules.
     pc.select_farm_actor(beds[0])
-    beds[0].apply_water(50)
+    water = pack.get_carry_quantity("Water")
+    ui.command("TestClick_Irrigate")
+    check("one bottle per watering", pack.get_carry_quantity("Water"), water-1)
     beds[0].set_editor_property("debug_growth_seconds", 10000)
     beds[0].debug_advance_growth()
     ui.command("Collect")
-    check("delivered carrots", stock.get_quantity("Crop_Carrot"), 3)
+    check("picked carrots", [str(pack.get_held_item()), pack.get_held_count()], ["Crop_Carrot", 3])
+    check("store crop", pack.press_slot(1), True)
+    check("carrots in pack", pack.get_carry_quantity("Crop_Carrot"), 3)
     check("harvest cleared bed", beds[0].get_editor_property("current_plant") is None, True)
-    check("station selection", pc.select_farm_actor(station), True)
-    check("station opens trade", str(ui.get_page()), "Trade")
-    # Exercise the Slate button bindings rather than dispatching the operation directly.
-    ui.command("TestClick_Lot3")
-    ui.command("TestClick_Sell_Crop_Carrot")
-    check("sale / cash, warehouse, station", [ledger.get_balance(), stock.get_quantity("Crop_Carrot"),
-                                             quotes(market)["Crop_Carrot"]], [530, 0, 3])
-    ui.command("TestClick_Lot1")
-    ui.command("TestClick_Buy_Seed_Carrot")
-    check("purchase / cash, warehouse, station", [ledger.get_balance(), stock.get_quantity("Seed_Carrot"),
-                                                  quotes(market)["Seed_Carrot"]], [518, 3, 7])
-    yield from screenshot(ui, "trade")
+    check("radio selection", pc.select_farm_actor(station), True)
+    check("radio opens seeds", str(ui.get_page()), "Stock")
+    check("existing seed blocks grant", station.request_seed("Seed_Carrot"), False)
+    check("lab varieties stay locked", station.request_seed("Seed_Potato"), False)
+    check("no water grant", station.request_seed("Water"), False)
+    stock.remove_resource("Seed_Carrot", stock.get_quantity("Seed_Carrot"))
+    capacity = stock.get_capacity()
+    check("fill warehouse", stock.set_capacity(stock.get_used_capacity()), True)
+    check("no room for seed", station.request_seed("Seed_Carrot"), False)
+    check("materials in full warehouse", stock.add_resource("Materials", 1), 1)
+    check("shared construction tally", pack.get_carry_quantity("Materials"), 13)
+    stock.set_capacity(capacity)
+    yield from screenshot(ui, "seed-radio")
+    ui.command("TestClick_RequestCarrot")
+    check("one seed granted", stock.get_quantity("Seed_Carrot"), 1)
+    check("no duplicate seed", station.request_seed("Seed_Carrot"), False)
     ui.command("Close")
     pc.select_farm_actor(beds[0])
     ui.command("Carrot")
     check("replanted same bed", str(beds[0].get_editor_property("current_plant").get_editor_property("crop_row")),
           "Carrot")
-    check("seed consumed", stock.get_quantity("Seed_Carrot"), 2)
-    check("no artificial harvest score from trading", state.get_editor_property("harvested"), 3)
-    ui.command("TestClick_Trade")
-    check("HUD opens trade", str(ui.get_page()), "Trade")
+    check("seed consumed", stock.get_quantity("Seed_Carrot"), 0)
+    check("harvest counted once", state.get_editor_property("harvested"), 3)
 
-    def snapshot():
-        return (ledger.get_balance(), stock.get_used_capacity(),
-                {key: stock.get_quantity(key) for key in initial}, quotes(market))
-
-    def reject(label, transaction, item, count):
-        before = snapshot()
-        check(label + " rejected", transaction(item, count), False)
-        check(label + " unchanged", snapshot() == before, True)
-        message = str(market.get_last_message()).strip()
-        check(label + " feedback", bool(message), True)
-        report["rejections"][label] = message
-
-    reject("not accepted", market.sell, "Seed_Carrot", 1)
-    reject("insufficient produce", market.sell, "Crop_Carrot", 1)
-    capacity = stock.get_capacity()
-    check("fill warehouse", stock.set_capacity(stock.get_used_capacity()), True)
-    reject("full warehouse", market.buy, "Wood", 1)
-    stock.set_capacity(capacity)
-    money = ledger.get_balance()
-    check("withdraw test balance", ledger.try_spend(money), True)
-    reject("insufficient funds", market.buy, "Wood", 1)
-    check("restore test balance", ledger.add_funds(money), True)
-    check("buy remaining seeds", market.buy("Seed_Carrot", 7), True)
-    ui.command("Close")
-    ui.command("Trade")
-    check("same-day reopening is not a refill", quotes(market)["Seed_Carrot"], 0)
-    reject("sold out", market.buy, "Seed_Carrot", 1)
-    yield from screenshot(ui, "sold-out")
-    # Advance the actual M09 clock, not the calendar fields or a manual reset.
-    carried = snapshot()[:3]
+    # Advance the actual farm clock to check stock survives overnight.
     day_seconds = mode.get_editor_property("day_seconds")
     mode.set_editor_property("day_seconds", 6.0)
     yield from until(lambda: state.get_editor_property("day") >= 2, "midnight", 20)
     mode.set_editor_property("day_seconds", day_seconds)
     check("second day", state.get_editor_property("day"), 2)
-    check("daily restock", quotes(market), initial)
-    check("midnight retains warehouse and money", snapshot()[:3] == carried, True)
-    check("material purchase", market.buy("Wood", 1), True)
-    check("wood purchase paid", [stock.get_quantity("Wood"), ledger.get_balance()], [13, 416])
-    ui.command("Close")
+    check("midnight retains materials", stock.get_quantity("Materials"), 13)
 
     # No shelter yet. The greenhouse alone accounts for the damage difference.
     pc.select_farm_actor(beds[1])
     ui.command("Upgrade")
-    check("greenhouse installed", stock.get_quantity("Wood"), 10)
+    check("greenhouse installed", stock.get_quantity("Materials"), 10)
     hp = disaster.get_durability
     check("ordinary bed exposed", disaster.get_damage_multiplier(beds[0], "AcidRain"), 1.0)
     check("greenhouse resists acid", disaster.get_damage_multiplier(beds[1], "AcidRain"), 0.0)
@@ -182,9 +142,9 @@ def exercise():
     check("no second hit", hp(beds[0]), 76.0)
     pc.select_farm_actor(beds[0])
     ui.command("TestClick_Repair")
-    check("manual repair and cost", [hp(beds[0]), stock.get_quantity("Wood")], [100.0, 9])
+    check("manual repair and cost", [hp(beds[0]), stock.get_quantity("Materials")], [100.0, 9])
     ui.command("Repair")
-    check("intact repair free of charge", stock.get_quantity("Wood"), 9)
+    check("intact repair free of charge", stock.get_quantity("Materials"), 9)
     dispatch = subsystem(world, unreal.FarmDispatch)
     pc.select_farm_actor(beds[2])
     ui.command("Crew")
@@ -194,7 +154,7 @@ def exercise():
     yield from until(lambda: dispatch.count() == 0, "worker repair", 25)
     mode.speed(1)
     check("worker restored damaged bed", hp(beds[2]), 100.0)
-    check("single worker repair payment", stock.get_quantity("Wood"), 8)
+    check("single worker repair payment", stock.get_quantity("Materials"), 8)
     check("successful worker job", state.get_editor_property("jobs"), 1)
     ui.command("Close")
     mode.set_editor_property("day_seconds", 16.0)
@@ -215,24 +175,19 @@ def exercise():
     check("greenhouse sand reduction", hp(beds[1]), 91.0)
     disaster.end_disaster()
     original_growth = beds[0].get_growth_speed_multiplier()
-    exposure = disaster.get_damage_multiplier(beds[0], "Radiation")
     check("radiation", disaster.trigger("Radiation", 40), True)
-    check("temporary growth penalty", beds[0].get_plant_environment().get_editor_property(
-        "soil_growth_multiplier"), original_growth * (1 - exposure * 0.5))
+    check("dry crop still waits", beds[0].needs_water(), True)
+    check("no growth penalty", beds[0].get_growth_speed_multiplier(), original_growth)
     ui.command("Defense")
     yield from screenshot(ui, "radiation")
     disaster.end_disaster()
-    check("growth penalty removed", beds[0].get_plant_environment().get_editor_property(
-        "soil_growth_multiplier"), beds[0].get_growth_speed_multiplier())
+    check("water requirement persists", beds[0].needs_water(), True)
     check("still below victory threshold", str(state.get_editor_property("result")), "None")
     check("leave active hazard for teardown", disaster.trigger("AcidRain", 60), True)
     yield from stop()
 
     world, pc, _, mode = yield from start()
-    market = subsystem(world, unreal.TradeSubsystem)
     disaster = subsystem(world, unreal.FarmDisasterSubsystem)
-    check("new session offers", quotes(market), initial)
-    check("new session account", pc.player_state.get_balance(), 500)
     check("new session hazards", str(disaster.get_active_type()), "None")
     check("new beds intact", [disaster.get_durability(b) for b in actors(world, unreal.PlantBed)], [100.0]*6)
     check("one station after restart", len(actors(world, unreal.TradeStation)), 1)
@@ -241,20 +196,15 @@ def exercise():
     bed = next(b for b in actors(world, unreal.PlantBed) if b.get_editor_property("bed_id") == 4)
     pump = actors(world, unreal.HandPump)[0]
     tank = pump.get_current_water()
-    ui.command("Trade")
-    ui.command("TestClick_Buy_Water")
-    check("stored can purchased", [stock.get_quantity("Water"), pc.player_state.get_balance()], [1, 496])
-    ui.command("Close")
+    pack = pc.get_expedition_loadout()
+    check("materials reset", pack.get_carry_quantity("Materials"), 12)
+    before = pack.get_carry_quantity("Water")
     pc.select_farm_actor(bed)
-    bed.apply_water(100)
-    ui.command("StoredWater")
-    check("full bed rejects water without charge", stock.get_quantity("Water"), 1)
-    bed = next(b for b in actors(world, unreal.PlantBed) if b.get_editor_property("bed_id") == 5)
-    pc.select_farm_actor(bed)
-    before = bed.get_moisture()
-    ui.command("TestClick_StoredWater")
-    check("stored can consumed once", stock.get_quantity("Water"), 0)
-    check("stored can delivered", bed.get_moisture(), before + 25)
+    ui.command("TestClick_Irrigate")
+    check("one watering", pack.get_carry_quantity("Water"), before-1)
+    ui.command("Irrigate")
+    check("extra watering not charged", pack.get_carry_quantity("Water"), before-1)
+    check("warehouse water unchanged", stock.get_quantity("Water"), 0)
     check("pump water stays independent", pump.get_current_water(), tank)
     yield from stop()
 

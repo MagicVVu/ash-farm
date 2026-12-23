@@ -475,11 +475,11 @@ def exercise():
     hall_pose((-177,598,183),(-375,590,147))
     yield from frames(6)
     before = stock.get_quantity("Water")
-    fill = stock.add_resource("Wood",stock.get_free_capacity()-2)
+    fill = stock.add_resource("Seed_Carrot",stock.get_free_capacity()-2)
     yield from use()
     check("all or none",stock.get_quantity("Water"),before)
     yield from shot("Full",True)
-    stock.remove_resource("Wood",fill)
+    stock.remove_resource("Seed_Carrot",fill)
     yield from use()
     yield from phase("CLAIMED")
     yield from use()
@@ -487,7 +487,7 @@ def exercise():
     check("herd budget",len(actors(world,unreal.BasinAnimal))<=24,True)
     yield from shot("Restored",True)
     for i,(name,boss,resource,reward) in enumerate([
-            ("Oracle",unreal.EclipseOracle,"Water",2),("Foundry",unreal.EclipseFoundry,"Wood",3)]):
+            ("Oracle",unreal.EclipseOracle,"Water",2),("Foundry",unreal.EclipseFoundry,"Materials",3)]):
         def warp():
             unreal.SystemLibrary.execute_console_command(world,"FarmTide "+str(i+4),pc)
             yield from frames(12)
@@ -541,10 +541,11 @@ def exercise():
         yield from warp()
         before=stock.get_quantity(resource)
         free=stock.get_free_capacity()
-        fill=stock.add_resource("Wood",free-reward+1)
+        fill=stock.add_resource("Seed_Carrot",free if i else free-reward+1)
         yield from use()
-        check("no partial "+name,basin.get_trial_phase(i)==unreal.EclipsePhase.CLEANSED,True)
-        stock.remove_resource("Wood",fill)
+        expected=unreal.EclipsePhase.CLAIMED if i else unreal.EclipsePhase.CLEANSED
+        check("full warehouse "+name,basin.get_trial_phase(i)==expected,True)
+        stock.remove_resource("Seed_Carrot",fill)
         yield from use()
         yield from trial("CLAIMED")
         yield from use()

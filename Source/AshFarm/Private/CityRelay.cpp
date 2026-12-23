@@ -143,7 +143,7 @@ void ACityRelay::UpdatePanel()
     const bool bOnline=Floors==3 && !IsMoving();
     Lamp->SetMaterial(0,SiegeArt::Finish(bOnline?TEXT("circuit_cyan"):TEXT("circuit_amber")));
     Panel->SetText(FText::FromString(IsMoving() ? (bRebuilding ? TEXT("REBUILD") : TEXT("UNSAFE")) :
-        Pending>0 ? TEXT("SALVAGE") : bOnline ? TEXT("ONLINE") : FString::Printf(TEXT("WOOD %d"),GetRepairCost())));
+        Pending>0 ? TEXT("SALVAGE") : bOnline ? TEXT("ONLINE") : FString::Printf(TEXT("MATS %d"),GetRepairCost())));
 }
 
 void ACityRelay::Collapse()
@@ -210,31 +210,31 @@ FString ACityRelay::GetPrompt() const
     {
         auto* Game=GetGameInstance();
         auto* Stock=Game?Game->GetSubsystem<UAshFarmInventorySubsystem>():nullptr;
-        if (Stock && Stock->GetFreeCapacity()>0) return TEXT("Collect timber");
-        if (Floors==3) return TEXT("Storage full");
+        if (Stock && Stock->GetRoomFor("Materials")>0) return TEXT("Collect materials");
+        if (Floors==3) return TEXT("Materials limit");
     }
     if (Attacker.IsValid() && !Attacker->IsDead()) return TEXT("Repel titan");
     if (GetRepairCost()==0) return TEXT("Relay online");
-    return FString::Printf(TEXT("Repair / %d timber"),GetRepairCost());
+    return FString::Printf(TEXT("Repair / %d materials"),GetRepairCost());
 }
 
-void ACityRelay::RecoverTimber()
+void ACityRelay::RecoverMaterials()
 {
     if (!Pending || bPaying) return;
     TGuardValue<bool> Guard(bPaying,true);
     if (auto* Game=GetGameInstance())
         if (auto* Stock=Game->GetSubsystem<UAshFarmInventorySubsystem>())
-            Pending-=Stock->AddResource(TEXT("Wood"),Pending);
+            Pending-=Stock->AddResource(TEXT("Materials"),Pending);
     UpdatePanel();
 }
 
 bool ACityRelay::TryRepair(UAshFarmInventorySubsystem* Stock)
 {
     const int32 Cost=GetRepairCost();
-    if (!Stock || bPaying || IsMoving() || Cost<=0 || Stock->GetQuantity(TEXT("Wood"))<Cost
+    if (!Stock || bPaying || IsMoving() || Cost<=0 || Stock->GetQuantity(TEXT("Materials"))<Cost
         || (Attacker.IsValid() && !Attacker->IsDead())) return false;
     TGuardValue<bool> Guard(bPaying,true);
-    if (Stock->RemoveResource(TEXT("Wood"),Cost)!=Cost) return false;
+    if (Stock->RemoveResource(TEXT("Materials"),Cost)!=Cost) return false;
     bRebuilding=true;
     Layer=Floors;
     Motion=0.f;
@@ -258,19 +258,19 @@ void ACityRelay::OnFarmInteracted_Implementation(APlayerController* Controller)
     auto* Game=GetGameInstance();
     auto* Stock=Game ? Game->GetSubsystem<UAshFarmInventorySubsystem>() : nullptr;
     if (!Stock) return;
-    if (Pending && Stock->GetFreeCapacity()>0)
+    if (Pending && Stock->GetRoomFor("Materials")>0)
     {
         const int32 Before=Pending;
-        RecoverTimber();
-        return Notify(FString::Printf(TEXT("Recovered timber +%d   /   %d held at relay"),Before-Pending,Pending));
+        RecoverMaterials();
+        return Notify(FString::Printf(TEXT("Recovered materials +%d   /   %d held at relay"),Before-Pending,Pending));
     }
     if (Attacker.IsValid() && !Attacker->IsDead()) return Notify(TEXT("Defeat the titan before repairs"));
-    if (Floors==3) return Notify(Pending>0 ? TEXT("Storage full   /   Timber held here") : TEXT("Relay online   /   3 of 3 floors"));
+    if (Floors==3) return Notify(Pending>0 ? TEXT("Materials limit   /   Materials held here") : TEXT("Relay online   /   3 of 3 floors"));
     if (FMath::Abs(Local.X)<278. && FMath::Abs(Local.Y)<358.)
         return Notify(TEXT("Step off the foundation before repairs"));
     const int32 Cost=GetRepairCost();
     if (!TryRepair(Stock))
-        return Notify(FString::Printf(TEXT("Depot   /   Timber %d of %d required"),Stock->GetQuantity(TEXT("Wood")),Cost));
-    Notify(FString::Printf(TEXT("Rebuilding relay   /   Timber -%d"),Cost));
-    RecoverTimber();
+        return Notify(FString::Printf(TEXT("Pack   /   Materials %d of %d required"),Stock->GetQuantity(TEXT("Materials")),Cost));
+    Notify(FString::Printf(TEXT("Rebuilding relay   /   Materials -%d"),Cost));
+    RecoverMaterials();
 }

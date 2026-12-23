@@ -18,7 +18,7 @@
 #include "FarmBuilding.h"
 #include "FarmDisaster.h"
 #include "TradeStation.h"
-#include "TradeSubsystem.h"
+#include "FarmBuildingSubsystem.h"
 #include "AshFarmInventorySubsystem.h"
 #include "FarmPlayerController.h"
 #include "PlantBed.h"
@@ -66,8 +66,6 @@ void UFarmTerminal::NativeConstruct()
     SetVisibility(ESlateVisibility::SelfHitTestInvisible);
     ConsoleSurface->SetContent(SAssignNew(Surface,SOverlay).Visibility(EVisibility::SelfHitTestInvisible));
     Bind(true);
-    if (auto* Market=GetWorld()->GetSubsystem<UTradeSubsystem>())
-        Market->Changed.AddUObject(this,&UFarmTerminal::SyncTrade);
     if (auto* D=GetWorld()->GetSubsystem<UFarmDispatch>())
         D->Changed.AddWeakLambda(this,[this,D,LastCount=D->Count()]() mutable
         {
@@ -83,7 +81,6 @@ void UFarmTerminal::NativeConstruct()
             }
         });
     if (auto* S=GetWorld()->GetGameState<AFarmSeason>()) S->Changed.AddUObject(this,&UFarmTerminal::SyncSeason);
-    if (auto* L=GetOwningPlayer()->GetPlayerState<AFarmLedger>()) L->Changed.AddUObject(this,&UFarmTerminal::RefreshFromEvent);
     Refresh();
 }
 
@@ -96,13 +93,9 @@ void UFarmTerminal::NativeDestruct()
     }
     Bind(false);
     if (GetWorld())
-        if (auto* Market=GetWorld()->GetSubsystem<UTradeSubsystem>()) Market->Changed.RemoveAll(this);
-    if (GetWorld())
         if (auto* D=GetWorld()->GetSubsystem<UFarmDispatch>()) D->Changed.RemoveAll(this);
     if (GetWorld())
         if (auto* S=GetWorld()->GetGameState<AFarmSeason>()) S->Changed.RemoveAll(this);
-    if (GetOwningPlayer())
-        if (auto* L=GetOwningPlayer()->GetPlayerState<AFarmLedger>()) L->Changed.RemoveAll(this);
     if (auto* Bed=Cast<APlantBed>(Target.Get())) Bed->OnDisplayChanged.RemoveAll(this);
     if (Target.IsValid()) Target->OnDestroyed.RemoveDynamic(this,&UFarmTerminal::Lost);
     if (GetWorld())
@@ -148,7 +141,7 @@ void UFarmTerminal::OnChange(const FFarmEvent& E)
     using namespace FarmEvents;
     if (E.Tag==DisasterStarted() || E.Tag==DisasterEnded())
         Notify(FString::Printf(TEXT("%s%s"), Greyline::HazardTitle(E.ItemId),
-            E.Tag==DisasterStarted()?TEXT(" incoming. Check durability."):TEXT(" over. Repair damage with timber.")));
+            E.Tag==DisasterStarted()?TEXT(" incoming. Check durability."):TEXT(" over. Repair damage with materials.")));
     else if (E.Tag==FacilityDurabilityChanged())
     {
         if (Page=="Defense" || E.Source==Target.Get() || Page=="Crew") RefreshFromEvent();
@@ -199,13 +192,6 @@ void UFarmTerminal::SyncSeason()
 }
 
 void UFarmTerminal::ClearMessage() { Message.Reset(); RefreshFromEvent(); }
-void UFarmTerminal::SyncTrade()
-{
-    auto* Market=GetWorld()->GetSubsystem<UTradeSubsystem>();
-    if (Market && !Market->GetLastMessage().IsEmpty()) Notify(Market->GetLastMessage());
-    else RefreshFromEvent();
-}
-
 void UFarmTerminal::RepairFacility(AActor* Facility)
 {
     auto* Hazards=GetWorld()->GetSubsystem<UFarmDisasterSubsystem>();
@@ -213,8 +199,6 @@ void UFarmTerminal::RepairFacility(AActor* Facility)
     Hazards->Repair(Facility);
     Notify(Hazards->GetLastMessage());
 }
-
-void UFarmTerminal::SetTradeOffers(const TArray<FText>& Offers) { Listings=Offers; Refresh(); }
 
 void UFarmTerminal::SelectionChanged()
 {
@@ -244,7 +228,7 @@ void UFarmTerminal::SelectionChanged()
         if (Lab->CanUse(GetOwningPlayer())) Show("SeedLab");
         else { Show(NAME_None); Notify(TEXT("Move closer to the sample station")); }
     }
-    else if (Target->IsA<ATradeStation>()) Show("Trade");
+    else if (Target->IsA<ATradeStation>()) Command("SeedRadio");
     else if (Target->IsA<APlantBed>() || Target->IsA<AHandPump>() || Target->IsA<AFarmBuilding>()) Show("Inspect");
     else Show("Stock");
 }
@@ -303,7 +287,6 @@ void UFarmTerminal::Show(FName Next)
     if (Page=="Dwelling" && Next!=Page)
         if (auto* Console=Cast<AGreylineConsole>(Target.Get())) Console->EndRest();
     if (Page=="Observe" && Next!="Observe") DetachObserved(true);
-    if (Next=="Trade" && Page!=Next) LotSize=1;
     if (Next!=Page && !Next.IsNone() && Next!="Inspect") Message.Reset();
     Page=Next;
     auto* PC=GetOwningPlayer<AFarmPlayerController>();
@@ -386,13 +369,14 @@ void UFarmTerminal::Command(FName A)
         TFunction<TSharedPtr<SWidget>(TSharedPtr<SWidget>)> FindKey;
         FindKey=[&](TSharedPtr<SWidget> Node)->TSharedPtr<SWidget>
         {
+            if (!Node || !Node->GetVisibility().IsVisible()) return nullptr;
             if (Node->GetTag()==ButtonTag) return Node;
             FChildren* Children=Node->GetChildren();
             for (int32 i=0;Children && i<Children->Num();++i)
                 if (auto Found=FindKey(Children->GetChildAt(i))) return Found;
             return nullptr;
         };
-        TSharedPtr<SWidget> Key=FindKey(Surface);
+        TSharedPtr<SWidget> Key=PC->IsKitOpen()?FindKey(PC->GetPackWidgetForTest()):FindKey(Surface);
         if (Key && Key->GetType()=="SButton") StaticCastSharedPtr<SButton>(Key)->SimulateClick();
         return;
     }
@@ -483,7 +467,7 @@ void UFarmTerminal::Command(FName A)
             if (A=="FitBay")
             {
                 if (Stock->GetInstalledBays()>=Stock->MaxBays) Notify(TEXT("All racks online"));
-                else Notify(Stock->FitBay()?TEXT("Rack linked to storage"):TEXT("Need more timber or storage at maximum"));
+                else Notify(Stock->FitBay()?TEXT("Rack linked to storage"):TEXT("Need more materials or storage at maximum"));
                 return;
             }
             if (A=="ReceiveAll")
@@ -569,23 +553,38 @@ void UFarmTerminal::Command(FName A)
             return;
         }
     }
-    if (Page=="Trade")
+    if (A=="Pack")
     {
-        if (A=="Lot1" || A=="Lot3" || A=="Lot5")
-        {
-            LotSize=A=="Lot1"?1:A=="Lot3"?3:5;
-            ClearMessage();
-            return;
-        }
-        const FString Action=A.ToString();
-        const bool Buying=Action.StartsWith(TEXT("Buy_"));
-        if (Buying || Action.StartsWith(TEXT("Sell_")))
-        {
-            if (auto* Station=ATradeStation::Find(GetWorld()))
-                Station->RequestTrade(FName(*Action.Mid(Buying?4:5)),LotSize,Buying);
-            else Notify(TEXT("Trade post offline"));
-            return;
-        }
+        Show(NAME_None);
+        PC->OpenInventory();
+        return;
+    }
+    if (A=="SeedRadio")
+    {
+        Filter="Seed";
+        Show("Stock");
+        return;
+    }
+    if (Page=="Stock" && (A=="RequestCarrot" || A=="RequestCabbage"))
+    {
+        auto* Radio=ATradeStation::Find(GetWorld());
+        const FName Seed=A=="RequestCarrot"?FName("Seed_Carrot"):FName("Seed_Cabbage");
+        Notify(Radio && Radio->RequestSeed(Seed) ? TEXT("One replacement seed stored") : TEXT("Check seed stock and storage space"));
+        Refresh();
+        return;
+    }
+    if (Page=="Inspect" && Bed && (A=="UseHeld" || A=="PackHeld"))
+    {
+        auto* Kit=PC->GetExpeditionLoadout();
+        // Stale button clicks must never draw a weapon once the hand is empty.
+        if (!Kit || !Kit->GetHeldCount()) return;
+        const bool Pack=A=="PackHeld";
+        const bool Water=Kit->GetHeldItem()=="Water";
+        if (Kit->PressSlot(Pack?1:0))
+            Notify(Pack?(Kit->GetHeldCount()?TEXT("Pack full. The rest is in hand."):TEXT("Stored in pack")):
+                Water?TEXT("Drank one bottle"):TEXT("Ate one serving"));
+        else Notify(Pack?TEXT("Pack full"):TEXT("Cannot use this item now"));
+        return;
     }
     if (A=="Repair" && Page=="Inspect") { RepairFacility(Target.Get()); return; }
     if (auto* D=GetWorld()->GetSubsystem<UFarmDispatch>())
@@ -629,8 +628,8 @@ void UFarmTerminal::Command(FName A)
         return;
     }
     if (A=="Close") { Show(NAME_None); ClearMessage(); }
-    else if (A=="Stock" || A=="Build" || A=="Trade" || A=="Defense" || A=="Help") Show(A);
-    else if (A=="All" || A=="Seed" || A=="Harvest" || A=="Material" || A=="Water" || A=="Combat" || A=="Food")
+    else if (A=="Stock" || A=="Build" || A=="Defense" || A=="Help") Show(A);
+    else if (A=="All" || A=="Seed" || A=="Harvest" || A=="Water" || A=="Combat" || A=="Food")
     {
         Filter=A=="All"?NAME_None:A;
         Refresh();
@@ -649,7 +648,7 @@ void UFarmTerminal::Command(FName A)
         const bool Repaired=Gate?Gate->Restore():(!North && Guard && Guard->Restore());
         const TCHAR* Name=Gate?(North?TEXT("North gate"):TEXT("South gate")):TEXT("Gate");
         Notify(FString::Printf(TEXT("%s  /  %s"),Name,Repaired ? TEXT("Restored") :
-            Full ? TEXT("Already at full integrity") : TEXT("Repair requires 2 timber")));
+            Full ? TEXT("Already at full integrity") : TEXT("Repair requires 2 materials")));
         Refresh();
     }
     else if (A=="Place")
@@ -658,32 +657,19 @@ void UFarmTerminal::Command(FName A)
         PC->BeginPlacement();
         Notify(TEXT("Place shelter on open ground    /    RMB to cancel"));
     }
-    else if (A=="Upgrade") Notify(PC->UpgradeSelectedBed()?TEXT("Greenhouse installed"):TEXT("Select a basic bed and bring 3 timber"));
+    else if (A=="Upgrade") Notify(PC->UpgradeSelectedBed()?TEXT("Greenhouse installed"):TEXT("Select a basic bed and bring 3 materials"));
     else if (A=="Press" && Pump)
     {
         const float Added=Pump->PressPump();
         Notify(Added>0?FString::Printf(TEXT("Water reserve    +%.0f"),Added):FString(Pump->GetDurability()<=0?TEXT("Well broken"):TEXT("Well full")));
     }
-    else if (A=="Collect" && Bed) Notify(Bed->HarvestToWarehouse()?TEXT("Harvest stored"):TEXT("Not ripe or storage full"));
+    else if (A=="Collect" && Bed) Notify(Bed->HarvestToHand()?TEXT("Harvest in hand    /    1 Eat    2 Pack"):TEXT("Check ripeness and free your hand"));
     else if ((A=="Carrot" || A=="Cabbage" || ASeedLab::Unlocked(GetWorld(),A)) && Bed) Notify(Bed->PlantSeed(A)?TEXT("Seeds planted"):TEXT("Check seed stock and bed"));
-    else if (A=="StoredWater" && Bed)
-    {
-        auto* Stock=GetGameInstance()->GetSubsystem<UAshFarmInventorySubsystem>();
-        if (!Stock || Stock->GetQuantity("Water")<1) { Notify(TEXT("Buy water at the trade post first")); return; }
-        // One sealed can is opened only when the bed accepts water. M02's
-        // pump tank remains a separate source with its own durability cost.
-        const float Used=Bed->IsOperational()?Bed->ApplyWater(25.f):0.f;
-        if (Used<=0.f) { Notify(TEXT("Check bed condition and moisture")); return; }
-        Stock->RemoveResource("Water",1);
-        Notify(FString::Printf(TEXT("Used 1 stored water. Moisture +%.1f"),Used));
-    }
     else if (A=="Irrigate" && Bed)
     {
-        AHandPump* Well=nullptr;
-        for (TActorIterator<AHandPump> It(GetWorld());It;++It)
-            if (It->GetDurability()>0 && It->GetCurrentWater()>0 && (!Well || It->GetDistanceTo(Bed)<Well->GetDistanceTo(Bed))) Well=*It;
-        float Amount=Well?Well->WaterBed(Bed,25):0;
-        Notify(Amount>0?FString::Printf(TEXT("Water applied    +%.1f"),Amount):FString(TEXT("Check the well and soil capacity")));
+        const bool Due=Bed->NeedsWater();
+        Notify(Bed->WaterFromPack()?TEXT("Watered this bed    /    1 bottle used"):
+            Due?TEXT("Pack a bottle of water first"):TEXT("No water needed yet"));
     }
 }
 
@@ -864,7 +850,6 @@ void UFarmTerminal::Refresh()
     }
     auto* Rules=GetWorld()->GetAuthGameMode<AFarmGameMode>();
     auto* Season=GetWorld()->GetGameState<AFarmSeason>();
-    auto* Account=PC->GetPlayerState<AFarmLedger>();
     auto* Hazards=GetWorld()->GetSubsystem<UFarmDisasterSubsystem>();
     const bool bTravelHUD=Page.IsNone() && PC->Exploring();
     const bool Active=Hazards && !Hazards->GetActiveType().IsNone();
@@ -877,10 +862,10 @@ void UFarmTerminal::Refresh()
     else if (!Risk.IsNone())
         Advisory=FString::Printf(TEXT("Day %d   %02d:%02d    /    %s"),ForecastDay,
             Hazards->GetStartMinute()/60,Hazards->GetStartMinute()%60,HazardTitle(Risk));
-    const auto Total=bTravelHUD ? FString() : FString::Printf(TEXT("Storage  %d / %d     Timber  %d"),
-        Stock->GetUsedCapacity(),Stock->GetCapacity(),Stock->GetQuantity("Wood"));
+    const auto Total=bTravelHUD ? FString() : FString::Printf(TEXT("Storage  %d / %d     Materials  %d"),
+        Stock->GetUsedCapacity(),Stock->GetCapacity(),Stock->GetQuantity("Materials"));
     const FString ShiftTime=Season?FString::Printf(TEXT("Day %02d     %02d:%02d"),Season->Day,Season->Minute/60,Season->Minute%60):FString();
-    if (!PC->Exploring() && !Modal() && Rules && Season && Account)
+    if (!PC->Exploring() && !Modal() && Rules && Season)
     {
         auto Shift=SNew(SVerticalBox);
         Shift->AddSlot().AutoHeight()[Stamp(TEXT("Greyline   04"),Amber)];
@@ -911,7 +896,7 @@ void UFarmTerminal::Refresh()
         if (Page.IsNone())
         {
             auto Stores=SNew(SVerticalBox);
-            Stores->AddSlot().AutoHeight()[Pair(Stamp(TEXT("Depot")),Label(FString::Printf(TEXT("%d credits"),Account->GetBalance()),15,Amber))];
+            Stores->AddSlot().AutoHeight()[Stamp(TEXT("Depot"))];
             Stores->AddSlot().AutoHeight().Padding(0,5)[Label(Total,14)];
             Stores->AddSlot().AutoHeight()[GaugeTrack(Stock->GetUsedCapacity(),Stock->GetCapacity(),Blue)];
             Put(HAlign_Right,VAlign_Top,FMargin(24),Plate(Stores,Ink,13));
@@ -922,10 +907,10 @@ void UFarmTerminal::Refresh()
             auto Face=SNew(SHorizontalBox);
             Row(Face,Greyline::Mark(Action,25,Highlight?Ink:Amber));
             Row(Face,Stamp(Title,Highlight?Ink:Cream,12));
-            if (Action=="Stock") Row(Face,Plate(Stamp(TEXT(" B"),Mist,10),Umber,3));
+            if (Action=="Pack") Row(Face,Plate(Stamp(TEXT(" B"),Mist,10),Umber,3));
             Row(Bar,ActionKey(Face,Action,Highlight?Amber:Recess,FMargin(12,10)));
         };
-        Tab("Stock",TEXT("Stock")); Tab("Build",TEXT("Build")); Tab("Crew",TEXT("Crew")); Tab("Trade",TEXT("Trade"));
+        Tab("Pack",TEXT("Pack")); Tab("Stock",TEXT("Stock")); Tab("Build",TEXT("Build")); Tab("Crew",TEXT("Crew"));
         Tab("Defense",TEXT("Hazards"),Active); Tab("Wildlife",TEXT("Fauna")); Tab("Help",TEXT("Guide"));
         Put(HAlign_Center,VAlign_Bottom,FMargin(0,0,0,22),Plate(Bar,Ink,5));
     }
@@ -1144,10 +1129,10 @@ void UFarmTerminal::Refresh()
     {
         Caption=TEXT("Depot expansion");
         Meter(TEXT("Total stock"),Stock->GetUsedCapacity(),Stock->GetCapacity(),Amber);
-        Add(Label(FString::Printf(TEXT("Racks   %d / %d       Timber   %d"),
-            Stock->GetInstalledBays(),Stock->MaxBays,Stock->GetQuantity("Wood")),15,Mist));
+        Add(Label(FString::Printf(TEXT("Racks   %d / %d       Materials   %d"),
+            Stock->GetInstalledBays(),Stock->MaxBays,Stock->GetQuantity("Materials")),15,Mist));
         if (Stock->GetInstalledBays()<Stock->MaxBays)
-            Add(Button(FString::Printf(TEXT("Add row   +%d slots   /   %d timber"),
+            Add(Button(FString::Printf(TEXT("Add row   +%d slots   /   %d materials"),
                 Stock->SlotsPerBay,Stock->NextBayCost()),"FitBay",true));
         else Add(Label(TEXT("Both rows online"),15,Leaf));
         Add(Label(TEXT("Harvest in bed order. Assigned beds are skipped."),14,Mist));
@@ -1249,32 +1234,36 @@ void UFarmTerminal::Refresh()
         Caption=TEXT("Warehouse ledger");
         Meter(TEXT("Occupied slots"),Stock->GetUsedCapacity(),Stock->GetCapacity(),Amber);
         auto Tabs=SNew(SHorizontalBox);
-        for (auto K : {FName("All"),FName("Seed"),FName("Harvest"),FName("Material"),FName("Water"),FName("Food"),FName("Combat")})
+        for (auto K : {FName("All"),FName("Seed"),FName("Harvest"),FName("Water"),FName("Food"),FName("Combat")})
         {
             const TCHAR* Title=K=="All"?TEXT("All"):K=="Seed"?TEXT("Seeds"):K=="Harvest"?TEXT("Crops"):
-                K=="Material"?TEXT("Materials"):K=="Water"?TEXT("Water"):K=="Food"?TEXT("Food"):TEXT("Gear");
-            Tabs->AddSlot().FillWidth(K=="Material"?1.36f:1.f).Padding(1,0)[Button(Title,K,Filter==K || (K=="All" && Filter.IsNone()))];
+                K=="Water"?TEXT("Water"):K=="Food"?TEXT("Food"):TEXT("Gear");
+            Tabs->AddSlot().FillWidth(1.f).Padding(1,0)[Button(Title,K,Filter==K || (K=="All" && Filter.IsNone()))];
         }
         Add(Tabs);
         Add(Pair(Stamp(TEXT("Item")),Stamp(TEXT("On hand"))));
         int32 Index=0;
         for (const auto& E:Stock->GetEntries(Filter,true))
         {
+            if (E.ResourceId=="Materials") continue;
             const auto Name=E.DisplayName.IsEmpty()?E.ResourceId.ToString():E.DisplayName.ToString();
-            const auto Color=E.Category=="Water"?Blue:E.Category=="Combat"?Amber:E.Category=="Material"?Cream:Leaf;
+            const auto Color=E.Category=="Water"?Blue:E.Category=="Combat"?Amber:Leaf;
             auto Tile=SNew(SHorizontalBox);
             Row(Tile,Greyline::Mark(E.Category,23,Color));
             Row(Tile,SNew(SBox).Padding(FMargin(12,0))[Label(Name,15,E.Quantity?Cream:Mist)]);
-            if (E.Quantity>0 && (E.Category=="Food" || E.ResourceId=="Water"))
+            if (E.Quantity>0 && (E.Category=="Food" || E.Category=="Harvest" || E.ResourceId=="Water"))
                 Row(Tile,ActionKey(Label(TEXT("Pack 1"),14,Cream),FName(*(TEXT("Pack_")+E.ResourceId.ToString())),
                                    Umber,FMargin(9,3)));
+            if (E.Quantity==0 && (E.ResourceId=="Seed_Carrot" || E.ResourceId=="Seed_Cabbage"))
+                Row(Tile,ActionKey(Label(TEXT("Request 1"),14,Cream),
+                    E.ResourceId=="Seed_Carrot"?FName("RequestCarrot"):FName("RequestCabbage"),Umber,FMargin(9,3)));
             Add(Plate(Pair(Tile,Label(FString::Printf(TEXT("%02d"),E.Quantity),16,E.Quantity?Cream:Quiet)),
                 Index++%2==0?Recess:Ink,6));
         }
         if (!Index) Add(Label(TEXT("No entries in this section."),14,Mist));
         Add(Divider());
-        Add(Label(Filter=="Food" ? TEXT("Pack one serving, then click it in the field kit to eat.")
-            : TEXT("Well reserves stay at the pump. Only packed water counts here."),13,Mist));
+        Add(Label(Filter=="Seed" ? TEXT("Out of carrot or cabbage seeds? Request one from the radio desk.")
+            : TEXT("Pack one serving to eat, drink or water a bed. Materials travel with you."),13,Mist));
     }
     if ((Page=="Summary" || Page=="Pause") && Rules && Season)
     {
@@ -1294,11 +1283,11 @@ void UFarmTerminal::Refresh()
             {
                 auto* Work=Worker->Work.Get();
                 const auto Phase=Work->Phase;
-                const TCHAR* Status=Phase=="Idle"?TEXT("Idle"):Phase=="ToPump"?TEXT("To well"):
-                    Phase=="ToSite"?TEXT("To site"):Phase=="Fill"?TEXT("Drawing water"):Phase=="Work"?TEXT("Working"):TEXT("Returning");
-                Add(Plate(Pair(Label(FString::Printf(TEXT("W-%02d      %s    /    Water %.1f"),Worker->Number,Status,Work->Carried),15,Cream),
+                const TCHAR* Status=Phase=="Idle"?TEXT("Idle"):
+                    Phase=="ToSite"?TEXT("To site"):Phase=="Work"?TEXT("Working"):TEXT("Returning");
+                Add(Plate(Pair(Label(FString::Printf(TEXT("W-%02d      %s"),Worker->Number,Status),15,Cream),
                     Button(TEXT("Locate"),FName(*FString::Printf(TEXT("Locate%d"),Worker->Number)))),Recess,8));
-                if (Phase=="Work" || Phase=="Fill") Meter(TEXT("Progress"),100*Work->Elapsed/Work->Duration,100,Leaf);
+                if (Phase=="Work") Meter(TEXT("Progress"),100*Work->Elapsed/Work->Duration,100,Leaf);
             }
         }
         if (Bed && Dispatch->Queue.ContainsByPredicate([Bed](const auto& O){return O.Bed.Get()==Bed;}))
@@ -1342,11 +1331,11 @@ void UFarmTerminal::Refresh()
         Chapter(TEXT("Farm controls"));
         CommandRow(TEXT("Left click"),TEXT("Select a bed, well or building"));
         CommandRow(TEXT("Right click  /  E"),TEXT("Use the selected object"));
-        CommandRow(TEXT("B     I     U"),TEXT("Open stock, place a shelter or fit a greenhouse"));
+        CommandRow(TEXT("B     I     U"),TEXT("Open pack, place a shelter or fit a greenhouse"));
         CommandRow(TEXT("T     Right click"),TEXT("Switch sentry type or cancel placement"));
         CommandRow(TEXT("Esc  /  Right click"),TEXT("Close the panel or cancel"));
-        Add(Label(TEXT("Draw water at the northeast well, then select a bed to irrigate it."),14,Mist));
-        Add(Label(TEXT("Trade restocks at midnight. Check Hazards for damage and repairs."),14,Mist));
+        Add(Label(TEXT("Use one bottle at planting and one at 50% growth. Dry crops wait for water."),14,Mist));
+        Add(Label(TEXT("Use Stock to pack supplies. Request depleted starter seeds under Seeds."),14,Mist));
         Chapter(TEXT("On foot"));
         CommandRow(TEXT("V     G"),TEXT("Enter exploration or switch camera"));
         CommandRow(TEXT("K"),TEXT("Put on or remove the half mask"));
@@ -1356,13 +1345,13 @@ void UFarmTerminal::Refresh()
         CommandRow(TEXT("Left click"),TEXT("Fire to break glass. Knife: interact or strike."));
         CommandRow(TEXT("Right click"),TEXT("Toggle sights. Sprint to lower your weapon."));
         CommandRow(TEXT("E"),TEXT("Inspect, collect, use a gate or counter a Basin attack"));
-        CommandRow(TEXT("Middle click"),TEXT("Open kit. Click a serving to eat or drink."));
-        CommandRow(TEXT("1–4  /  Wheel"),TEXT("Change weapon"));
+        CommandRow(TEXT("Middle click"),TEXT("Open pack and set the two weapon slots."));
+        CommandRow(TEXT("1 / 2    Wheel"),TEXT("Draw or stow a weapon. Scroll to switch."));
         CommandRow(TEXT("R     H"),TEXT("Reload or use a medkit"));
         Chapter(TEXT("Food and water"));
         Add(Label(TEXT("Walking uses supplies. Sprinting uses more. Slow down to catch your breath."),14,Mist));
         Add(Label(TEXT("At 25 or less, stamina drops and recovers more slowly. At 10 or less, you lose HP."),14,Mist));
-        Add(Label(TEXT("Press B and choose Pack 1 under Food or Water to carry a serving."),14,Mist));
+        Add(Label(TEXT("Pick up food, crops or water with E. Press 1 to eat or drink, 2 to pack."),14,Mist));
         Chapter(TEXT("Road and air"));
         Add(Label(TEXT("Look for intact taxis, police cars, family cars, buses and vans along the kerb."),14,Mist));
         Add(Label(TEXT("Approach a door for the F prompt. Burned wrecks are beyond repair."),14,Mist));
@@ -1383,27 +1372,29 @@ void UFarmTerminal::Refresh()
     if (Page=="Build")
     {
         Caption=TEXT("Construction");
-        const int32 Timber=Stock->GetQuantity("Wood");
+        const int32 Materials=Stock->GetQuantity("Materials");
         auto Project=[&](const FString& Title,const TCHAR* Verb,FName Action,int32 Cost)
         {
             auto Entry=SNew(SHorizontalBox);
             Entry->AddSlot().FillWidth(1).VAlign(VAlign_Center)[Label(Title,15)];
-            Entry->AddSlot().AutoWidth().VAlign(VAlign_Center)[Greyline::Mark("Material",20,Timber>=Cost?Mist:Amber)];
-            Entry->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(8,0)[SNew(SBox).WidthOverride(109)
-                [Label(FString::Printf(TEXT("%d timber"),Cost),14,Timber>=Cost?Mist:Amber)]];
+            Entry->AddSlot().AutoWidth().VAlign(VAlign_Center)[Greyline::Mark("Material",20,Materials>=Cost?Mist:Amber)];
+            Entry->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(8,0)[SNew(SBox).WidthOverride(132)
+                [Label(FString::Printf(TEXT("%d materials"),Cost),14,Materials>=Cost?Mist:Amber)]];
             Entry->AddSlot().AutoWidth()[SNew(SBox).WidthOverride(125)[Button(Verb,Action,Action=="Place")]];
             Add(Plate(Entry,Recess,6));
         };
         Add(Pair(Stamp(TEXT("Farm works")),Label(Total,14,Cream)));
-        Project(TEXT("Shelter"),TEXT("Place"),"Place",4);
-        Project(TEXT("Shelter by crew"),TEXT("Assign"),"Contract",4);
-        Project(TEXT("Greenhouse"),TEXT("Install"),"Upgrade",3);
+        const auto* Buildings=GetWorld()->GetSubsystem<UFarmBuildingSubsystem>();
+        const int32 ShelterCost=Buildings?Buildings->GetBuildCost("Shelter"):0;
+        Project(TEXT("Shelter"),TEXT("Place"),"Place",ShelterCost);
+        Project(TEXT("Shelter by crew"),TEXT("Assign"),"Contract",ShelterCost);
+        Project(TEXT("Greenhouse    +25% growth"),TEXT("Install"),"Upgrade",UFarmBuildingSubsystem::GreenhouseCost);
         if (const auto* Guard=ANightWatch::Find(GetWorld()))
         {
             Add(Divider());
             Add(Pair(Stamp(TEXT("Night watch"),Amber),Label(TEXT("20:00     22:00     00:00"),14)));
-            Project(TEXT("Machine gun"),TEXT("Place"),"WatchMG",3);
-            Project(TEXT("Laser sentry"),TEXT("Place"),"WatchBeam",5);
+            Project(TEXT("Machine gun"),TEXT("Place"),"WatchMG",AWatchGun::Cost(false));
+            Project(TEXT("Laser sentry"),TEXT("Place"),"WatchBeam",AWatchGun::Cost(true));
             if (const auto* North=Guard->GetFarmGate(true))
             {
                 Project(FString::Printf(TEXT("South gate     %d%%"),FMath::CeilToInt(Guard->GetGateHealth())),TEXT("Repair"),"RepairGate",2);
@@ -1414,48 +1405,6 @@ void UFarmTerminal::Refresh()
             Add(Label(TEXT("Sentries have unlimited ammo. Press T to switch types."),14,Mist));
         }
         Add(Label(TEXT("Right click to cancel placement."),14,Mist));
-    }
-    if (Page=="Trade")
-    {
-        Caption=TEXT("Trading post");
-        auto* Market=GetWorld()->GetSubsystem<UTradeSubsystem>();
-        const bool Online=Market && Account && ATradeStation::Find(GetWorld());
-        const auto Offers=Online?Market->GetOffers():TArray<FTradeOffer>();
-        if (Offers.IsEmpty())
-        {
-            if (Listings.IsEmpty()) Add(Label(TEXT("Post offline    /    No offers"),16,Mist));
-            for (const auto& Item:Listings) Add(Plate(Label(Item.ToString()),Umber));
-        }
-        else
-        {
-            Add(Pair(Label(FString::Printf(TEXT("Funds   %d"),Account->GetBalance()),19,Amber),
-                     Label(FString::Printf(TEXT("Storage   %d / %d     ·     Restocks at midnight"),
-                         Stock->GetUsedCapacity(),Stock->GetCapacity()),14,Mist)));
-            auto Lots=SNew(SHorizontalBox);
-            for (int32 Size : {1,3,5})
-                Row(Lots,Button(FString::Printf(TEXT("× %d"),Size),FName(*FString::Printf(TEXT("Lot%d"),Size)),LotSize==Size));
-            Add(Pair(Label(TEXT("Quantity    ·    Total prices shown"),14,Mist),Lots));
-            Add(Label(Message.IsEmpty()?TEXT("Sell stored crops. Purchased water goes straight to storage."):Message,14,Message.IsEmpty()?Mist:Amber));
-            for (const FTradeOffer& Offer:Offers)
-            {
-                auto Actions=SNew(SHorizontalBox);
-                auto Action=[&](bool Buy,int32 Price)
-                {
-                    const FString TotalPrice=FString::Printf(TEXT("%s  %lld"),Buy?TEXT("Buy"):TEXT("Sell"),
-                        static_cast<int64>(LotSize)*Price);
-                    const FName Id(*(FString(Buy?TEXT("Buy_"):TEXT("Sell_"))+Offer.ResourceId.ToString()));
-                    Row(Actions,SNew(SBox).WidthOverride(108)[Button(TotalPrice,Id,!Buy)]);
-                };
-                if (Offer.BuyPrice>0) Action(true,Offer.BuyPrice);
-                if (Offer.bAcceptSales) Action(false,Offer.SellPrice);
-                auto Info=SNew(SVerticalBox);
-                Info->AddSlot().AutoHeight()[Label(Offer.DisplayName.ToString(),16)];
-                Info->AddSlot().AutoHeight()[Label(FString::Printf(TEXT("Owned %d     Post %d     %s"),
-                    Offer.OwnedQuantity,Offer.RemainingStock,Offer.BuyPrice==0?TEXT("Sell only"):
-                    Offer.bAcceptSales?TEXT("Buy / sell"):TEXT("Buy only")),13,Mist)];
-                Add(Plate(Pair(Info,Actions),Recess,8));
-            }
-        }
     }
     if (Page=="Defense" && Hazards)
     {
@@ -1471,13 +1420,13 @@ void UFarmTerminal::Refresh()
                     Greyline::HazardTitle(Weak->GetActiveType()),Weak->GetMinutesLeft()));
             }));
         }
-        Add(Pair(Status,Label(FString::Printf(TEXT("Timber   %d"),Stock->GetQuantity("Wood")),15)));
+        Add(Pair(Status,Label(FString::Printf(TEXT("Materials   %d"),Stock->GetQuantity("Materials")),15)));
         const TCHAR* Advice=Risk=="AcidRain"?TEXT("Greenhouses block acid rain. Shelters reduce nearby damage."):
             Risk=="Sandstorm"?TEXT("Shelters block sandstorms. Greenhouses protect beds."):
-            Risk=="Radiation"?TEXT("Radiation slows growth. Shelters and greenhouses reduce its effects."):
+            Risk=="Radiation"?TEXT("Shelters and greenhouses reduce radiation damage."):
             TEXT("Damaged facilities need repairs.");
         Add(Label(Advice,14,Mist));
-        Add(Label(Message.IsEmpty()?TEXT("1 timber repairs up to 40 durability."):Message,14,Amber));
+        Add(Label(Message.IsEmpty()?TEXT("1 material repairs up to 40 durability."):Message,14,Amber));
         auto FacilityRow=[&](AActor* Facility,const FString& Name)
         {
             const float Hp=Hazards->GetDurability(Facility);
@@ -1510,7 +1459,7 @@ void UFarmTerminal::Refresh()
         int32 Number=0;
         for (TActorIterator<AFarmBuilding> It(GetWorld()); It; ++It)
             FacilityRow(*It,FString::Printf(TEXT("Shelter %02d"),++Number));
-        Add(Button(TEXT("Buy supplies"),"Trade"));
+        Add(Button(TEXT("View storage"),"Stock"));
     }
     if (Page=="Inspect")
     {
@@ -1520,7 +1469,7 @@ void UFarmTerminal::Refresh()
             Meter(TEXT("Durability"),Hp,100,Hp<100?Amber:Leaf);
             if (!Risk.IsNone())
                 Add(Pair(Label(HazardTitle(Risk),14,Mist),Label(Protection(*Hazards,Target.Get(),Risk),14,Leaf)));
-            if (Hp<100) Add(Button(TEXT("Repair    /    1 timber    +40"),"Repair",Hp<=0));
+            if (Hp<100) Add(Button(TEXT("Repair    /    1 material    +40"),"Repair",Hp<=0));
         }
         if (Target.IsValid() && Target->IsA<AFarmBuilding>())
         {
@@ -1534,18 +1483,33 @@ void UFarmTerminal::Refresh()
             Meter(TEXT("Well reserve"),P->GetCurrentWater(),P->GetMaxWater(),Blue);
             if (P->GetDurability()<=0) Add(Label(TEXT("Broken"),16,Amber));
             else Add(Button(TEXT("Pump    E"),"Press",true));
-            Add(Label(TEXT("Select a bed to water it"),14,Mist));
+            Add(Label(TEXT("Use bottled water on crops"),14,Mist));
         }
         if (auto* B=Cast<APlantBed>(Target.Get()))
         {
             Caption=FString::Printf(TEXT("Planting bed %02d"),B->BedID);
-            if (!B->IsOperational())
-                Add(Label(TEXT("Bed offline. Repair first."),15,Amber));
+            const auto* Kit=PC->GetExpeditionLoadout();
+            if (Kit && Kit->GetHeldCount()>0)
+            {
+                const FName Held=Kit->GetHeldItem();
+                Add(Label(FString::Printf(TEXT("In hand    %s × %d"),*Stock->ResourceLabel(Held),Kit->GetHeldCount()),15,Amber));
+                auto Choices=SNew(SHorizontalBox);
+                Choices->AddSlot().FillWidth(1).Padding(0,0,3,0)[Button(Held=="Water"?TEXT("1   Drink"):TEXT("1   Eat"),"UseHeld")];
+                Choices->AddSlot().FillWidth(1).Padding(3,0,0,0)[Button(TEXT("2   Pack"),"PackHeld",true)];
+                Add(Choices);
+            }
             else if (auto* Plant=B->CurrentPlant.Get())
             {
                 Add(Label(Stock->ResourceLabel(Plant->GetConfig().HarvestItemId),20,Leaf));
                 Meter(Plant->IsMature()?TEXT("Ripe"):TEXT("Growth"),Plant->GetProgress()*100,100,Leaf);
                 if (Plant->IsMature()) Add(Button(TEXT("Harvest    E"),"Collect",true));
+                else
+                {
+                    const int32 Bottles=Kit?Kit->GetCarryQuantity("Water"):0;
+                    Add(Label(FString::Printf(TEXT("Watered  %d/2    ·    Pack  %d bottles"),B->GetWaterings(),Bottles),14,Blue));
+                    if (B->NeedsWater()) Add(Button(TEXT("Water    /    1 bottle"),"Irrigate",true));
+                    else Add(Label(B->GetWaterings()<2?TEXT("Water again at 50% growth"):TEXT("Watering complete"),14,Mist));
+                }
             }
             else
             {
@@ -1557,20 +1521,13 @@ void UFarmTerminal::Refresh()
                     if (ASeedLab::Unlocked(GetWorld(),Crop.Row))
                         Add(Button(FString(TEXT("Plant "))+Crop.Name,Crop.Row));
             }
-            Meter(TEXT("Moisture"),B->GetMoisture(),B->MaxMoisture,Blue);
-            Meter(TEXT("Fertility   ·   ")+B->GetSoilQualityText().ToString(),B->GetSoilFertility(),100,Leaf);
-            Add(Label(FString::Printf(TEXT("%.0f °C     Rad %.0f     Tox %.0f"),B->Temperature,B->RadiationLevel,B->Toxicity),14,Mist));
-            if (B->IsOperational())
-            {
-                Add(Button(TEXT("Draw from well     +25 max"),"Irrigate",B->GetMoisture()<50.f));
-                if (Stock->GetQuantity("Water")>0) Add(Button(TEXT("Use 1 packed water     +25 max"),"StoredWater"));
-                if (!B->FindComponentByClass<UGreenhouseCoverComponent>()) Add(Button(TEXT("Fit greenhouse     3 timber"),"Upgrade"));
-                else Add(Label(TEXT("Greenhouse fitted"),14,Leaf));
-            }
+            if (B->FindComponentByClass<UGreenhouseCoverComponent>()) Add(Label(TEXT("Greenhouse    +25% growth"),14,Leaf));
+            else if (B->IsOperational()) Add(Button(TEXT("Fit greenhouse    3 materials"),"Upgrade"));
+            else Add(Label(TEXT("Repair to fit a greenhouse"),14,Mist));
             Add(Button(TEXT("Assign crew"),"Crew"));
         }
     }
-    if (Modal() && Page!="Summary" && Page!="Trade" && Page!="Defense" && !Message.IsEmpty()) Add(Label(Message,14,Amber));
+    if (Modal() && Page!="Summary" && Page!="Defense" && !Message.IsEmpty()) Add(Label(Message,14,Amber));
     const bool Small=Page=="Inspect";
     const FName Emblem=Small?(Bed?FName("Plant"):Target.IsValid() && Target->IsA<AHandPump>()?
         FName("Water"):FName("Dwelling")):Page;

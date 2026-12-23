@@ -18,11 +18,11 @@ def exercise():
     boom=pawn.get_component_by_class(unreal.SpringArmComponent)
     watch,=actors(world,unreal.NightWatch)
     stock=actors(world,unreal.AshFarmWarehouse)[0].get_inventory()
-    timber=lambda:stock.get_quantity("Wood")
-    start_stock=timber()
+    materials=lambda:stock.get_quantity("Materials")
+    start_stock=materials()
     unreal.SystemLibrary.execute_console_command(world,"FarmSiege Test",pc)
     yield from frames(5)
-    check("siege ledger restored",timber(),start_stock)
+    check("siege ledger restored",materials(),start_stock)
     gear=pawn.get_component_by_class(unreal.CharacterAppearanceComponent)
     check("survivor",gear.get_appearance_mesh().get_skeletal_mesh_asset().get_name(),"SK_Survivor")
     body=pawn.get_component_by_class(unreal.SkeletalMeshComponent)
@@ -38,7 +38,7 @@ def exercise():
     check("switch to beam",actors(world,unreal.WatchGun)[0].is_laser(),True)
     yield from input_action(pc,"FarmContext")
     check("cancel",len(actors(world,unreal.WatchGun)),0)
-    check("preview free",timber(),start_stock)
+    check("preview free",materials(),start_stock)
     yield from input_action(pc,"FarmExploreView")
     yield from frames(25)
     yield from shot(ui,"Suit")
@@ -61,12 +61,12 @@ def exercise():
     yield from shot(ui,"Placement")
     yield from input_action(pc,"FarmSelect")
     check("first person build click",watch.get_gun_count(),1)
-    check("machine gun charge",timber(),start_stock-3)
+    check("machine gun charge",materials(),start_stock-2)
     view(gate+vector(-670,-585,149),pad+vector(0,0,105))
     yield from frames(7)
     yield from input_action(pc,"FarmInteract")
     check("first person recover E",watch.get_gun_count(),0)
-    check("material credit",timber(),start_stock)
+    check("material recovery",materials(),start_stock)
     view(gate+vector(-900,1080,356),gate+vector(-445,0,60))
     for side in (-1,1):
         for x in (350,505,690,815,940):
@@ -79,7 +79,7 @@ def exercise():
                 continue
             break
     check("two flanks",watch.get_gun_count(),2)
-    check("two construction debits",timber(),start_stock-8)
+    check("two construction debits",materials(),start_stock-7)
     check("occupied site",watch.deploy(p,False),False)
     ui.set_visibility(unreal.SlateVisibility.COLLAPSED)
     yield from shot(ui,"Battery")
@@ -122,7 +122,7 @@ def exercise():
     check("guns stopped the main column",watch.get_kills()>=50,True)
     wave1_kills=watch.get_kills()
     report["wave1_kills"]=wave1_kills
-    check("ammunition independent",timber(),start_stock-8)
+    check("ammunition independent",materials(),start_stock-7)
     report["shots"]=[g.get_shots() for g in guns]
     check("gate held",watch.get_gate_health()>0,True)
     report["wave1_gate"]=watch.get_gate_health()
@@ -156,7 +156,7 @@ def exercise():
     view(gate+vector(-115,30,370),gate+vector(-1060,0,80))
     for gun in guns:
         check("recover",watch.pack(gun),True)
-    check("packing restores cost",timber(),start_stock)
+    check("packing restores cost",materials(),start_stock)
     # During the remote wave sentries may shoot every climber. Observe the
     # whole ladder on the undefended third wave while testing the gate.
     # Require the same walker in Climb, Crest, Drop, and Inside.
@@ -193,13 +193,13 @@ def exercise():
     yield from observed(until(lambda:watch.get_gate_health()<before,"gate takes damage",38))
     yield from observed(shot(ui,"Breach"))
     check("repair",watch.restore(),True)
-    check("single repair debit",timber(),start_stock-2)
+    check("single repair debit",materials(),start_stock-2)
     check("no duplicate repair",watch.restore(),False)
-    funds=pc.player_state.get_balance()
+    before_collapse=materials()
     yield from observed(until(lambda:watch.get_gate_health()<=0,"gate breached",40))
     yield from observed(frames(8))
     check("no emergency despawn",watch.get_raiders()>0,True)
-    check("no emergency debit",pc.player_state.get_balance(),funds)
+    check("no emergency debit",materials(),before_collapse)
     if "crossed" not in report:
         yield from until(crossed,"supported walker enters alive",24)
     check("at least three supporters",report["braced"]>=3,True)

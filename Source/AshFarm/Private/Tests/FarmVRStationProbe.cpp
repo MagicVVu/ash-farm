@@ -19,6 +19,7 @@ struct FFarmVRStationProbe
 {
     static TSharedPtr<SWidget> Find(const TSharedRef<SWidget>& Root, FName Tag)
     {
+        if (!Root->GetVisibility().IsVisible()) return {};
         if (Root->GetTag() == Tag) return Root;
         FChildren* Children = Root->GetChildren();
         for (int32 I=0; Children && I<Children->Num(); ++I)
@@ -47,6 +48,15 @@ struct FFarmVRStationProbe
         TGuardValue<TObjectPtr<UFarmVRRig>> Active(PC->VRRig, Rig);
         TGuardValue<TObjectPtr<UFarmTerminal>> NoDesktopUI(PC->Terminal, nullptr);
         if (Args[0]=="Stop") { Rig->Shutdown(); return; }
+        if (Args[0]=="Face" && Args.Num()==2)
+        {
+            FFarmTouchInput Input;
+            Input.bRight=true;
+            Input.A=Args[1]=="A";
+            Input.B=Args[1]=="B";
+            Rig->HandleTouch(1.f/60.f,Input,false);
+            return;
+        }
         if (Args[0]=="Travel" && Args.Num()==2)
         {
             // In a flat PIE viewport the desktop controller would take over
@@ -93,8 +103,14 @@ struct FFarmVRStationProbe
             }
             Rig->Eyes->SetWorldRotation(FRotator(-8,Pointing.Yaw,0));
             Rig->Aim->SetWorldLocationAndRotation(Eye+Pointing.Vector()*25.,Pointing);
-            Rig->UpdateRay(true,true,false);
-            Rig->UpdateRay(true,false,true);
+            FFarmTouchInput Touch;
+            Touch.bRight=Touch.bAim=true;
+            Rig->Right->SetWorldLocation(Eye+Pointing.Vector()*25.);
+            for (float Squeeze : {0.f,.9f,.9f,0.f})
+            {
+                Touch.Trigger=Squeeze;
+                Rig->HandleTouch(.016f,Touch,false);
+            }
             // A viewer turns slightly to see both the clinician and the panel.
             if (Rig->Panel->VisitingClinic()) Rig->Eyes->SetWorldRotation(FRotator(-8,17,0));
         }

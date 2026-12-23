@@ -24,8 +24,6 @@ public:
     void RestartSeason();
     void Record(int32 Yield, int32 Builds, int32 Jobs);
     UPROPERTY(Config,BlueprintReadOnly,Category="Rules")
-    int32 StartingCredits=500;
-    UPROPERTY(Config,BlueprintReadOnly,Category="Rules")
     float DaySeconds=3600;
     UPROPERTY(Config,BlueprintReadOnly,Category="Rules")
     int32 Deadline=7;
@@ -37,6 +35,8 @@ public:
     int32 Difficulty=1;
 private:
     void Evaluate();
+    bool HasItemInHand() const;
+    bool bAwaitingStow=false;
     void InitializeLighting();
     void Lighting();
     int32 Rate=1;

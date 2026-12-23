@@ -48,30 +48,30 @@ bool FM07InventoryEvents::RunTest(const FString& Parameters)
     LowChannel->OnEvent.AddUniqueDynamic(Low, &UFarmEventTestListener::Record);
     CapacityChannel->OnEvent.AddUniqueDynamic(Capacity, &UFarmEventTestListener::Record);
 
-    const FName Wood(TEXT("Wood"));
+    const FName Materials(TEXT("Materials"));
     int32 Threshold;
-    TestTrue(TEXT("Configured wood threshold"), Bus->GetStockLowThreshold(Wood, Threshold));
+    TestTrue(TEXT("Configured materials threshold"), Bus->GetStockLowThreshold(Materials, Threshold));
     TestEqual(TEXT("Threshold for this scenario"), Threshold, 5);
-    TestEqual(TEXT("Initial wood snapshot"), Stock->GetQuantity(Wood), 12);
+    TestEqual(TEXT("Initial materials snapshot"), Stock->GetQuantity(Materials), 12);
     TestNull(TEXT("Reject loading dock"), Controller->BuildAt(FVector(600, -600, 0), TEXT("Shelter")));
     TestEqual(TEXT("Refusal produces no quantity event"), Quantity->Received.Num(), 0);
     TestNotNull(TEXT("Build on clear ground"), Controller->BuildAt(FVector(600, 600, 0), TEXT("Shelter")));
-    TestEqual(TEXT("Build cost"), Stock->GetQuantity(Wood), 8);
+    TestEqual(TEXT("Build cost"), Stock->GetQuantity(Materials), 8);
     TestEqual(TEXT("No early warning"), Low->Received.Num(), 0);
     TestTrue(TEXT("Select bed and install cover"), Controller->SelectFarmActor(Bed) && Controller->UpgradeSelectedBed());
-    TestEqual(TEXT("Upgrade cost"), Stock->GetQuantity(Wood), 5);
+    TestEqual(TEXT("Upgrade cost"), Stock->GetQuantity(Materials), 5);
     TestFalse(TEXT("Reject duplicate"), Controller->UpgradeSelectedBed());
     TestEqual(TEXT("Exactly two quantity changes"), Quantity->Received.Num(), 2);
     if (!TestEqual(TEXT("Only one threshold crossing"), Low->Received.Num(), 1)) return false;
     const FFarmEvent& Crossing = Low->Received[0];
-    TestEqual(TEXT("Exact resource"), Crossing.ItemId, Wood);
+    TestEqual(TEXT("Exact resource"), Crossing.ItemId, Materials);
     TestEqual(TEXT("Pre-upgrade quantity"), Crossing.PreviousValue, 8.0);
     TestEqual(TEXT("Post-upgrade quantity"), Crossing.Value, 5.0);
 
-    Stock->RemoveResource(Wood, 1);
+    Stock->RemoveResource(Materials, 1);
     TestEqual(TEXT("Within low range"), Low->Received.Num(), 1);
-    Stock->AddResource(Wood, 2);
-    Stock->RemoveResource(Wood, 1);
+    Stock->AddResource(Materials, 2);
+    Stock->RemoveResource(Materials, 1);
     TestEqual(TEXT("Recovery rearms warning"), Low->Received.Num(), 2);
     const int32 QuantityCount = Quantity->Received.Num();
     const int32 OldCapacity = Stock->GetCapacity();
@@ -83,15 +83,15 @@ bool FM07InventoryEvents::RunTest(const FString& Parameters)
     TestEqual(TEXT("Old capacity snapshot"), Capacity->Received[0].PreviousValue, static_cast<double>(OldCapacity));
     TestEqual(TEXT("New capacity"), Capacity->Received[0].Value, static_cast<double>(OldCapacity + 10));
 
-    Stock->AddResource(Wood, 1);
+    Stock->AddResource(Materials, 1);
     auto* Timeline = NewObject<UFarmEventTestListener>(Bus);
     ChangedChannel->OnEvent.AddUniqueDynamic(Timeline, &UFarmEventTestListener::Record);
     LowChannel->OnEvent.AddUniqueDynamic(Timeline, &UFarmEventTestListener::Record);
-    Quantity->AfterRecord = [Stock, Wood](const FFarmEvent& Event)
+    Quantity->AfterRecord = [Stock, Materials](const FFarmEvent& Event)
     {
-        if (Event.ItemId == Wood && Event.Value == 5) Stock->AddResource(Wood, 2);
+        if (Event.ItemId == Materials && Event.Value == 5) Stock->AddResource(Materials, 2);
     };
-    Stock->RemoveResource(Wood, 1);
+    Stock->RemoveResource(Materials, 1);
     Quantity->AfterRecord = nullptr;
     if (!TestEqual(TEXT("Crossing and immediate restock deliver three events"), Timeline->Received.Num(), 3)) return false;
     TestTrue(TEXT("Debit precedes its warning"), Timeline->Received[0].Tag == FarmEvents::StockChanged()

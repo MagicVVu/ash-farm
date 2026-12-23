@@ -211,6 +211,8 @@ void UFarmVRRig::HandleTouch(float Dt, const FFarmTouchInput& Input, bool bFinis
 {
     const bool bControls = bFocused && !bTouchingWall;
     const bool bPlay = bControls && !bFinished;
+    HandTime=FMath::Max(0.f,HandTime-Dt);
+    if (!bPlay) Placement=NAME_None;
     const bool bWasDown = bTrigger;
     bTrigger = Input.bAim && Input.Trigger >= (bTrigger ? .30f : .65f);
     if (!Input.bAim) bRequireRelease = true;
@@ -224,7 +226,13 @@ void UFarmVRRig::HandleTouch(float Dt, const FFarmTouchInput& Input, bool bFinis
     else if (Input.RightGrip >= .60f && bGripArmed)
     {
         bGripArmed = false;
-        if (!bSeatedDriver && !bFinished) SetPanel(!bOpen);
+        if (!Placement.IsNone())
+        {
+            Placement=NAME_None;
+            bRequireRelease=true;
+            HandTime=0;
+        }
+        else if (!bSeatedDriver && !bFinished) SetPanel(!bOpen);
     }
     if (bFinished && Input.bAim && !bResultShown)
     {
@@ -232,7 +240,7 @@ void UFarmVRRig::HandleTouch(float Dt, const FFarmTouchInput& Input, bool bFinis
         SetPanel(true);
         bResultShown = bOpen;
     }
-    if (bPlay && !bOpen)
+    if (bPlay && !bOpen && Placement.IsNone())
     {
         if (Input.X && !PC->IsJetpackActive()) ToggleDrive();
         else if (Input.Y && !bSeatedDriver) ToggleFlight();
@@ -279,16 +287,23 @@ void UFarmVRRig::HandleTouch(float Dt, const FFarmTouchInput& Input, bool bFinis
         }
     }
     auto* Kit = PC->GetExpeditionLoadout();
-    if (bFoot && Kit)
+    if (bFoot && Kit && Placement.IsNone())
     {
-        if (Input.A != Input.B && Kit->Cycle(Input.A ? 1 : -1)) bRequireRelease = true;
+        if (Input.A != Input.B)
+        {
+            const bool WasHolding=Kit->GetHeldCount()>0;
+            if (!Kit->PressSlot(Input.A?0:1)) HandMessage(WasHolding?TEXT("Pack full"):TEXT("Choose a weapon in the pack"));
+            else if (WasHolding) HandMessage(Input.A?TEXT("Consumed"):TEXT("Stored in backpack"));
+            else HandTime=0;
+            bRequireRelease=true;
+        }
         if (Input.Reload && Kit->Reload()) bRequireRelease = true;
     }
     const bool bPressed = bTrigger && !bWasDown && !bRequireRelease;
     // Resolve the hand target before attacking. A pickup may destroy its
     // actor immediately, but that squeeze must never turn into automatic fire.
     const bool bAttack = UpdateRay(Input.bAim && (bFoot || bOpen), bPressed, !bTrigger);
-    bWeaponDrawn = bFoot && Kit && bAttack;
+    bWeaponDrawn = bFoot && Kit && !Kit->IsHolstered() && bAttack && Placement.IsNone();
     if (bTrigger && !bAttack && !bSeatedDriver) bRequireRelease = true;
     if (bWeaponDrawn && bTrigger && !bRequireRelease)
     {

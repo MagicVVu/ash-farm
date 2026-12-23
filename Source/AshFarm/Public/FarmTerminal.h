@@ -14,9 +14,6 @@ public:
     void Command(FName Action);
 
     UFUNCTION(BlueprintCallable, Category="Greyline")
-    void SetTradeOffers(const TArray<FText>& Offers);
-
-    UFUNCTION(BlueprintCallable, Category="Greyline")
     void Notify(const FString& Message);
 
     UFUNCTION(BlueprintPure, Category="Greyline")
@@ -49,15 +46,12 @@ private:
     void ObserveAnimal(class ABasinAnimal* Animal,bool bClan);
     void RefreshFromEvent();
     void SyncSeason();
-    void SyncTrade();
     void RepairFacility(AActor* Facility);
     void ClearMessage();
-    int32 LotSize=1;
     bool bDisplayedRest=false;
     FName Page, Filter;
     FString NurseLine;
     FString Message;
-    TArray<FText> Listings;
     TWeakObjectPtr<AActor> Target;
     FTimerHandle Dismiss,Watch,DeferredRefresh,WarningTimer;
     TWeakObjectPtr<class ABasinAnimal> Observed;

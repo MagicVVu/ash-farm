@@ -38,7 +38,7 @@ public:
     UFUNCTION(BlueprintPure, Category="City Siege") int32 GetRepairCost() const { return 2*(3-Floors); }
     UFUNCTION(BlueprintPure, Category="City Siege") bool IsMoving() const { return Layer!=INDEX_NONE; }
     UFUNCTION(BlueprintPure, Category="City Siege") FString GetPrompt() const;
-    UFUNCTION(BlueprintPure, Category="City Siege") int32 GetPendingTimber() const { return Pending; }
+    UFUNCTION(BlueprintPure, Category="City Siege") int32 GetPendingMaterials() const { return Pending; }
 
 private:
     friend class ACitySiegeDirector;
@@ -67,7 +67,7 @@ private:
     void Step(float Seconds);
     void Collapse();
     void UpdatePanel();
-    void RecoverTimber();
+    void RecoverMaterials();
     bool TryRepair(UAshFarmInventorySubsystem* Inventory);
 };
 

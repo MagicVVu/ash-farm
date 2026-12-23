@@ -10,22 +10,8 @@ class ASHFARM_API AFarmLedger : public APlayerState
 {
     GENERATED_BODY()
 public:
-    UFUNCTION(BlueprintPure,Category="Accounts")
-    int32 GetBalance() const { return Balance; }
-    UFUNCTION(BlueprintPure,Category="Accounts")
-    bool CanAfford(int32 Cost) const { return Cost>=0 && Balance>=Cost; }
-    UFUNCTION(BlueprintCallable,Category="Accounts")
-    bool TrySpend(int32 Cost);
-    UFUNCTION(BlueprintCallable,Category="Accounts")
-    bool AddFunds(int32 Amount);
-    UPROPERTY(BlueprintReadOnly,Category="Accounts")
+    UPROPERTY(BlueprintReadOnly,Category="Session")
     int32 Deliveries=0;
-    FSimpleMulticastDelegate Changed;
-private:
-    // Trade commits both inventories before sending the balance notification.
-    friend class UTradeSubsystem;
-    bool PostBalanceDelta(int32 Delta);
-    int32 Balance=0;
 };
 
 UCLASS(Config=Game)

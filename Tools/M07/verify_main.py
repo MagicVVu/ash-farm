@@ -90,7 +90,7 @@ def build_in_viewport(world, pc, inventory):
             if building.can_build("Shelter", site) and point_cursor(pc, site):
                 yield from input_action(pc, "FarmBuild")
                 yield from input_action(pc, "FarmSelect")
-                if inventory.get_quantity("Wood") == 8:
+                if inventory.get_quantity("Materials") == 8:
                     report["shelter_target_cm"] = [x, y, 0]
                     return
     raise AssertionError("I and left click did not build a Shelter in the viewport")
@@ -135,10 +135,10 @@ def exercise():
     check("scene beds, pumps, stations", [len(beds), len(pumps), len(stations)], [6, 1, 1])
     pump, station = pumps[0], stations[0]
     inventory = station.get_inventory()
-    check("opening wood / used / capacity",
-          [inventory.get_quantity("Wood"), inventory.get_used_capacity(), inventory.get_capacity()],
-          [12, 16, 100])
-    check("station terminal capacity", "16/100" in str(station.get_terminal_readout()).replace(" ", ""), True)
+    check("opening materials / used / capacity",
+          [inventory.get_quantity("Materials"), inventory.get_used_capacity(), inventory.get_capacity()],
+          [12, 4, 100])
+    check("station terminal capacity", "4/100" in str(station.get_terminal_readout()).replace(" ", ""), True)
     for b in beds:
         b.set_actor_tick_enabled(False)  # explicit growth steps use the same gameplay entry
     bed = beds[0]
@@ -153,13 +153,13 @@ def exercise():
     check("E pumps water", pump.get_current_water(), 30)
     check("one HUD callback after opening twice", hud.get_event_count() - start_count, 1)
     check("HUD shows pumped water", float(hud.get_water_text().split()[-1]), 30)
-    check("actual water transferred", pump.water_bed(bed, 25), 25)
-    check("remaining pump water", pump.get_current_water(), 5)
-    check("HUD receives updated water", float(hud.get_water_text().split()[-1]), 5)
+    check("water with pack", bed.water_from_pack(), True)
+    check("well stays separate", pump.get_current_water(), 30)
+    check("HUD still reports pump reserve", float(hud.get_water_text().split()[-1]), 30)
     unreal.SystemLibrary.execute_console_command(world, "FarmHints", pc)
     check("FarmHints closes the display", hud.are_hints_open(), False)
     count = hud.get_event_count()
-    check("remaining water can be removed", pump.take_water(25), 5)
+    check("remaining water can be removed", pump.take_water(30), 30)
     check("no callback after closing hints", hud.get_event_count(), count)
     unreal.SystemLibrary.execute_console_command(world, "FarmHints", pc)
     check("reopened HUD reads water snapshot", float(hud.get_water_text().split()[-1]), 0)
@@ -182,41 +182,43 @@ def exercise():
     check("retry harvest", bed.harvest_to_warehouse(), True)
     check("maturity notifications after rejection and retry", hud.get_event_count() - count, 1)
     assert bed.plant_seed("Carrot")
-    bed.debug_advance_growth()
+    for n in range(2):
+        check(f"bottle {n+1}", bed.water_from_pack(), True)
+        bed.debug_advance_growth()
     check("second crop on same bed", hud.get_event_count() - count, 2)
 
     yield from stop()
 
-    # Isolate wood warnings from seed use in the crop test.
+    # Isolate materials warnings from seed use in the crop test.
     world, pc, hud, rules = yield from start()
     station, = actors(world, unreal.AshFarmWarehouse)
     inventory = station.get_inventory()
     bed = next(b for b in actors(world, unreal.PlantBed) if b.get_editor_property("bed_id") == 0)
-    check("fresh construction world wood", inventory.get_quantity("Wood"), 12)
+    check("fresh construction world materials", inventory.get_quantity("Materials"), 12)
     dock = unreal.Vector(600, -600, 0)
     check("loading apron rejects shelter", pc.build_at(dock, "Shelter") is None, True)
-    check("rejected dock keeps wood", inventory.get_quantity("Wood"), 12)
+    check("rejected dock keeps materials", inventory.get_quantity("Materials"), 12)
     yield from build_in_viewport(world, pc, inventory)
-    check("shelter deducts four wood", inventory.get_quantity("Wood"), 8)
-    check("no premature low-wood alert", rules.get_low_stock_event_count(), 0)
+    check("shelter deducts four materials", inventory.get_quantity("Materials"), 8)
+    check("no premature low-materials alert", rules.get_low_stock_event_count(), 0)
     yield from click_actor(pc, bed)
     check("left click selects bed zero", pc.get_selected_farm_actor() == bed, True)
     yield from input_action(pc, "FarmUpgrade")
     check("U installs greenhouse and crosses threshold",
-          [inventory.get_quantity("Wood"), rules.get_low_stock_event_count()], [5, 1])
+          [inventory.get_quantity("Materials"), rules.get_low_stock_event_count()], [5, 1])
     yield from input_action(pc, "FarmUpgrade")
-    check("repeat U keeps wood and alert count",
-          [inventory.get_quantity("Wood"), rules.get_low_stock_event_count()], [5, 1])
-    yield from until(lambda: rules.get_low_stock_reminder_count() == 1, "first delayed low-wood reminder")
-    inventory.add_resource("Wood", 1)
-    inventory.remove_resource("Wood", 1)
-    inventory.add_resource("Wood", 1)
+    check("repeat U keeps materials and alert count",
+          [inventory.get_quantity("Materials"), rules.get_low_stock_event_count()], [5, 1])
+    yield from until(lambda: rules.get_low_stock_reminder_count() == 1, "first delayed low-materials reminder")
+    inventory.add_resource("Materials", 1)
+    inventory.remove_resource("Materials", 1)
+    inventory.add_resource("Materials", 1)
     check("second genuine crossing", rules.get_low_stock_event_count(), 2)
     wait_until = unreal.GameplayStatics.get_time_seconds(world) + 1.0
     yield from until(lambda: unreal.GameplayStatics.get_time_seconds(world) >= wait_until,
                      "allow replenished reminder to expire")
     check("replenishment suppresses delayed reminder", rules.get_low_stock_reminder_count(), 1)
-    inventory.remove_resource("Wood", 1)
+    inventory.remove_resource("Materials", 1)
     check("pending reminder at end of PIE", rules.get_low_stock_event_count(), 3)
     yield from stop()
 

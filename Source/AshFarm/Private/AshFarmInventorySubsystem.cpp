@@ -5,6 +5,7 @@
 
 namespace
 {
+    const FName ConstructionId(TEXT("Materials"));
     const FName SeedCategory(TEXT("Seed"));
     const FName HarvestCategory(TEXT("Harvest"));
 }
@@ -27,9 +28,9 @@ void UAshFarmInventorySubsystem::ResetSeason()
         RegisterResource(Definition);
     }
     RegisterPlantResources();
-    if (HasCategory(TEXT("Wood"), TEXT("Material")))
+    if (HasCategory(ConstructionId, TEXT("Material")))
     {
-        AddResource(TEXT("Wood"), FMath::Max(0, StartingWood));
+        AddResource(ConstructionId, FMath::Max(0, StartingMaterials));
     }
     for (const FAshFarmResourceDefinition& Definition : Definitions)
     {
@@ -142,14 +143,20 @@ void UAshFarmInventorySubsystem::ApplyStockDelta(FName ResourceId, int32 Delta)
 {
     int32& Quantity = Quantities.FindChecked(ResourceId);
     Quantity += Delta;
-    UsedCapacity += Delta;
+    if (ResourceId != ConstructionId) UsedCapacity += Delta;
     OnStockChanged.Broadcast(ResourceId, Quantity, Delta);
+}
+
+int32 UAshFarmInventorySubsystem::GetRoomFor(FName ResourceId) const
+{
+    if (!HasResource(ResourceId)) return 0;
+    return ResourceId == ConstructionId ? MAX_int32 - GetQuantity(ResourceId) : GetFreeCapacity();
 }
 
 int32 UAshFarmInventorySubsystem::AddResource(FName ResourceId, int32 RequestedQuantity)
 {
-    const int32 Accepted = FMath::Min(RequestedQuantity, GetFreeCapacity());
-    if (Accepted <= 0 || !HasResource(ResourceId))
+    const int32 Accepted = FMath::Min(RequestedQuantity, GetRoomFor(ResourceId));
+    if (Accepted <= 0)
     {
         return 0;
     }
@@ -188,12 +195,12 @@ bool UAshFarmInventorySubsystem::FitBay()
 {
     const int32 Cost = NextBayCost();
     if (InstalledBays >= MaxBays || Capacity > MAX_int32 - SlotsPerBay ||
-        GetQuantity("Wood") < Cost || !HasCategory("Wood", "Material")) return false;
+        GetQuantity(ConstructionId) < Cost || !HasCategory(ConstructionId, "Material")) return false;
 
     // Subscribers must see the new capacity and the paid stock together.
     ++InstalledBays;
     Capacity += SlotsPerBay;
-    ApplyStockDelta("Wood", -Cost);
+    ApplyStockDelta(ConstructionId, -Cost);
     OnCapacityChanged.Broadcast(Capacity);
     return true;
 }

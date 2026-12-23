@@ -192,7 +192,13 @@ void AAshFarmWarehouse::BeginPlay()
     for (auto* Fitting:Fittings)
     {
         if (Fitting->ComponentTags.IsEmpty()) continue;
-        const FString Id=Fitting->ComponentTags[0].ToString();
+        // Placed warehouses still serialize the original shelf mesh tags.
+        FString Id=Fitting->ComponentTags[0].ToString();
+        if (Id.StartsWith(TEXT("Stock_Wood_")))
+        {
+            Id.ReplaceInline(TEXT("Stock_Wood_"),TEXT("Stock_Materials_"));
+            Fitting->ComponentTags[0]=FName(*Id);
+        }
         // In the display model only 20 cm separate the service door and the
         // filter blower. Turn both pieces in place towards the rear aisle.
         const bool Door=Id==TEXT("ServiceLockerDoor");

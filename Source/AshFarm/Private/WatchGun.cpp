@@ -216,5 +216,5 @@ void AWatchGun::OnFarmInteracted_Implementation(APlayerController* Controller)
     if (FVector::Dist(PC->GetPawn()->GetActorLocation(),GetActorLocation())>530) return;
     auto* UI=PC->Terminal.Get();
     const bool Packed=Guard->Pack(this);
-    if (UI) UI->Notify(Packed?TEXT("Defence dismantled  /  Timber recovered"):TEXT("Make room in storage first"));
+    if (UI) UI->Notify(Packed?TEXT("Defence dismantled  /  Materials recovered"):TEXT("Cannot dismantle this sentry"));
 }

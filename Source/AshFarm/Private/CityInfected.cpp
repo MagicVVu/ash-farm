@@ -178,12 +178,12 @@ void ACityInfectedDirector::OnDefeat(FVector Position)
         if (auto* Box=GetWorld()->SpawnActor<AExpeditionCache>(Position+FVector(0,0,20),FRotator::ZeroRotator))
         {
             FCombatLootEntry Bundle;
-            Bundle.ResourceId="Wood";
+            Bundle.ResourceId="Materials";
             Bundle.Category="Material";
             Bundle.Kind=ECombatLootKind::Supply;
             Bundle.Quantity=2;
-            Bundle.DisplayName=FText::FromString(TEXT("Stored timber"));
-            Box->Configure("CityTimber",{Bundle});
+            Bundle.DisplayName=FText::FromString(TEXT("Building materials"));
+            Box->Configure("CityMaterials",{Bundle});
             Box->SetLifeSpan(180.f);
         }
     }

@@ -25,7 +25,7 @@ public:
     UFUNCTION(BlueprintPure,Category="Watch") int32 GetShots() const { return Shots; }
     UFUNCTION(BlueprintPure,Category="Watch") bool IsLaser() const { return bLaser; }
     UFUNCTION(BlueprintPure,Category="Watch") bool IsPreview() const { return bGhost; }
-    static int32 Cost(bool Beam) { return Beam ? 5 : 3; }
+    static int32 Cost(bool Beam) { return Beam ? 5 : 2; }
 private:
     UPROPERTY() TObjectPtr<USceneComponent> Head;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Ray;

@@ -153,10 +153,10 @@ namespace
 {
     constexpr float VitalWidth=468.f;
 
-    // The left instrument is shared by the walking HUD, the kit and the
+    // The left instrument is shared by the walking HUD and the
     // management views. Keep the 0..100 track visible when fatigue limits it.
     void DrawVitals(const GreylineField::FPlate& Strip,const UExpeditionLoadoutComponent& Kit,
-                    bool ShowMedkit,bool InKit=false)
+                    bool ShowMedkit)
     {
         using namespace GreylineField;
         const float HP=Kit.GetHealth(), Energy=Kit.GetStamina(), Cap=Kit.GetMaxStamina();
@@ -211,9 +211,8 @@ namespace
             const TCHAR* Condition=Hungry && Thirsty?TEXT("Hungry and thirsty"):Hungry?TEXT("Hungry"):TEXT("Thirsty");
             const FString Warning=Hungry || Thirsty ? FString::Printf(TEXT("%s   /   %s"),Condition,
                 Critical?TEXT("Losing HP"):TEXT("Lower stamina")) : FString(TEXT("Exhausted   /   Rest to sprint"));
-            // The kit has space directly above its header. In the world, stay
-            // below the pickup notification and clear of the crosshair.
-            const float Top=InKit?-66.f:-27.f;
+            // Stay below the pickup notification and clear of the crosshair.
+            constexpr float Top=-27.f;
             Strip.Block(255,Top,213,24,Ink);
             Strip.Block(255,Top,3,24,Tint);
             Strip.Label(Warning,265,Top+12,.96f,Tint,0,193);
@@ -273,6 +272,12 @@ void AFarmEventHUD::DrawHUD()
     if (!Canvas || !PC || PC->IsFarmVR() || (PC->Terminal && (PC->Terminal->Modal() ||
         (!PC->IsKitOpen() && PC->Terminal->GetVisibility()==ESlateVisibility::Collapsed)))) return;
     const float W=Canvas->ClipX,H=Canvas->ClipY,X=W*.5f,Y=H*.5f;
+    if (PC->IsKitOpen())
+    {
+        // The same Slate backpack is mounted in the viewport and on the VR tablet.
+        DrawRect(FLinearColor(.003f,.009f,.009f,.52f),0,0,W,H);
+        return;
+    }
     if (PC->IsDriving()) PC->GetRover()->DrawGuns(this,X,Y);
     auto* Watch=ANightWatch::Find(GetWorld());
     auto* Siege=ACitySiegeDirector::Find(GetWorld());
@@ -288,7 +293,7 @@ void AFarmEventHUD::DrawHUD()
         DrawRect(Color,Left-14,Top-5,3,Height+10);
         DrawText(Text,Color,Left,Top,Typeface,BannerScale);
     };
-    if (!PC->IsDriving() && !PC->IsKitOpen() && !PC->IsJetpackActive())
+    if (!PC->IsDriving() && !PC->IsJetpackActive())
         DrawFarmFootprint(*this,*PC,BannerScale);
     if (Watch) Banner(Watch->Status(),H*.169f,FLinearColor(1.f,.62f,.23f));
     const auto* Viper=PC->TowerSerpent.Get();
@@ -313,7 +318,7 @@ void AFarmEventHUD::DrawHUD()
     }
     const float S=FMath::Clamp(FMath::Min(W/1100.f,H/625.f),.75f,1.65f);
     const float DPI=UWidgetLayoutLibrary::GetViewportScale(this);
-    if (Kit && !Kit->IsDowned() && !PC->IsKitOpen())
+    if (Kit && !Kit->IsDowned())
     {
         // Leave the bottom centre for the management toolbar, vehicle speed,
         // boarding and lift prompts. Slate offsets use the viewport DPI curve.
@@ -326,14 +331,15 @@ void AFarmEventHUD::DrawHUD()
     {
         if (bHintsOpen)
         {
-            // Keep well reserves separate from the sealed cans in the depot.
+            // Show sealed bottles available for watering in the management view.
             // Lower corners stay clear of the central placement prompt.
             const FPlate Strip{*this,24*DPI,H-90*DPI,DPI};
-            if (!WaterText.IsEmpty())
+            if (Kit)
             {
                 Strip.Block(0,0,184,39,GreylineField::Ink);
                 Strip.Block(0,0,4,39,GreylineField::Aqua);
-                Strip.Label(WaterText,16,19.5f,1.19f,GreylineField::Paper,0,155);
+                Strip.Label(FString::Printf(TEXT("Bottles in pack    %d"),Kit->GetCarryQuantity("Water")),
+                     16,19.5f,1.19f,GreylineField::Paper,0,155);
             }
             if (!MaturityText.IsEmpty()) Banner(MaturityText,H*.65f,GreylineField::Aqua);
         }
@@ -365,87 +371,6 @@ void AFarmEventHUD::DrawHUD()
             DrawRect(Hurt,0,I*3*S,W,3*S);
             DrawRect(Hurt,0,H-(I+1)*3*S,W,3*S);
         }
-    }
-    if (PC->IsKitOpen())
-    {
-        DrawRect(FLinearColor(.003f,.009f,.009f,.38f),0,0,W,H);
-        const TCHAR* Labels[]={TEXT("Field knife"),TEXT("Carbine"),TEXT("Rocket launcher"),
-            TEXT("Laser cannon"),TEXT("Reload"),TEXT("Use medkit")};
-        const TCHAR* Keys[]={TEXT("1"),TEXT("2"),TEXT("3"),TEXT("4"),TEXT("R"),TEXT("H")};
-        const int32 Hover=PC->HoveredKitSlot();
-        float Unit;
-        PC->KitTile(0,W,H,Unit);
-        const FPlate Sheet{*this,X,Y,Unit};
-        Sheet.Block(-279,-179,558,380,Ink);
-        Sheet.Key(TEXT("04"),-269,-166,Gold,27);
-        Sheet.Label(TEXT("FIELD KIT"),-232,-158,1.28f,Cream);
-        Sheet.Label(TEXT("LMB   Select      RMB   Close"),268,-158,.91f,Quiet,1);
-        DrawVitals({*this,X-269*Unit,Y-139*Unit,Unit*538.f/VitalWidth},*Kit,false,true);
-        for (int32 I=0;I<6;++I)
-        {
-            // The full 174 x 70 stamp is the controller's click target.
-            const auto Tile=PC->KitTile(I,W,H,Unit);
-            const FPlate Slot{*this,float(Tile.X)-87*Unit,float(Tile.Y)-35*Unit,Unit};
-            const bool Equipped=I==static_cast<int32>(Kit->GetWeapon());
-            const bool Ready=I<4 ? Kit->Owns(static_cast<EFieldWeapon>(I)) :
-                I==4 ? Kit->GetReserve()>0 && Kit->GetMagazine()<Kit->GetCapacity() && !Kit->IsReloading() :
-                Kit->GetMedkits()>0 && Kit->GetHealth()<100.f && !Kit->IsReloading();
-            const bool Focused=I==Hover;
-            const auto Tint=Focused?Gold:Equipped?Mint:Ready?Cream:Quiet;
-            Slot.Block(0,0,174,70,Focused?GreylineField::Track:GreylineField::Slate);
-            if (Focused || Equipped) Slot.Block(0,0,174,2,Tint);
-            Slot.Key(Keys[I],9,8,Tint);
-            Slot.Label(Labels[I],33,16,1.04f,Ready?Cream:Quiet,0,134);
-            FPlate{*this,Slot.X+9*Unit,Slot.Y+36*Unit,.92f*Unit}.Stencil(I,Ready?Cream:Quiet,Ready?Gold:GreylineField::Track);
-            FString State;
-            if (I==5)
-            {
-                State=FString::Printf(TEXT("%d   /   +40 HP"),Kit->GetMedkits());
-                if (Kit->GetHealth()>=100.f) State=FString::Printf(TEXT("%d   /   Full HP"),Kit->GetMedkits());
-                if (!Kit->GetMedkits()) State=TEXT("No kits");
-            }
-            else if (I==4)
-            {
-                if (!Kit->GetCapacity()) State=TEXT("No magazine");
-                else if (Kit->IsReloading()) State=TEXT("Reloading");
-                else if (Kit->GetMagazine()>=Kit->GetCapacity()) State=TEXT("Full");
-                else if (!Kit->GetReserve()) State=TEXT("No reserve");
-                else State=FString::Printf(TEXT("%d  /  %d"),Kit->GetMagazine(),Kit->GetReserve());
-            }
-            else State=!Ready?TEXT("Not found"):Equipped?TEXT("Equipped"):TEXT("Equip");
-            Slot.Label(State,164,46,.91f,Tint,1,85);
-        }
-        Sheet.Block(-269,85,538,1,GreylineField::Track);
-        Sheet.Label(TEXT("PACK"),-269,105,.92f,Gold);
-        const FName Goods[]={TEXT("Wood"),TEXT("Scrap"),TEXT("Maw_Trophy")};
-        const TCHAR* Names[]={TEXT("Timber"),TEXT("Scrap"),TEXT("Trophies")};
-        for (int32 I=0;I<3;++I)
-        {
-            const float U=I*154-173.f;
-            Sheet.Label(Names[I],U,105,.92f,Quiet);
-            Sheet.Label(FString::FromInt(Kit->GetCarryQuantity(Goods[I])),U+134,105,1.02f,Cream,1,40);
-        }
-        for (int32 I=0;I<FCitySupplyInfo::FoodSlots;++I)
-        {
-            const auto& Food=FCitySupplyInfo::Get(ECitySupply(I));
-            const int32 Count=Kit->GetCarryQuantity(Food.Id);
-            const bool Focused=Hover==6+I;
-            const bool Drink=ECitySupply(I)==ECitySupply::Water;
-            const bool Usable=Kit->CanConsumeProvision(Food.Id);
-            const auto Accent=Drink?Mint:GreylineField::Leaf;
-            const auto Tile=PC->KitTile(6+I,W,H,Unit);
-            const FPlate Slot{*this,float(Tile.X)-51*Unit,float(Tile.Y)-28*Unit,Unit};
-            Slot.Block(0,0,102,56,Focused?GreylineField::Track:GreylineField::Slate);
-            Slot.Block(0,0,102,2,Focused?Gold:Usable?Accent:GreylineField::Track);
-            const FString Title=Focused && Usable ? FString::Printf(TEXT("%s %s"),Drink?TEXT("Drink"):TEXT("Eat"),Food.Label)
-                : FString(Food.Label);
-            Slot.Label(Title,7,16,1.f,Count?Cream:Quiet,0,88);
-            Slot.Label(FString::Printf(TEXT("x%d"),Count),7,39,.95f,Count?Gold:Quiet,0,30);
-            FString Effect=FString::Printf(TEXT("+%d %s"),Food.Restore,Drink?TEXT("Water"):TEXT("Food"));
-            if (Focused && !Usable) Effect=!Count?TEXT("Empty"):Kit->IsReloading()?TEXT("Reloading"):TEXT("Full");
-            Slot.Label(Effect,95,39,.91f,Usable?Accent:Quiet,1,56);
-        }
-        return;
     }
     if (!PC->HasFieldControl()) return;
     if (const auto* City=ACityInfectedDirector::Find(GetWorld()); City &&
@@ -488,25 +413,52 @@ void AFarmEventHUD::DrawHUD()
             DrawRect(Red,X-75*S,Y-56*S,150*S*Enemy->GetHealth()/FMath::Max(1.f,Enemy->GetMaxHealth()),3*S);
         }
     }
-    const bool Blade=Kit->GetWeapon()==EFieldWeapon::Knife;
-    const bool Beam=Kit->GetWeapon()==EFieldWeapon::Laser;
+    const bool Stowed=Kit->IsHolstered();
+    const auto* Held=FCitySupplyInfo::FindFood(Kit->GetHeldItem());
+    const bool Blade=Stowed || Kit->GetWeapon()==EFieldWeapon::Knife;
+    const bool Beam=!Stowed && Kit->GetWeapon()==EFieldWeapon::Laser;
     const bool Hot=Beam && Kit->IsOverheated();
     const float Bottom=H-21*S;
     const FPlate Belt{*this,W-238*S,Bottom-49*S,S};
     Belt.Block(0,0,216,49,Ink);
-    FPlate{*this,Belt.X+9*S,Belt.Y+7*S,.96f*S}.Stencil(int32(Kit->GetWeapon()),Cream,Hot?Red:Gold);
-    const FString Readout=Blade ? TEXT("MELEE") : Beam ? FString::Printf(TEXT("%d%%"),FMath::RoundToInt(Kit->GetHeat()*100.f))
-        : FString::Printf(TEXT("%02d / %02d"),Kit->GetMagazine(),Kit->GetReserve());
-    const TCHAR* ShortName=Blade?TEXT("KNIFE"):Beam?TEXT("LASER"):
-        Kit->GetWeapon()==EFieldWeapon::Launcher?TEXT("LAUNCHER"):TEXT("CARBINE");
-    Belt.Label(ShortName,81,16,.91f,Cream,0,64);
-    Belt.Label(Readout,206,16,1.14f,Hot || (!Blade && !Beam && !Kit->GetMagazine()) ? Red:Gold,1,58);
-    Belt.Label(TEXT("MMB   Kit"),10,36,.81f,Quiet,0,65);
-    if (Kit->IsReloading() || Beam)
-        Belt.Gauge(81,34,125,12,Kit->IsReloading()?Kit->GetReloadProgress():Kit->GetHeat(),Hot?Red:Mint);
-    else if (!Blade)
-        Belt.Gauge(81,34,125,Kit->GetCapacity(),float(Kit->GetMagazine())/FMath::Max(1,Kit->GetCapacity()),Gold);
-    else Belt.Label(TEXT("Wheel   Swap"),206,36,.83f,Quiet,1);
+    if (Held)
+    {
+        if (Held->Id=="Water") Belt.Drop(10,8,Mint);
+        else Belt.Wheat(10,8,GreylineField::Leaf);
+        Belt.Label(FString::Printf(TEXT("%s   x%d"),Held->Label,Kit->GetHeldCount()),33,16,1.1f,Cream,0,163);
+        Belt.Label(TEXT("IN HAND"),11,35,.9f,Quiet);
+        Belt.Label(TEXT("2   Stow"),206,35,.9f,Quiet,1);
+    }
+    else if (Stowed)
+    {
+        const TCHAR* Names[]={TEXT("Knife"),TEXT("Carbine"),TEXT("Launcher"),TEXT("Laser")};
+        for (int I=0;I<2;++I)
+        {
+            const EFieldWeapon Weapon=Kit->GetSlotWeapon(I);
+            const bool Ready=Kit->Owns(Weapon);
+            const float U=10+103.f*I;
+            Belt.Key(I?TEXT("2"):TEXT("1"),U,7,Ready?Mint:Quiet);
+            Belt.Label(Ready?Names[int32(Weapon)]:TEXT("Empty"),U+22,15,1.f,Ready?Cream:Quiet,0,71);
+        }
+        Belt.Label(TEXT("HOLSTERED"),10,35,.9f,Quiet);
+        Belt.Label(TEXT("B   Pack"),206,35,.9f,Quiet,1);
+    }
+    else
+    {
+        FPlate{*this,Belt.X+9*S,Belt.Y+7*S,.96f*S}.Stencil(int32(Kit->GetWeapon()),Cream,Hot?Red:Gold);
+        const FString Readout=Blade ? TEXT("MELEE") : Beam ? FString::Printf(TEXT("%d%%"),FMath::RoundToInt(Kit->GetHeat()*100.f))
+            : FString::Printf(TEXT("%02d / %02d"),Kit->GetMagazine(),Kit->GetReserve());
+        const TCHAR* ShortName=Blade?TEXT("KNIFE"):Beam?TEXT("LASER"):
+            Kit->GetWeapon()==EFieldWeapon::Launcher?TEXT("LAUNCHER"):TEXT("CARBINE");
+        Belt.Label(ShortName,81,16,.91f,Cream,0,64);
+        Belt.Label(Readout,206,16,1.14f,Hot || (!Blade && !Beam && !Kit->GetMagazine()) ? Red:Gold,1,58);
+        Belt.Label(TEXT("B   Pack"),10,36,.81f,Quiet,0,65);
+        if (Kit->IsReloading() || Beam)
+            Belt.Gauge(81,34,125,12,Kit->IsReloading()?Kit->GetReloadProgress():Kit->GetHeat(),Hot?Red:Mint);
+        else if (!Blade)
+            Belt.Gauge(81,34,125,Kit->GetCapacity(),float(Kit->GetMagazine())/FMath::Max(1,Kit->GetCapacity()),Gold);
+        else Belt.Label(TEXT("Wheel   Swap"),206,36,.83f,Quiet,1);
+    }
 
     const auto Hint=PC->InteractionHint();
     const bool Hit=Kit->GetHitFlash()>0.f;
@@ -525,7 +477,7 @@ void AFarmEventHUD::DrawHUD()
                 const float Stroke=Pass?1.6f:3.f;
                 Sight.Stroke(A*Gap,0,A*(Gap+5),0,Stroke,Color);
                 if (!Blade) Sight.Stroke(0,A*Gap,0,A*(Gap+4),Stroke,Color);
-                if (Beam || Kit->GetWeapon()==EFieldWeapon::Launcher)
+                if (!Stowed && (Beam || Kit->GetWeapon()==EFieldWeapon::Launcher))
                     Sight.Stroke(A*(Gap+5),-3,A*(Gap+5),3,Stroke,Color);
             }
         }
@@ -533,7 +485,13 @@ void AFarmEventHUD::DrawHUD()
             for (int32 B : {-1,1}) Sight.Stroke(A*6,B*6,A*12,B*12,2,Gold);
     }
     FString Tip;
-    if (!Hint.IsNone())
+    if (Held)
+    {
+        const bool Drink=Held->Id=="Water";
+        Tip=FString::Printf(TEXT("%s   x%d      1   %s      2   Pack"),Held->Label,Kit->GetHeldCount(),
+            Drink?TEXT("Drink"):TEXT("Eat"));
+    }
+    else if (!Hint.IsNone())
     {
         const TCHAR* Action=Hint=="Armory"?TEXT("Collect armory kit"):Hint=="Supply"?TEXT("Search cache"):
             Hint=="Well"?TEXT("Inspect well and pump water"):Hint=="Field"?TEXT("Inspect planting bed"):

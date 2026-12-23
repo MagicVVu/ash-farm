@@ -102,7 +102,7 @@ FString ANightWatch::SiteError(FVector Location,bool Laser) const
         if (IsValid(Gun) && FVector::DistSquared2D(Location,Gun->GetActorLocation())<200.*200.)
             return TEXT("Leave 2 m between mounts");
     auto* Depot=WatchRules::Stock(GetWorld());
-    if (!Depot || Depot->GetQuantity("Wood")<AWatchGun::Cost(Laser)) return TEXT("Not enough timber");
+    if (!Depot || Depot->GetQuantity("Materials")<AWatchGun::Cost(Laser)) return TEXT("Not enough materials");
     return {};
 }
 
@@ -117,7 +117,7 @@ bool ANightWatch::Deploy(FVector Location,bool Laser)
     Battery.Add(Gun);
     const int32 Cost=AWatchGun::Cost(Laser);
     auto* Depot=WatchRules::Stock(GetWorld());
-    if (!Depot || Depot->GetQuantity("Wood")<Cost || Depot->RemoveResource("Wood",Cost)!=Cost)
+    if (!Depot || Depot->GetQuantity("Materials")<Cost || Depot->RemoveResource("Materials",Cost)!=Cost)
     {
         Battery.RemoveSingleSwap(Gun);
         Gun->Destroy();
@@ -132,7 +132,7 @@ bool ANightWatch::Pack(AWatchGun* Gun)
     TGuardValue<bool> InTransaction(bBusy,true);
     auto* Depot=WatchRules::Stock(GetWorld());
     const int32 Cost=AWatchGun::Cost(Gun->IsLaser());
-    if (!Depot || Depot->GetFreeCapacity()<Cost || Depot->AddResource("Wood",Cost)!=Cost) return false;
+    if (!Depot || Depot->GetRoomFor("Materials")<Cost || Depot->AddResource("Materials",Cost)!=Cost) return false;
     Battery.RemoveSingleSwap(Gun);
     Gun->Destroy();
     return true;
@@ -152,9 +152,9 @@ bool ANightWatch::Restore()
 {
     if (South) return South->Restore();
     auto* Depot=WatchRules::Stock(GetWorld());
-    if (bBusy || !Depot || Integrity>=100 || Depot->GetQuantity("Wood")<2) return false;
+    if (bBusy || !Depot || Integrity>=100 || Depot->GetQuantity("Materials")<2) return false;
     TGuardValue<bool> InTransaction(bBusy,true);
-    if (Depot->RemoveResource("Wood",2)!=2) return false;
+    if (Depot->RemoveResource("Materials",2)!=2) return false;
     Integrity=100;
     return true;
 }

@@ -1,13 +1,13 @@
 """Capture the farm ledger on Main in a fresh, rendered PIE session.
 
 Run through ASHFARM_INTEGRATION_SUITES=Ledger. Camera offsets, construction,
-trades and crop changes live only in the temporary play world.
+pack transfers and crop changes live only in the temporary play world.
 """
 from pathlib import Path
 import unreal
 
 root = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
-# Same Slate tick, fresh capture check, input and PIE helpers as the trade suite.
+# Same Slate tick, fresh capture check, input and PIE helpers as the facility suite.
 support = (root / "Tools/M12/verify_main.py").read_text(encoding="utf-8-sig")
 exec(support.split("\ndef exercise():", 1)[0])
 output = root / "Saved/Integration/Ledger"
@@ -27,17 +27,15 @@ def exercise():
     pump, = actors(world, unreal.HandPump)
     warehouse, = actors(world, unreal.AshFarmWarehouse)
     inventory = warehouse.get_inventory()
+    pack = pc.get_expedition_loadout()
     beds = sorted(actors(world, unreal.PlantBed), key=lambda item: item.get_editor_property("bed_id"))
-    bed = next((item for item in beds if not item.get_editor_property("current_plant")), None)
-    if bed is None:
-        # Both farm layouts can start fully planted. Harvest one plot in PIE
-        # before taking the stock baseline for planting and irrigation.
-        bed = beds[0]
-        if not bed.get_editor_property("current_plant").is_mature():
-            bed.apply_water(80)
-            bed.set_editor_property("debug_growth_seconds", 10000)
-            bed.debug_advance_growth()
-        check("free starter bed", bed.harvest_to_warehouse(), True)
+    # The opening carrot is halfway grown in either layout.
+    bed = beds[0]
+    check("opening crop", str(bed.get_editor_property("current_plant").get_editor_property("crop_row")), "Carrot")
+    bed.set_editor_property("debug_growth_seconds", 10000)
+    check("last starter watering", bed.water_from_pack(), True)
+    bed.debug_advance_growth()
+    check("free starter bed", bed.harvest_to_warehouse(), True)
     report["bed"] = bed.get_editor_property("bed_id")
     report["viewport"] = list(pc.get_viewport_size())
 
@@ -62,9 +60,11 @@ def exercise():
         used, capacity = inventory.get_used_capacity(), inventory.get_capacity()
         readout = str(warehouse.get_terminal_readout()).strip()
         report["ledger"][name] = dict(items=counts, used=used, capacity=capacity,
-                                      funds=pc.player_state.get_balance(), reserve=pump.get_current_water(),
+                                      bottles=pack.get_carry_quantity("Water"), reserve=pump.get_current_water(),
                                       moisture=bed.get_moisture(), station=readout)
-        check(name + " all stock counted", sum(counts.values()), used)
+        check(name + " warehouse items counted", sum(counts.values()) - counts["Materials"], used)
+        check(name + " single material tally", pack.get_carry_quantity("Materials"), counts["Materials"])
+        check(name + " single construction resource", "Wood" in counts or "Scrap" in counts, False)
         check(name + " storage balance", used + inventory.get_free_capacity(), capacity)
         check(name + " resource lookup", {key: inventory.get_quantity(key) for key in counts}, counts)
         check(name + " station display", f"{used}/{capacity}" in "".join(readout.split()), True)
@@ -117,21 +117,26 @@ def exercise():
     click("Carrot")
     check("one carrot seed planted", inventory.get_quantity("Seed_Carrot"), opening["items"]["Seed_Carrot"] - 1)
     check("bed planted", str(bed.get_editor_property("current_plant").get_editor_property("crop_row")), "Carrot")
+    yield from frames(4)
+    check("planting starts dry", bed.needs_water(), True)
     moisture = bed.get_moisture()
     click("Irrigate")
-    check("well waters bed", bed.get_moisture() > moisture and pump.get_current_water() < reserve, True)
+    check("bottle waters bed", bed.get_moisture() > moisture, True)
+    check("one bottle spent", pack.get_carry_quantity("Water"), opening["bottles"] - 1)
+    check("no well debit", pump.get_current_water(), reserve)
+    check("no extra watering", bed.water_from_pack(), False)
     yield from capture("Crop", "Inspect")
     click("Build")
     yield from capture("Build", "Build")
     click("Upgrade")
-    check("greenhouse paid once", inventory.get_quantity("Wood"), opening["items"]["Wood"] - 3)
+    check("greenhouse paid once", inventory.get_quantity("Materials"), opening["items"]["Materials"] - 3)
     close()
     yield from frame(bed.get_actor_location(), (-2230, -1530, 1770))
     yield from capture("Greenhouse", "None")
 
     site, _ = shelter_site(subsystem(world, unreal.FarmBuildingSubsystem), beds)
     yield from frame(site, (-1070, -820, 895))
-    timber = inventory.get_quantity("Wood")
+    materials = inventory.get_quantity("Materials")
     buildings = len(actors(world, unreal.FarmBuilding))
     click("Build")
     click("Place")
@@ -139,21 +144,26 @@ def exercise():
     point_cursor(pc, site)
     yield from capture("ShelterPreview", "None")
     yield from input_action(pc, "FarmContext")
-    check("preview leaves timber untouched", inventory.get_quantity("Wood"), timber)
+    check("preview leaves materials untouched", inventory.get_quantity("Materials"), materials)
     check("cancel leaves site clear", len(actors(world, unreal.FarmBuilding)), buildings)
     yield from frame(overview, (-6150, 5900, 7600))
     yield from capture("FarmReverse", "None")
-    click("Trade")
-    yield from capture("Trade", "Trade")
-    click("Lot3")
-    before = snapshot("before_trade")
-    click("Buy_Water")
-    after = snapshot("after_trade")
-    check("three sealed water cans", after["items"]["Water"], before["items"].get("Water", 0) + 3)
-    check("water paid from player balance", after["funds"], before["funds"] - 12)
-    check("trade increases used capacity", after["used"], before["used"] + 3)
-    check("purchase leaves well unchanged", after["reserve"], before["reserve"])
-    yield from capture("Purchase", "Trade")
+    station, = actors(world, unreal.TradeStation)
+    check("no water generation", station.request_seed("Water"), False)
+    check("no free lab seed", station.request_seed("Seed_Corn"), False)
+    check("no surplus seed", station.request_seed("Seed_Carrot"), False)
+    inventory.remove_resource("Seed_Carrot", inventory.get_quantity("Seed_Carrot"))
+    check("radio selection", pc.select_farm_actor(station), True)
+    yield from capture("SeedRadio", "Stock")
+    before = snapshot("before_replacement")
+    click("RequestCarrot")
+    after = snapshot("after_replacement")
+    check("replacement seed", after["items"]["Seed_Carrot"], 1)
+    check("replacement needs one slot", after["used"], before["used"] + 1)
+    check("replacement leaves materials unchanged", after["items"]["Materials"], materials)
+    check("no second replacement", station.request_seed("Seed_Carrot"), False)
+    yield from capture("Replacement", "Stock")
+    click("All")
     close()
 
     click("Stock")
@@ -177,6 +187,39 @@ def exercise():
             yield from capture("Mutants", action)
         close()
     check("menus leave stock untouched", snapshot("closing")["items"], after["items"])
+
+    # A crop taken from storage and one picked directly enter the same pack.
+    click("Stock")
+    click("Harvest")
+    click("Pack_Crop_Carrot")
+    check("warehouse crop packed", pack.get_carry_quantity("Crop_Carrot"), 1)
+    check("one removed from storage", inventory.get_quantity("Crop_Carrot"), 2)
+    close()
+    check("return to bed", pc.select_farm_actor(bed), True)
+    bed.debug_advance_growth()
+    check("dry at halfway", bed.needs_water(), True)
+    check("no early harvest", bed.harvest_to_hand(), False)
+    pc.select_farm_actor(bed)
+    click("Irrigate")
+    check("two bottles per fresh crop", pack.get_carry_quantity("Water"), opening["bottles"] - 2)
+    bed.debug_advance_growth()
+    yield from frames(6)
+    click("Collect")
+    check("winning crop in hand", [str(pack.get_held_item()), pack.get_held_count()], ["Crop_Carrot", 3])
+    check("win threshold crossed", state.get_editor_property("harvested"), 6)
+    yield from frames(12)
+    check("no premature summary", str(state.get_editor_property("result")), "None")
+    yield from capture("HarvestInHand", "Inspect")
+    click("UseHeld")
+    check("eat one portion", pack.get_held_count(), 2)
+    yield from frames(3)
+    check("no summary after one portion", str(state.get_editor_property("result")), "None")
+    click("PackHeld")
+    check("winning crop stowed", pack.get_held_count(), 0)
+    check("two portions stowed alongside warehouse carrot", pack.get_carry_quantity("Crop_Carrot"), 3)
+    yield from until(lambda: str(ui.get_page()) == "Summary", "deferred summary", 6)
+    check("resolved after stowing", str(state.get_editor_property("result")), "Recovered")
+    yield from capture("Summary", "Summary")
     yield from stop()
 
 

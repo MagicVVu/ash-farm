@@ -74,8 +74,10 @@ public:
     bool IsIncapacitated() const;
     float AimFraction() const { return AimAlpha; }
     bool HasFieldControl() const;
-    static FVector2D KitTile(int32 Slot, float Width, float Height, float& Size);
-    int32 HoveredKitSlot() const;
+    void OpenPackBuild();
+#if WITH_EDITOR
+    TSharedPtr<SWidget> GetPackWidgetForTest() const { return PackWidget; }
+#endif
 
     void RegisterRover(AGreylineRover* Vehicle);
     UFUNCTION(BlueprintPure, Category = "Farm|Rover")
@@ -187,6 +189,8 @@ private:
     void StowHands();
     UPROPERTY(Transient)
     TArray<TObjectPtr<class UStaticMeshComponent>> ViewParts;
+    TSharedPtr<class SWidget> PackWidget;
+    UPROPERTY(Transient) TObjectPtr<class UStaticMeshComponent> HandProvision;
     bool bKitMenu = false;
     bool bTriggerHeld = false;
     bool bAiming = false;

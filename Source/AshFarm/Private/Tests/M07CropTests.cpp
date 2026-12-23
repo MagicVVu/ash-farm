@@ -38,8 +38,7 @@ bool FM07CropMaturityLifecycle::RunTest(const FString& Parameters)
     Bed->AdvancePlantGrowth(10000.0f);
     TestEqual(TEXT("Dry plant sends no maturity event"), Listener->Received.Num(), 0);
 
-    Bed->ApplyWater(100.0f);
-    Bed->AdvancePlantGrowth(10000.0f);
+    Bed->DebugMatureCrop();
     if (!TestEqual(TEXT("First plant matured once"), Listener->Received.Num(), 1)) return false;
     const FFarmEvent& First = Listener->Received[0];
     TestTrue(TEXT("Identifies the source bed"), First.Source == Bed);
@@ -58,11 +57,11 @@ bool FM07CropMaturityLifecycle::RunTest(const FString& Parameters)
     TestEqual(TEXT("Successful retry does not announce maturity"), Listener->Received.Num(), 1);
 
     if (!TestTrue(TEXT("Plant another carrot on the same bed"), Bed->PlantSeed(TEXT("Carrot")))) return false;
-    Bed->ApplyWater(100.0f);
+    Bed->DebugMatureCrop();
     Bed->DebugGrowthSeconds = 10000.0f;
     Bed->DebugAdvanceGrowth();
     Bed->DebugAdvanceGrowth();
-    TestEqual(TEXT("Second crop raises its own event through Details entry point"), Listener->Received.Num(), 2);
+    TestEqual(TEXT("Second crop raises its own event without duplicates"), Listener->Received.Num(), 2);
 
     Fixture.ForwardErrorMessages(this);
     return true;

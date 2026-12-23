@@ -134,10 +134,10 @@ def preview_screen(markers):
     for caption, dy, size, mat in (
         ("GREYLINE   /   STOCK", .01,.112,"cyan"),
         ("01     RESERVE LEDGER", .17,.052,"white"),
-        ("WATER   12      WOOD     08", .28,.059,"white"),
+        ("WATER   12      MATS     08", .28,.059,"white"),
         ("SEED C   06      SEED B   04", .38,.059,"white"),
         ("ROOT     10      LEAF     03", .48,.059,"white"),
-        ("43 / 100    |    ONLINE", .58,.054,"cyan"),
+        ("35 / 100    |    ONLINE", .58,.054,"cyan"),
     ):
         data = bpy.data.curves.new("Preview telemetry", "FONT")
         data.body, data.size = caption, size
@@ -147,7 +147,7 @@ def preview_screen(markers):
         obj.location = (left.x+.045,left.y-.003,left.z-.055-dy)
         obj.rotation_euler.x = math.pi/2
     # Match the contents of the example ledger to the number of visible bundles.
-    amounts = {"Water":12,"Wood":8,"Seed_Carrot":6,"Seed_Cabbage":4,
+    amounts = {"Water":12,"Materials":8,"Seed_Carrot":6,"Seed_Cabbage":4,
                "Crop_Carrot":10,"Crop_Cabbage":3}
     for obj in bpy.data.objects:
         if obj.name.startswith("Stock_"):

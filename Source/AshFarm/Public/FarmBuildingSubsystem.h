@@ -18,6 +18,10 @@ class ASHFARM_API UFarmBuildingSubsystem : public UWorldSubsystem
 
 public:
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+    static constexpr int32 GreenhouseCost = 3;
+
+    UFUNCTION(BlueprintPure, Category="Farm|Building")
+    int32 GetBuildCost(FName RecipeId) const;
 
     UFUNCTION(BlueprintCallable, Category="Farm|Building")
     bool CanBuild(FName RecipeId, FVector Location) const;

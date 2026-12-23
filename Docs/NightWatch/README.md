@@ -5,17 +5,17 @@
 ## First patrol
 
 1. Walk through the south gate, just beyond Truck 06. Face back toward the farm. Leave the central traffic lane open.
-2. Press **T** and look at the ground by one gatepost. Left-click to place the twin-barrel gun. Press **T** twice to pick a laser and place it by the other post. The two guns cost eight of the twelve starting timber. **Build** opens the same options on the management screen.
+2. Press **T** and look at the ground by one gatepost. Left-click to place the twin-barrel gun. Press **T** twice to pick a laser and place it by the other post. The two guns use seven of your twelve starting building materials. **Build** opens the same options on the management screen.
 3. Check the warning at 19:00. The first horde arrives at 20:00. You can stay and fight, or leave the guns to defend the gate. If you have time, drive into town to recover materials for the next attack.
 4. Look for an amber warning pointing to a damaged relay. Defeat the titan and approach the street-side control panel. Stand outside the foundation and use **E** (or **LMB** with a knife) to restore the missing storeys.
 
 ## Placement and repairs
 
-The turret preview follows the pointer in management mode and the center of the view on foot. Use **T** to alternate models or **RMB** or **Esc** to cancel. A blue ring marks a valid mount. Invalid sites give a reason. Keep mounts two metres apart. The first-person placement radius is 13 m. At most eight mounts may guard the farm. Approach an existing unit on foot, point at its base and use **E** (or **LMB** with a knife) to return its full timber cost to the depot. A full depot leaves the unit installed.
+The turret preview follows the pointer in management mode and the center of the view on foot. Use **T** to alternate models or **RMB** or **Esc** to cancel. A blue ring marks a valid mount. Invalid sites give a reason. Keep mounts two metres apart. The first-person placement radius is 13 m. At most eight mounts may guard the farm. Approach an existing unit on foot, point at its base and use **E** (or **LMB** with a knife) to recover its full cost. Building materials go straight into the pack counter, even when the warehouse is full.
 
-| Mount | Timber | Reach | Damage per hit | Interval |
+| Mount | Materials | Reach | Damage per hit | Interval |
 | --- | ---: | ---: | ---: | ---: |
-| Twin-barrel machine gun | 3 | 30.25 m | 52 | 0.086 s |
+| Twin-barrel machine gun | 2 | 30.25 m | 52 | 0.086 s |
 | Laser sentry | 5 | 54 m | 165 at first contact, then 130 per target | 0.44 s |
 
 Both mounts carry unlimited ammunition. The head turns toward a visible infected target and checks cover again before firing. The table lists the minimum delay between shots. A laser can pierce up to four infected in a line. Parked vehicles and walls stop the beam. Put the laser where it can fire down the main road and use the faster machine gun to cover runners turning in from a side street. Friendly characters and wildlife do not qualify as targets.
@@ -27,7 +27,7 @@ Both mounts carry unlimited ammunition. The head turns toward a visible infected
 | 00:00 | 144 | The densest group, including more brutes, closes out the same night. |
 | 06:00 | 0 | Dawn clears the approach. |
 
-Each night brings 336 raiders alongside any street pursuers. Starting at 20:00, both gates close. Use **E** at a panel for a 12-second opening. The leaves pause if the lane is occupied. Broken gates stay open until repaired for two timber each. The horde can enter after a breach. Runners climb alone and walkers need three supporters. Sentries inside the walls can cover the fields. See the [survival guide](../Survival/README.md) for defence, fall damage and updated tests.
+Each night brings 336 raiders alongside any street pursuers. Starting at 20:00, both gates close. Use **E** at a panel for a 12-second opening. The leaves pause if the lane is occupied. Broken gates stay open until repaired for two building materials each. The horde can enter after a breach. Runners climb alone and walkers need three supporters. Sentries inside the walls can cover the fields. See the [survival guide](../Survival/README.md) for defence, fall damage and updated tests.
 
 Each raider has its own hit capsule, health, attack timing and ten animated joints. Neighbour searches use a 1.12 m grid. Up to 30 shared mesh components draw the crowd. Beyond 86 m the march updates less often, and beyond 220 m the crowd stops drawing. Individual attacks, weapon hits and gate damage continue while you explore. The Main test records peak living enemies separately from total arrivals, checks remote defence and samples editor frame times with screenshot capture excluded.
 
@@ -43,9 +43,9 @@ The test moved the viewpoint 250 m from the farm for wave two. All 30 batches st
 
 ## City operations
 
-- A crate appears after every second regular street infected defeat. Approach on foot within three minutes of game time and use **E** (or **LMB** with a knife) to send up to two timber to the warehouse. Unclaimed timber remains until the crate expires. Base waves do not create city crates.
+- A crate appears after every second regular street infected defeat. Approach on foot within three minutes of game time and use **E** (or **LMB** with a knife) to collect two building materials. Unclaimed supplies remain until the crate expires. Base waves do not create city crates.
 - The [Spire Viper](Fieldbook.html#spire-viper) coils around the Empire State Building at X 880 m, Y −408 m. Approach the west plaza on foot. Watch the hood, leave the lime ring and wait for the venom to disperse before crossing. The [encounter guide](../../Tools/CitySiege/SpireViper.md) covers damage and timing.
-- [Relay towers](../../Tools/CitySiege/README.md) are new three-storey structures on surveyed sites. The existing city blocks, occupied interiors and landmarks retain their original combined meshes. A titan kill yields four timber. The relay holds any overflow. Each lost floor requires two timber. A destroyed tower costs six.
+- [Relay towers](../../Tools/CitySiege/README.md) are new three-storey structures on surveyed sites. The existing city blocks, occupied interiors and landmarks retain their original combined meshes. A titan kill adds four building materials to your pack. Restoring each lost floor takes two materials. A destroyed tower costs six.
 - [The motor pool](../Rover/README.md) keeps the truck inside the south gate. Outside, look west for the Mastiff tank and east for the Osprey aircraft. If a bay is obstructed the game tries nearby alternatives. Bikes spawn along streets. Use **F** to board or leave a stopped vehicle, **G** to switch views and the mouse to aim and shoot from armed vehicles. **Space** raises the aircraft, **Ctrl** lowers it and **Shift** brakes. Land before dismounting.
 - [The field guide](../Fauna/CityWildlife.md) covers six ground species and four flyers. Inspect adults and juveniles through **Fauna**. A nearby titan can alarm families and scatter flocks.
 - Press **V** to see the [field robot](../../ArtSource/Survivor/README.md) in the surveyor’s jacket, madder scarf and utility belt. Use **K** to put on or remove the optional respirator. It offers no protection against venom. The exposed mechanical hands and clothing follow the original 89-joint pose. The motorcycle rider uses the same outfit with a seated animation. The [character portraits](Fieldbook.html#survivor) and [four vehicles](Fieldbook.html#motor-pool) come from Main. Use **Compare at dusk** to compare the same vehicle under different lighting.
@@ -53,14 +53,14 @@ The test moved the viewpoint 250 m from the farm for wave two. All 30 batches st
 
 ## Reading the station
 
-[Field ledger](Fieldbook.html#field-ledger) opens with the management view. The little wheat stamp echoes the robot’s shoulder patch. The skyline on the paper header follows the road between the silos and the city. The pictograms and landscape are drawn directly by Slate in [FieldLedger.h](../../Source/AshFarm/Private/FieldLedger.h). The field kit has its own weapon silhouettes in [GreylineFieldPlate.h](../../Source/AshFarm/Private/GreylineFieldPlate.h).
+[Field ledger](Fieldbook.html#field-ledger) opens with the management view. The little wheat stamp echoes the robot’s shoulder patch. The skyline on the paper header follows the road between the silos and the city. The pictograms and landscape are drawn directly by Slate in [FieldLedger.h](../../Source/AshFarm/Private/FieldLedger.h). The [backpack](../../Source/AshFarm/Private/FieldPack.cpp) shows the two assigned weapons, provisions and building materials.
 
-- Select a pump or bed to open a narrow inspector and keep the farm in view. The well reserve counts loose water. **B** opens the warehouse ledger, which counts packed water.
+- Select a bed to check its watering schedule. Supply one bottle at planting and another at 50% growth. The six starting beds already have their first watering. The well tracks its own reserve.
 - Open **Build** for materials and jobs. The tools for the night shift sit below the farm projects. **Hazards** lists coverage and repair status.
 - Open **Fauna** to choose a group and a member. Use **Guide** for controls and field notes.
-- While exploring, middle click for the field kit. Left click to equip and right click to close. The cockpit dials in Truck 06 are physical props. The lower strip reports live vehicle speed.
+- Press **B** or middle-click to open the pack. Assign unlocked weapons to slots **1** and **2**. On Quest, use the right grip to open the pack, then **A** or **B** to draw or stow the assigned weapon. Use **Stock** in management view to retrieve warehouse items. The cockpit dials in Truck 06 are physical props. The lower strip reports live vehicle speed.
 
-The [Ledger check](../../Tools/Integration/verify_ledger.py) selects a pump and bed, runs the Slate button handlers, checks both types of water, opens and cancels a shelter preview, buys supplies and balances stock. [The report](Ledger.json) records which selections used a cursor trace and which used the controller directly. The camera moves for close views in a temporary play session.
+The [Ledger check](../../Tools/Integration/verify_ledger.py) selects the pump and a bed, checks both waterings, previews a shelter and requests a replacement seed. It also checks that the season summary waits until the last harvest leaves the player’s hand. The [archived report](Ledger.json) and fieldbook show an earlier interface. Run the test below for current images in `Saved/Integration/Ledger`.
 
 ## Art and game design references
 
@@ -82,4 +82,4 @@ root=Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 exec((root/"Tools/Integration/verify_main.py").read_text(encoding="utf-8-sig"))
 ```
 
-The test harness stages the camera, clock and spawn points. It retains actual in-game collision, aim, inventory and damage processing. The NightWatch case also runs the independent FarmSiege Test and logs the piece count and ledger balance. The individual gameplay scripts are under Tools.
+The test harness stages the camera, clock and spawn points. It retains actual in-game collision, aim, inventory and damage processing. The NightWatch case also runs the independent FarmSiege Test and logs the piece count and materials recovered. The individual gameplay scripts are under Tools.

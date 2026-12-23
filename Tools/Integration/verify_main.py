@@ -9,6 +9,7 @@ project_dir = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.proje
 destination = Path(os.environ.get("ASHFARM_INTEGRATION_OUTPUT", project_dir / "Saved/Integration"))
 destination.mkdir(parents=True, exist_ok=True)
 suites = {
+    "Watering": "Farmstead/verify_watering.py",
     "Ledger": "Integration/verify_ledger.py",
     "Survivor": "Survivor/verify_main.py",
     "Pursuit": "NightWatch/verify_pursuit.py",
@@ -47,7 +48,7 @@ suites = {
 }
 selected = os.environ.get("ASHFARM_INTEGRATION_SUITES", ",".join(suites)).split(",")
 # Opt in explicitly. The station probe needs a dedicated editor with -FarmVRProbe.
-suites.update(Furniture="M04/Warehouse/verify_furniture.py",
+suites.update(Hazards="M12/verify_main.py", Furniture="M04/Warehouse/verify_furniture.py",
               Sanctuary="Farmstead/verify_sanctuary.py", VRPanel="VR/verify_panel.py",
               VRStations="VR/verify_stations.py", VRTravel="VR/verify_travel.py")
 level_editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)

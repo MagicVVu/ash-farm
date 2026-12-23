@@ -96,6 +96,9 @@ def exercise():
     yield from input_action(pc,"FarmSelect")
     yield from wait(.8)
     check("armory",kit.has_rifle(),True)
+    check("assign carbine to B", kit.assign_slot(1, unreal.FieldWeapon.RIFLE), True)
+    yield from input_action(pc, "FarmGear2")
+    check("carbine drawn", kit.get_weapon_name(), "Carbine")
     check("safe farm",director.get_spawn_count(),0)
 
     crossing=unreal.Vector(58000,-52800,103)
@@ -213,10 +216,9 @@ def exercise():
     check("no immediate refill",director.get_spawn_count(),wave)
     check("body removed",all(a.get_path_name()!=fallen for a in actors(world,unreal.CityInfected)),True)
 
-    # A second city kill creates a real field pickup. Verify storage overflow
-    # and retry at the same crate via the first-person interaction path.
+    # Collect a real material drop with a completely full warehouse.
     depot=actors(world,unreal.AshFarmWarehouse)[0].get_inventory()
-    initial=depot.get_quantity("Wood")
+    initial=depot.get_quantity("Materials")
     capacity=depot.get_capacity()
     target=targets["Spitter"]
     isolate(target)
@@ -229,20 +231,20 @@ def exercise():
         pc.fire_expedition_rifle()
     check("second city defeat",director.get_defeat_count(),count+2)
     supply,=[a for a in actors(world,unreal.ExpeditionCache)
-             if str(a.get_editor_property("cache_id"))=="CityTimber"]
+             if str(a.get_editor_property("cache_id"))=="CityMaterials"]
     centre=supply.get_actor_bounds(True)[0]
     pawn.set_actor_location(centre+unreal.Vector(-204,0,72),False,True)
     aim(centre)
     yield from frames(6)
-    check("limit stock to one free slot",depot.set_capacity(depot.get_used_capacity()+1),True)
+    check("fill storage",depot.set_capacity(depot.get_used_capacity()),True)
     yield from input_action(pc,"FarmInteract")
-    check("partial delivery",depot.get_quantity("Wood"),initial+1)
-    check("remainder retained",supply.get_editor_property("collected"),False)
+    check("materials bypass storage space",depot.get_quantity("Materials"),initial+2)
+    check("crate empty",supply.get_editor_property("collected"),True)
+    check("storage remains full",depot.get_free_capacity(),0)
     check("restore capacity",depot.set_capacity(capacity),True)
     yield from wait(.58)
     yield from input_action(pc,"FarmInteract")
-    check("retry delivery",depot.get_quantity("Wood"),initial+2)
-    check("crate empty",supply.get_editor_property("collected"),True)
+    check("no duplicate delivery",depot.get_quantity("Materials"),initial+2)
 
     # Stage only the beginning. All subsequent enemy movement is live.
     target=targets["Runner"]

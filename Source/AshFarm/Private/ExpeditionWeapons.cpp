@@ -84,7 +84,7 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
 {
     if (OutHit) *OutHit = FHitResult();
     auto* Pawn = Cast<APawn>(GetOwner());
-    if (!Pawn || !Pawn->GetController() || !CanAct() || FireDelay > 0.f || IsReloading()) return false;
+    if (!Pawn || !Pawn->GetController() || !CanAct() || IsHolstered() || FireDelay > 0.f || IsReloading()) return false;
     const bool bMelee = Equipped == EFieldWeapon::Knife;
     const bool bBeam = Equipped == EFieldWeapon::Laser;
     const bool bRocket = Equipped == EFieldWeapon::Launcher;

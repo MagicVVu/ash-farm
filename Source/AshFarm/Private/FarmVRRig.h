@@ -46,6 +46,9 @@ public:
     // Return false if the rig is invalid or a PC stereo session has ended.
     bool Step(float DeltaSeconds, bool bStereoOnly);
     void Shutdown();
+    void ShowConstruction();
+    void BeginPlacement(FName Recipe);
+    void HandMessage(const FString& Message);
     bool Trace(FHitResult& Hit) const;
     bool WeaponPose(FTransform& OutGrip) const;
 
@@ -94,6 +97,11 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> LeftHand;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> RightHand;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Grip;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Provision;
+    UPROPERTY() TObjectPtr<UTextRenderComponent> HandLabel;
+    FName Placement;
+    float HandTime=0.f;
+    FString LastMessage;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Magazine;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Flash;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Weapons;

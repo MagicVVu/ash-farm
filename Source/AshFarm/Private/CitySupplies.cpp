@@ -28,10 +28,39 @@ const FCitySupplyInfo& FCitySupplyInfo::Get(ECitySupply Kind)
         {"Weapon_Laser",  TEXT("Laser cannon"),0},
         {"Medkit",        TEXT("Medkit"),      0},
         {"Seed_Carrot",   TEXT("Carrot seeds"),0},
-        {"Seed_Cabbage",  TEXT("Cabbage seeds"),0}
+        {"Seed_Cabbage",  TEXT("Cabbage seeds"),0},
+        {"Crop_Carrot",   TEXT("Carrot"),     12},
+        {"Crop_Cabbage",  TEXT("Cabbage"),    18},
+        {"Crop_Potato",   TEXT("Potato"),     16},
+        {"Crop_Corn",     TEXT("Corn"),       15},
+        {"Crop_Beet",     TEXT("Beet"),       18}
     };
-    static_assert(UE_ARRAY_COUNT(Items)==int32(ECitySupply::CabbageSeed)+1);
+    static_assert(UE_ARRAY_COUNT(Items)==int32(ECitySupply::Beet)+1);
     return Items[int32(Kind)];
+}
+
+static ECitySupply FoodKind(int32 I)
+{
+    check(I>=0 && I<FCitySupplyInfo::FoodSlots);
+    return I<FCitySupplyInfo::Rations ? ECitySupply(I) :
+        ECitySupply(int32(ECitySupply::Carrot)+I-FCitySupplyInfo::Rations);
+}
+
+const FCitySupplyInfo& FCitySupplyInfo::Food(int32 I)
+{
+    return Get(FoodKind(I));
+}
+
+const FCitySupplyInfo* FCitySupplyInfo::FindFood(FName Id, ECitySupply* OutKind)
+{
+    for (int32 I=0; I<FoodSlots; ++I)
+    {
+        const auto& Info=Food(I);
+        if (Info.Id!=Id) continue;
+        if (OutKind) *OutKind=FoodKind(I);
+        return &Info;
+    }
+    return nullptr;
 }
 
 struct FCitySupplyScene
@@ -407,7 +436,9 @@ bool UCitySupplies::Focus(AFarmPlayerController& Player,FString& Prompt,bool Tak
     Prompt=Owned?FString::Printf(TEXT("%s already owned"),Info.Label):
         FString::Printf(TEXT("Pick up %s  x%d"),Info.Label,Display->Count);
     if (!Take) return true;
-    const int32 Accepted=Kit->Loot(Info.Id,Display->Count);
+    const bool Hand=Info.Restore>0;
+    const int32 Accepted=Hand ? (Kit->TakeInHand(Info.Id,Display->Count)?Display->Count:0)
+                             : Kit->Loot(Info.Id,Display->Count);
     if (Accepted>0)
     {
         Display->Count-=Accepted;
@@ -416,6 +447,7 @@ bool UCitySupplies::Focus(AFarmPlayerController& Player,FString& Prompt,bool Tak
         Kit->PlayPickup();
         Prompt=FString::Printf(TEXT("%s  +%d"),Info.Label,Accepted);
     }
+    else if (Hand) Prompt=TEXT("Hands full   /   1 Use   2 Pack");
     else if (!Owned) Prompt=Display->Kind==ECitySupply::Medkit ? TEXT("Medkit pouch full") : TEXT("Pack or ammo reserve full");
     if (Player.Terminal) Player.Terminal->Notify(Prompt);
     return true;

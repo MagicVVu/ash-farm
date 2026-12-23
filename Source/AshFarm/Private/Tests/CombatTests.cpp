@@ -81,6 +81,8 @@ bool FExpeditionFieldKit::RunTest(const FString& Parameters)
 
     TestEqual(TEXT("Knife at spawn"), Kit->GetWeapon(), EFieldWeapon::Knife);
     TestFalse(TEXT("Cannot equip locked launcher"), Kit->Equip(EFieldWeapon::Launcher));
+    TestTrue(TEXT("Start with empty hands"),Kit->IsHolstered() && !Kit->Fire());
+    TestTrue(TEXT("Draw first slot"),Kit->PressSlot(0));
     TestTrue(TEXT("Swing"), Kit->Fire());
     TestFalse(TEXT("No repeated damage within a single swing"), Kit->Fire());
     Advance(.5f);
@@ -104,6 +106,7 @@ bool FExpeditionFieldKit::RunTest(const FString& Parameters)
     IFarmInteractable::Execute_OnFarmInteracted(Cache,PC);
     TestTrue(TEXT("Pickup survives during cooldown"), !Cache->bCollected && Cache->RestockRemaining()>0.f);
     TestEqual(TEXT("One grant per cooldown"), Kit->GetAmmo(), 60);
+    TestTrue(TEXT("Draw second slot"),Kit->PressSlot(1));
     TestEqual(TEXT("Carbine ready"), Kit->GetWeapon(), EFieldWeapon::Rifle);
     TestTrue(TEXT("All secondary slots unlocked"), Kit->Owns(EFieldWeapon::Launcher) && Kit->Owns(EFieldWeapon::Laser));
     TestTrue(TEXT("Single round"), Kit->Fire());
@@ -119,7 +122,7 @@ bool FExpeditionFieldKit::RunTest(const FString& Parameters)
     Advance(1.5f);
     TestTrue(TEXT("Completed reload conserves rounds"), Kit->GetMagazine()==30 && Kit->GetReserve()==29);
     TestEqual(TEXT("Bounded ammo pickups"), Kit->Loot(TEXT("Ammo_556"),999), 241);
-    TestEqual(TEXT("No ammo duplicates in cargo"), Kit->GetCarryQuantity(TEXT("Ammo_556")), 0);
+    TestEqual(TEXT("Pack reports loaded and spare rounds"), Kit->GetCarryQuantity(TEXT("Ammo_556")), 300);
 
     Kit->Equip(EFieldWeapon::Laser);
     for (int32 I=0; I<12; ++I)
@@ -162,7 +165,8 @@ bool FExpeditionFieldKit::RunTest(const FString& Parameters)
     Advance(2.3f);
     TestTrue(TEXT("Consume one medkit"), Kit->UseMedkit());
     TestTrue(TEXT("Partial heal"), Kit->GetMedkits()==1 && Kit->GetHealth()==75.f);
-    TestEqual(TEXT("Carry salvaged wood"), Kit->Loot(TEXT("Wood"),7),7);
+    const int32 InitialMaterials = Kit->GetCarryQuantity(TEXT("Materials"));
+    TestEqual(TEXT("Carry building materials"), Kit->Loot(TEXT("Materials"),7),7);
     TestTrue(TEXT("Spend a round before recovery"), Kit->Equip(EFieldWeapon::Rifle) && Kit->Fire());
     Advance(.13f);
     TestTrue(TEXT("Launch before knockdown"), Kit->Equip(EFieldWeapon::Launcher) && Kit->Fire());
@@ -187,7 +191,7 @@ bool FExpeditionFieldKit::RunTest(const FString& Parameters)
     TestTrue(TEXT("Launcher fully supplied"), Kit->GetMagazine()==1 && Kit->GetReserve()==9);
     TestEqual(TEXT("No surplus rockets"), Kit->Loot(TEXT("Ammo_Rocket"),1),0);
     TestEqual(TEXT("No free medkits"), Kit->GetMedkits(),1);
-    TestEqual(TEXT("Cargo preserved"), Kit->GetCarryQuantity(TEXT("Wood")),7);
+    TestEqual(TEXT("Cargo preserved"), Kit->GetCarryQuantity(TEXT("Materials")),InitialMaterials+7);
     TestTrue(TEXT("Armory cooldown retained"), Cache->RestockRemaining()>0.f);
     TestTrue(TEXT("Stowed rifle fully supplied"), Kit->Equip(EFieldWeapon::Rifle)
         && Kit->GetMagazine()==30 && Kit->GetReserve()==270);
@@ -233,6 +237,7 @@ bool FExpeditionLockedRecovery::RunTest(const FString& Parameters)
         || Kit->Owns(EFieldWeapon::Laser));
     TestEqual(TEXT("Unowned rifle ammo preserved"), Kit->GetAmmo(),7);
     TestEqual(TEXT("Acquire launcher after recovery"), Kit->Loot(TEXT("Weapon_Launcher"),1),1);
+    TestTrue(TEXT("First gun fills empty slot B"),Kit->PressSlot(1));
     TestTrue(TEXT("Unowned launcher received no ammo"), Kit->GetWeapon()==EFieldWeapon::Launcher
         && Kit->GetMagazine()==0 && Kit->GetReserve()==0);
     return true;

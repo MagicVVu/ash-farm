@@ -94,7 +94,8 @@ public:
     UFUNCTION(BlueprintPure, Category = "种植床|土壤", meta = (DisplayName = "获取剩余湿度容量"))
     float GetRemainingMoistureCapacity() const;
 
-    UFUNCTION(BlueprintCallable, Category = "种植床|土壤", meta = (DisplayName = "给种植床加水"))
+    // Only for rinsing empty soil. This cannot advance a crop or prepay its first watering.
+    UFUNCTION(BlueprintCallable, Category = "种植床|土壤", meta = (DisplayName = "冲洗空床"))
     float ApplyWater(float Amount);
 
     UFUNCTION(BlueprintPure, Category = "种植床|土壤", meta = (DisplayName = "获取土壤生长倍率"))
@@ -129,6 +130,18 @@ public:
     bool PlantSeed(FName RowName);
     void PlantEstateCrop(FName RowName);
 
+    UFUNCTION(BlueprintPure, Category = "种植床|作物")
+    int32 GetWaterings() const { return Waterings; }
+
+    UFUNCTION(BlueprintPure, Category = "种植床|作物")
+    bool NeedsWater() const;
+
+    UFUNCTION(BlueprintCallable, Category = "种植床|作物")
+    bool WaterFromPack();
+
+    UFUNCTION(BlueprintCallable, Category = "种植床|作物")
+    bool HarvestToHand();
+
     UFUNCTION(BlueprintCallable, Category = "种植床|作物", meta = (DisplayName = "收获并交付整批产物"))
     bool Harvest(UObject* Receiver);
 
@@ -138,10 +151,10 @@ public:
     UFUNCTION(CallInEditor, Category = "种植床|仓库", meta = (DisplayName = "收获至农场仓库"))
     void DebugHarvestToWarehouse();
 
-    UFUNCTION(BlueprintPure, Category = "种植床|作物", meta = (DisplayName = "获取作物环境"))
-    FPlantEnvironment GetPlantEnvironment() const;
-
     void AdvancePlantGrowth(float DeltaSeconds);
+#if WITH_DEV_AUTOMATION_TESTS
+    void DebugMatureCrop();
+#endif
 
     UPROPERTY(EditInstanceOnly, Category = "种植床|M03测试", meta = (DisplayName = "收获测试接收器", MustImplement = "/Script/AshFarm.PlantHarvestReceiver"))
     TObjectPtr<AActor> DebugHarvestReceiver;
@@ -187,8 +200,9 @@ private:
     static int32 TotalCount;
     bool bCountedInPlay = false;
     bool bCropOperationInProgress = false;
+    int32 Waterings = 0;
     int32 DisplayedCropStage = INDEX_NONE;
     void UpdateCropVisual();
-    bool StartCrop(FName RowName, bool bFromStock);
+    bool StartCrop(FName RowName, bool bFromStock, bool bStarter = false);
     bool CanRunCropOperation() const;
 };

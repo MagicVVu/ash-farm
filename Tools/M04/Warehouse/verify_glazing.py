@@ -60,6 +60,7 @@ def exercise():
     end = unreal.GameplayStatics.get_time_seconds(world) + .8
     yield from until(lambda: unreal.GameplayStatics.get_time_seconds(world) >= end, "finish pickup")
     check("armory supplies carbine", kit.has_rifle(), True)
+    check("assign carbine to B", kit.assign_slot(1, unreal.FieldWeapon.RIFLE), True)
     check("pickup never fires", kit.get_shot_serial(), 0)
     yield from input_action(pc, "FarmGear2")
     check("carbine equipped", kit.get_weapon_name(), "Carbine")
@@ -206,7 +207,8 @@ def exercise():
     yield from pose(sky, roof)
     yield from photo("Clerestory")
     expect("clerestory", windows.strike(vec(*sky), vec(*roof) + vec(0, -5, -12), pawn, True))
-    yield from input_action(pc, "FarmGear3")
+    check("assign launcher to A", kit.assign_slot(0, unreal.FieldWeapon.LAUNCHER), True)
+    yield from input_action(pc, "FarmGear1")
     yield from frames(30)
     yield from attack("inset skylight", "Rocket launcher")
     expect("rocket through outer roof skin", windows.broken_count(), 5)
@@ -232,7 +234,8 @@ def exercise():
 
     # A beam fired at the new eastern building must hit a single light.
     target, neighbor = (-1080, 3147.5, 736.5), (-1080, 3302.5, 736.5)
-    yield from input_action(pc, "FarmGear4")
+    check("assign laser to A", kit.assign_slot(0, unreal.FieldWeapon.LASER), True)
+    yield from input_action(pc, "FarmGear1")
     yield from pose((-1430, 3147.5, 735), target)
     before = windows.broken_count()
     expect("east light ready", probe(target))

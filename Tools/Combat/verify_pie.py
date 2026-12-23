@@ -47,7 +47,7 @@ def exercise():
                 break
         else:
             raise AssertionError('No clear view of '+target.get_actor_label())
-        yield from input_action(pc,'FarmSelect' if kit.get_weapon()==unreal.FieldWeapon.KNIFE else 'FarmInteract')
+        yield from input_action(pc,'FarmInteract')
 
     caches=[a for a in actors(world,unreal.ExpeditionCache) if a.get_actor_label().startswith('CombatCache_')]
     ok('three expedition caches',len(caches)>=3)
@@ -56,11 +56,18 @@ def exercise():
     ok('pawn loadout',kit is not None)
     ok('starting health',kit.get_health()==100)
     ok('starting knife',kit.get_weapon()==unreal.FieldWeapon.KNIFE)
+    initial_water=kit.get_carry_quantity('Water')
+    initial_materials=kit.get_carry_quantity('Materials')
     yield from click_cache(cache)
-    ok('rifle equipped',kit.has_rifle())
+    ok('rifle unlocked',kit.has_rifle())
+    ok('water in hand',str(kit.get_held_item())=='Water' and kit.get_held_count()==5)
+    ok('store five bottles',kit.press_slot(1))
+    ok('water in pack',kit.get_carry_quantity('Water')==initial_water+5)
+    ok('materials in pack',kit.get_carry_quantity('Materials')==initial_materials+4)
+    ok('assign carbine',kit.assign_slot(1,unreal.FieldWeapon.RIFLE))
+    yield from input_action(pc,'FarmGear2')
+    ok('equip slot B',kit.get_weapon()==unreal.FieldWeapon.RIFLE)
     ok('city ammo loaded',kit.get_ammo()==30 and kit.get_magazine()==30)
-    ok('water in pack',kit.get_carry_quantity('Water')==5)
-    ok('wood in pack',kit.get_carry_quantity('Wood')==4)
     ok('carrot seeds in pack',kit.get_carry_quantity('Seed_Carrot')==2)
 
     armory=next(a for a in caches if 'FarmArmory' in a.get_actor_label())
@@ -69,8 +76,12 @@ def exercise():
     ok('all four weapons unlocked',all(kit.owns(slot) for slot in
         (unreal.FieldWeapon.KNIFE,unreal.FieldWeapon.RIFLE,unreal.FieldWeapon.LAUNCHER,unreal.FieldWeapon.LASER)))
     population=actors(world,unreal.BasinPopulation)[0]
-    ok('maw preview',population.preview_families([11]))
-    maw=next((a for a in actors(world,unreal.BasinAnimal) if str(a.get_species())=='Maw' and a.is_leader()),None)
+    # Use the surveyed South Yard Wash clan. The old Southern Pass route
+    # intersects the estate gate and the terrain check rejects its spawn.
+    clan=2660
+    ok('maw preview',population.preview_families([clan]))
+    maw=next((a for a in actors(world,unreal.BasinAnimal)
+              if a.get_clan_id()==clan and str(a.get_species())=='Maw' and a.is_leader()),None)
     ok('maw leader spawned',maw is not None)
     # UE can discard the Python wrapper as soon as the leader dies.
     # Check live actors before touching the reference after a rendered frame.

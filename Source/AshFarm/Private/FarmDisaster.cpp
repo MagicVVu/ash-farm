@@ -101,7 +101,7 @@ bool UDurabilityComponent::SetHealth(float Value, FName Reason, UAshFarmInventor
     // Inventory broadcasts synchronously. Listeners must see the final health and
     // charge together. A failed single-unit removal emits nothing, so revert silently.
     Assign(After);
-    if (RepairStock && RepairStock->RemoveResource(TEXT("Wood"), 1) != 1)
+    if (RepairStock && RepairStock->RemoveResource(TEXT("Materials"), 1) != 1)
     {
         Assign(Before);
         return false;
@@ -276,7 +276,7 @@ void UFarmDisasterSubsystem::EndDisaster()
     const FName Type = Active;
     const int32 Remaining = GetMinutesLeft();
     ClearEffects();
-    LastMessage = TEXT("Hazard over. Use timber for repairs.");
+    LastMessage = TEXT("Hazard over. Use materials for repairs.");
     FarmDisasters::Publish(this, FarmEvents::DisasterEnded(), Type, Remaining, 0);
     Changed.Broadcast();
 }
@@ -307,10 +307,10 @@ bool UFarmDisasterSubsystem::Repair(AActor* Target)
     const float After = FMath::Min(Health->GetDurability() + 40.f, 100.f);
     if (!Inventory || !Health->SetHealth(After, TEXT("Repair"), Inventory))
     {
-        LastMessage = TEXT("Repair requires 1 timber");
+        LastMessage = TEXT("Repair requires 1 material");
         return false;
     }
-    LastMessage = FString::Printf(TEXT("Used 1 timber. Durability restored to %.0f"), After);
+    LastMessage = FString::Printf(TEXT("Used 1 material. Durability restored to %.0f"), After);
     Changed.Broadcast();
     return true;
 }

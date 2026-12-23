@@ -34,7 +34,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FAshFarmStockChanged,
     FName, ResourceId, int32, NewQuantity, int32, Delta);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAshFarmCapacityChanged, int32, NewCapacity);
 
-/** One warehouse per game instance. All resources share the same capacity. */
+/** One warehouse per game instance. Building materials are carried independently of shelf space. */
 UCLASS(Config = Game, BlueprintType)
 class ASHFARM_API UAshFarmInventorySubsystem : public UGameInstanceSubsystem, public IPlantHarvestReceiver
 {
@@ -76,6 +76,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "仓库")
     int32 GetFreeCapacity() const { return Capacity - UsedCapacity; }
 
+    /** Includes the integer limit for the independent construction counter. */
+    int32 GetRoomFor(FName ResourceId) const;
+
     UFUNCTION(BlueprintCallable, Category = "仓库")
     bool SetCapacity(int32 NewCapacity);
 
@@ -106,7 +109,7 @@ private:
     int32 StartingSeedsPerType = 3;
 
     UPROPERTY(Config)
-    int32 StartingWood = 0;
+    int32 StartingMaterials = 0;
 
     UPROPERTY(Config)
     TSoftObjectPtr<UDataTable> PlantConfigTable;
@@ -123,7 +126,5 @@ private:
     int32 UsedCapacity = 0;
 
     void RegisterPlantResources();
-    // All-or-nothing trade uses the exact same stock mutation and warehouse events.
-    friend class UTradeSubsystem;
     void ApplyStockDelta(FName ResourceId, int32 Delta);
 };

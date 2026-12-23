@@ -6,6 +6,7 @@
 #include "EclipseBasin.h"
 #include "FarmGameMode.h"
 #include "FarmPlayerController.h"
+#include "ExpeditionLoadout.h"
 #include "GreylineRover.h"
 #include "AshFarmInventorySubsystem.h"
 #include "CombatSubsystem.h"
@@ -15,7 +16,6 @@
 #include "NightWatch.h"
 #include "FarmDisaster.h"
 #include "TradeStation.h"
-#include "TradeSubsystem.h"
 #include "EngineUtils.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
@@ -87,28 +87,6 @@ namespace
 }
 #endif
 
-bool AFarmLedger::PostBalanceDelta(int32 Delta)
-{
-    const int64 Next = static_cast<int64>(Balance) + Delta;
-    if (!Delta || Next < 0 || Next > MAX_int32) return false;
-    Balance = static_cast<int32>(Next);
-    return true;
-}
-
-bool AFarmLedger::TrySpend(int32 Cost)
-{
-    if (Cost<=0 || !PostBalanceDelta(-Cost)) return false;
-    Changed.Broadcast();
-    return true;
-}
-
-bool AFarmLedger::AddFunds(int32 Amount)
-{
-    if (Amount<=0 || !PostBalanceDelta(Amount)) return false;
-    Changed.Broadcast();
-    return true;
-}
-
 void AFarmGameMode::StartPlay()
 {
     auto* Session=Cast<UGreylineInstance>(GetGameInstance());
@@ -122,8 +100,6 @@ void AFarmGameMode::StartPlay()
     DaySeconds=FMath::Clamp(DaySeconds,1.f,86400.f);
     Super::StartPlay();
     auto* PC=GetWorld()->GetFirstPlayerController();
-    auto* Account=PC ? PC->GetPlayerState<AFarmLedger>() : nullptr;
-    if (Account) Account->AddFunds(StartingCredits);
     ATradeStation::InstallAtWarehouse(GetWorld());
     if (UGameplayStatics::GetCurrentLevelName(this,true) == TEXT("Main"))
     {
@@ -150,8 +126,6 @@ void AFarmGameMode::StartPlay()
             Local->RegisterRover(AGreylineRover::Install(GetWorld(),bEstate));
         }
     }
-    if (auto* Market=GetWorld()->GetSubsystem<UTradeSubsystem>())
-        Market->StartSeason(GetGameState<AFarmSeason>(),Account,Stock);
     if (auto* Hazards=GetWorld()->GetSubsystem<UFarmDisasterSubsystem>())
     {
         Hazards->Changed.AddUObject(this,&AFarmGameMode::Lighting);
@@ -349,6 +323,13 @@ void AFarmGameMode::Tick(float Delta)
     Super::Tick(Delta);
     auto* S=GetGameState<AFarmSeason>();
     if (!S || Rate==0 || !S->Result.IsNone() || Delta<=0) return;
+    // A winning crop can be in hand for several seconds. Finish on the first
+    // tick after the player stows or eats it, even between calendar minutes.
+    if (bAwaitingStow && !HasItemInHand())
+    {
+        Evaluate();
+        if (!S->Result.IsNone()) return;
+    }
     Remainder+=Delta*1440.0/DaySeconds;
     // At 1x, 100 ms moves the disk about 0.01 degrees. Avoid invalidating
     // cached shadows every frame. Minute boundaries and hazards update immediately.
@@ -399,13 +380,26 @@ void AFarmGameMode::Record(int32 Yield,int32 Builds,int32 Jobs)
     Evaluate();
 }
 
+bool AFarmGameMode::HasItemInHand() const
+{
+    const auto* PC=Cast<AFarmPlayerController>(GetWorld()->GetFirstPlayerController());
+    const auto* Kit=PC ? PC->GetExpeditionLoadout() : nullptr;
+    return Kit && Kit->GetHeldCount()>0;
+}
+
 void AFarmGameMode::Evaluate()
 {
     auto* S=GetGameState<AFarmSeason>();
     if (!S || !S->Result.IsNone()) return;
     S->Score=10*S->Harvested+50*S->Facilities+5*S->Jobs;
-    if (S->Day>Deadline) S->Result="Expired";
-    else if (S->Harvested>=TargetProduce && S->Facilities>=TargetFacilities) S->Result="Recovered";
+    // A harvest credited before midnight still counts if the last portion
+    // leaves the player's hand just after the deadline.
+    if (bAwaitingStow || (S->Day<=Deadline && S->Harvested>=TargetProduce && S->Facilities>=TargetFacilities))
+    {
+        bAwaitingStow=HasItemInHand();
+        if (!bAwaitingStow) S->Result="Recovered";
+    }
+    else if (S->Day>Deadline) S->Result="Expired";
     if (!S->Result.IsNone())
     {
         Rate=0;

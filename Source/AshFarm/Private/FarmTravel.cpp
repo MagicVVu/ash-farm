@@ -191,15 +191,16 @@ float AFarmPlayerController::GetJetpackCruiseMps() const
 
 void AFarmPlayerController::SelectGear(int32 Number)
 {
-    if (bKitMenu)
+    auto* Kit=GetExpeditionLoadout();
+    if (bKitMenu || (Kit && Kit->GetHeldCount()>0 && !bJetpackActive && !IsDriving()))
     {
-        if (Number>=1 && Number<=4) ChooseSlot(Number-1);
+        if (Number>=1 && Number<=2) ChooseSlot(Number-1);
         return;
     }
     if (!CanTravel()) return;
     if (!bJetpackActive)
     {
-        if (Number>=1 && Number<=4) ChooseSlot(Number-1);
+        if (Number>=1 && Number<=2) ChooseSlot(Number-1);
         return;
     }
     Number = FMath::Clamp(Number, 1, int32(UE_ARRAY_COUNT(FarmTravel::CruiseMps)));

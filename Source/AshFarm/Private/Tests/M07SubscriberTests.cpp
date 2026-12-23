@@ -32,8 +32,7 @@ bool FM07SubscriberTest::RunTest(const FString& Parameters)
         Bed->BedID = 17;
         Bed->PlantConfigTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/0_/Data/DT_Plants.DT_Plants"));
         if (!TestTrue(TEXT("Carrot planted before HUD opens"), Bed->PlantSeed(TEXT("Carrot")))) return false;
-        Bed->Moisture = 100.0f;
-        Bed->AdvancePlantGrowth(10000.0f);
+        Bed->DebugMatureCrop();
 
         AFarmEventHUD* HUD = World->SpawnActor<AFarmEventHUD>();
         if (!TestNotNull(TEXT("HUD"), HUD)) return false;
@@ -53,8 +52,7 @@ bool FM07SubscriberTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("Reopening obtains 35 from live well"), HUD->GetWaterText().Contains(TEXT("35")));
         TestTrue(TEXT("Harvest mature plant"), Bed->HarvestToWarehouse());
         TestTrue(TEXT("Plant second carrot"), Bed->PlantSeed(TEXT("Carrot")));
-        Bed->Moisture = 100.0f;
-        Bed->AdvancePlantGrowth(10000.0f);
+        Bed->DebugMatureCrop();
         TestEqual(TEXT("Second individual maturity received once"), HUD->GetEventCount(), 2);
         TestTrue(TEXT("Second maturity carries correct row"), HUD->GetMaturityText().Contains(TEXT("Carrot")));
         Pump->Destroy();
@@ -74,36 +72,36 @@ bool FM07SubscriberTest::RunTest(const FString& Parameters)
         Rule->RegisterComponent();
         TestEqual(TEXT("New rule starts without callbacks"), Rule->GetEventCount(), 0);
 
-        const FName Wood(TEXT("Wood"));
-        TestEqual(TEXT("Test starts with configured wood"), Stock->GetQuantity(Wood), 12);
-        Stock->RemoveResource(Wood, 7);
+        const FName Materials(TEXT("Materials"));
+        TestEqual(TEXT("Test starts with configured materials"), Stock->GetQuantity(Materials), 12);
+        Stock->RemoveResource(Materials, 7);
         TestEqual(TEXT("Entering <=5 starts exactly one warning"), Rule->GetEventCount(), 1);
         TestEqual(TEXT("Timer defers reminder"), Rule->GetReminderCount(), 0);
-        Stock->AddResource(Wood, 2);
+        Stock->AddResource(Materials, 2);
         auto WaitForReminder = [&Fixture]()
         {
             for (int32 Frame = 0; Frame < 8; ++Frame) Fixture.TickTestWorld(0.2f);
         };
         WaitForReminder();
         TestEqual(TEXT("Recovery before deadline suppresses reminder"), Rule->GetReminderCount(), 0);
-        Stock->RemoveResource(Wood, 2);
+        Stock->RemoveResource(Materials, 2);
         TestEqual(TEXT("Second low crossing received"), Rule->GetEventCount(), 2);
         WaitForReminder();
         TestEqual(TEXT("Persistent shortage produces one reminder"), Rule->GetReminderCount(), 1);
         WaitForReminder();
         TestEqual(TEXT("One-shot timer never repeats"), Rule->GetReminderCount(), 1);
 
-        // Recovering wood must leave a simultaneous carrot-seed reminder intact.
+        // Recovering materials must leave a simultaneous carrot-seed reminder intact.
         const FName Seed(TEXT("Seed_Carrot"));
         Stock->AddResource(Seed, 1);
-        Stock->AddResource(Wood, 2);
-        Stock->RemoveResource(Wood, 2);
+        Stock->AddResource(Materials, 2);
+        Stock->RemoveResource(Materials, 2);
         Stock->RemoveResource(Seed, 1);
-        Stock->AddResource(Wood, 2);
+        Stock->AddResource(Materials, 2);
         WaitForReminder();
         TestEqual(TEXT("Independent shortages counted separately"), Rule->GetEventCount(), 4);
-        TestEqual(TEXT("Only the seed reminder survives wood recovery"), Rule->GetReminderCount(), 2);
-        Stock->RemoveResource(Wood, 2);
+        TestEqual(TEXT("Only the seed reminder survives materials recovery"), Rule->GetReminderCount(), 2);
+        Stock->RemoveResource(Materials, 2);
         if (Session == 0)
         {
             UFarmEventChannel* LowChannel = Bus->GetChannel(FarmEvents::StockLow());
@@ -119,8 +117,8 @@ bool FM07SubscriberTest::RunTest(const FString& Parameters)
             ReplacementOwner->AddInstanceComponent(Rule);
             Rule->RegisterComponent();
             TestEqual(TEXT("Replacement has no previous-world reminders"), Rule->GetReminderCount(), 0);
-            Stock->AddResource(Wood, 2);
-            Stock->RemoveResource(Wood, 2);
+            Stock->AddResource(Materials, 2);
+            Stock->RemoveResource(Materials, 2);
             TestEqual(TEXT("Replacement receives new crossing once"), Rule->GetEventCount(), 1);
         }
         // Tear down with the last callback still pending.

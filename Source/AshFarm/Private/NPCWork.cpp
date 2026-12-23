@@ -4,12 +4,10 @@
 #include "Camera/CameraTypes.h"
 #include "PlantBed.h"
 #include "PlantBase.h"
-#include "HandPump.h"
 #include "FarmGameMode.h"
 #include "FarmDisaster.h"
 #include "FarmBuildingSubsystem.h"
 #include "GreenhouseCoverComponent.h"
-#include "EngineUtils.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -22,9 +20,8 @@
 bool APlantBed::AcceptsWork(FName K) const
 {
     if (K=="Repair") return GetDurability()<100.f;
-    if (!IsOperational()) return false;
-    if (K=="Irrigate") return GetRemainingMoistureCapacity()>KINDA_SMALL_NUMBER;
-    if (K=="Upgrade") return !FindComponentByClass<UGreenhouseCoverComponent>();
+    if (K=="Irrigate") return NeedsWater();
+    if (K=="Upgrade") return IsOperational() && !FindComponentByClass<UGreenhouseCoverComponent>();
     if (K=="Collect") return CurrentPlant && CurrentPlant->IsMature();
     return !CurrentPlant && (K=="Carrot" || K=="Cabbage" || ASeedLab::Unlocked(GetWorld(),K));
 }
@@ -85,7 +82,7 @@ void AFieldWorker::Animate(float Delta)
 {
     if (Rest.IsEmpty()) return;
     const float Speed=GetVelocity().Size2D();
-    const bool Working=Work->Phase=="Work" || Work->Phase=="Fill";
+    const bool Working=Work->Phase=="Work";
     if (bAtRestPose && !Working && Speed<.01f) return;
     Cycle+=Delta*Speed/22.f;
     Walking=FMath::FInterpTo(Walking,FMath::Min(1.f,Speed/160.f),Delta,10);
@@ -163,7 +160,6 @@ void UFieldWork::Release()
 {
     auto* Pawn=CastChecked<AFieldWorker>(GetOwner());
     Job=0;
-    Pump.Reset();
     Elapsed=0;
     Phase="Idle";
     if (auto* AI=Cast<AFieldAI>(Pawn->GetController()))
@@ -197,23 +193,23 @@ void UFieldWork::Step(float Delta)
     auto* Bed=Order->Bed.Get();
     const FName Kind=Order->Kind;
     const bool Construction=Kind=="Shelter";
-    if (!Construction && (!Bed || !Bed->AcceptsWork(Kind) || (Kind=="Collect" && Order->Crop.Get()!=Bed->CurrentPlant)))
+    if (!Construction && (!Bed || !Bed->AcceptsWork(Kind) ||
+        ((Kind=="Collect" || Kind=="Irrigate") && Order->Crop.Get()!=Bed->CurrentPlant) ||
+        (Kind=="Irrigate" && Order->Waterings!=Bed->GetWaterings())))
     {
         D->Finish(Job,TEXT("Target changed or unavailable"));
         return;
     }
-    if (Phase=="ToPump" || Phase=="ToSite")
+    if (Phase=="ToSite")
     {
-        const bool Fetch=Phase=="ToPump";
-        if (Fetch && !Pump.IsValid()) { D->Finish(Job,TEXT("Water source lost")); return; }
         if (FVector::Dist2D(Pawn->GetActorLocation(),Goal)<48)
         {
             if (AI) AI->StopMovement();
-            const auto Center=Fetch?Pump->GetActorLocation():Order->Site;
+            const auto Center=Order->Site;
             Pawn->SetActorRotation(FRotator(0,(Center-Pawn->GetActorLocation()).Rotation().Yaw,0));
-            Phase=Fetch?"Fill":"Work";
+            Phase="Work";
             Elapsed=0;
-            Duration=Fetch?1.1f:Construction?5.f:2.f;
+            Duration=Construction?5.f:2.f;
             D->Signal();
         }
         else if ((Stopped && Elapsed>.7f) || Elapsed>65) D->Finish(Job,TEXT("Path blocked"));
@@ -222,28 +218,6 @@ void UFieldWork::Step(float Delta)
     if (Elapsed<Duration)
     {
         if (int32(Elapsed*4)!=int32((Elapsed-Delta)*4)) D->Signal();
-        return;
-    }
-    if (Phase=="Fill")
-    {
-        if (!Pump.IsValid() || Pump->GetDurability()<=0 || Pawn->GetDistanceTo(Pump.Get())>245)
-        {
-            D->Finish(Job,TEXT("Water unavailable"));
-            return;
-        }
-        // Pump transfer publishes synchronously. Lock this order against reentrant cancellation.
-        const int32 TransferId=Job;
-        const float Wanted=FMath::Min(25.f,Bed->GetRemainingMoistureCapacity());
-        const FVector Destination=Order->Site;
-        Order->bSettling=true;
-        if (Pump->GetCurrentWater()<=0) Pump->PressPump();
-        if (Pump.IsValid()) Carried+=Pump->TakeWater(Wanted);
-        Order=D->Find(TransferId);
-        if (!Order) return;
-        Order->bSettling=false;
-        if (Carried<=0) { D->Finish(Job,TEXT("Could not draw water")); return; }
-        if (!Move(Destination,Farmstead::WorkingExtent(Bed),"ToSite")) D->Finish(Job,TEXT("Field unreachable"));
-        D->Signal();
         return;
     }
     if (FVector::Dist2D(Pawn->GetActorLocation(),Goal)>80 ||
@@ -264,20 +238,17 @@ void UFieldWork::Step(float Delta)
     }
     else if (Kind=="Upgrade") Ok=Buildings && Buildings->InstallGreenhouse(Bed);
     else if (Kind=="Collect") Ok=Bed->HarvestToWarehouse();
-    else if (Kind=="Irrigate")
-    {
-        const float Used=Bed->ApplyWater(Carried);
-        Carried=FMath::Max(0.f,Carried-Used);
-        Ok=Used>0;
-    }
+    // The player explicitly requested this bottle. Commit only on arrival,
+    // after checking the original crop still needs water. Cancellation is free.
+    else if (Kind=="Irrigate") Ok=Bed->WaterFromPack();
     else Ok=Bed->PlantSeed(Kind);
-    D->Finish(Job,Ok?TEXT("Complete"):TEXT("Check stock, seeds or site"),Ok);
+    D->Finish(Job,Ok?TEXT("Complete"):Kind=="Irrigate"?TEXT("Pack a bottle of water"):TEXT("Check stock, seeds or site"),Ok);
 }
 
 FString UFarmDispatch::Title(FName K)
 {
     if (K=="Repair") return TEXT("Repair");
-    if (K=="Irrigate") return TEXT("Water");
+    if (K=="Irrigate") return TEXT("Water (-1 bottle)");
     if (K=="Collect") return TEXT("Harvest");
     for (const auto& Crop:ASeedLab::Crops)
         if (K==Crop.Row) return FString(TEXT("Sow "))+Crop.Name;
@@ -363,7 +334,11 @@ int32 UFarmDispatch::Submit(FName Kind,APlantBed* Bed,FVector Site)
     O.Id=NextId++;
     O.Kind=Kind;
     O.Bed=Bed;
-    if (Bed) O.Crop=Bed->CurrentPlant;
+    if (Bed)
+    {
+        O.Crop=Bed->CurrentPlant;
+        O.Waterings=Bed->GetWaterings();
+    }
     O.Site=Site;
     int32 Id=O.Id;
     Last=FString::Printf(TEXT("#%02d   %s   /   Queued"),Id,*Title(Kind));
@@ -415,15 +390,8 @@ void UFarmDispatch::Schedule()
         O->Assigned=Worker;
         auto* Task=Worker->Work.Get();
         Task->Job=O->Id;
-        bool Started=false;
-        if (O->Kind=="Irrigate" && Task->Carried<=KINDA_SMALL_NUMBER)
-        {
-            for (TActorIterator<AHandPump> It(GetWorld());It;++It)
-                if (It->GetDurability()>0) { Task->Pump=*It; break; }
-            Started=Task->Pump.IsValid() && Task->Move(Task->Pump->GetActorLocation(),FVector(70,70,0),"ToPump");
-        }
-        else Started=Task->Move(O->Site,O->Kind=="Shelter"?FVector(170,170,0):Farmstead::WorkingExtent(O->Bed.Get()),"ToSite");
-        if (!Started) Finish(Task->Job,TEXT("No route or water source"));
+        const bool Started=Task->Move(O->Site,O->Kind=="Shelter"?FVector(170,170,0):Farmstead::WorkingExtent(O->Bed.Get()),"ToSite");
+        if (!Started) Finish(Task->Job,TEXT("No route to site"));
         else
         {
             Last=FString::Printf(TEXT("W-%02d    /    Took #%02d    %s"),Worker->Number,O->Id,*Title(O->Kind));

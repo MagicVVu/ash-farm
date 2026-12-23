@@ -82,40 +82,43 @@ def exercise():
         serial = kit.get_shot_serial()
         yield from input_action(pc, "FarmInteract")
         yield from frames(5)
+        if kit.get_held_count():
+            check(name + " holstered",kit.is_holstered(),True)
+            check(name + " in hand",kit.get_held_count(),row.get("count",1))
+            yield from input_action(pc,"FarmGear2")
         check(name + " collected", verify(), True)
         check(name + " removed", displayed(item), False)
         check(name + " no accidental shot", kit.get_shot_serial(), serial)
         yield from input_action(pc, "FarmInteract")
         check(name + " no duplicate", verify(), True)
 
+    opening_water=kit.get_carry_quantity("Water")
     market = nearest("Rice", "Market", 1)
     for i, room in enumerate(("Purifier", "Dorm", "Market", "Kitchen", "Market")):
         name = FOOD[i].removeprefix("Food_")
         row = nearest(name, room, 1)
-        yield from pick(row, name, lambda: kit.get_carry_quantity(FOOD[i]) == 1)
+        yield from pick(row, name, lambda: kit.get_carry_quantity(FOOD[i]) == (opening_water+1 if i==0 else 1))
     # Test the corresponding meter at its upper bound without depending on
     # how long streaming the five pickup locations took.
     for meter, item in (("thirst", "Water"), ("hunger", "Food_Apple")):
         set_reserve(meter, 100.)
         check("full " + meter + " disables slot", kit.can_consume_provision(item), False)
         check("full " + meter + " rejects serving", kit.consume_provision(item), False)
-        check("kept " + item, kit.get_carry_quantity(item), 1)
+        check("kept " + item, kit.get_carry_quantity(item), opening_water+1 if item=="Water" else 1)
     set_reserve("thirst", 36.)
     set_reserve("hunger", 58.)
     check("drink at full HP", kit.get_health(), 100.)
     check("water slot enabled", kit.can_consume_provision("Water"), True)
     yield from input_action(pc, "FarmKit")
-    w, h = pc.get_viewport_size()
-    unit = min(1.35, w/850, h/495)
-    pc.set_mouse_location(round(w*.5 - 2*109*unit), round(h*.5 + 162*unit))
     yield from frames(6)
     photo("Provisions")
     food, water = kit.get_hunger(), kit.get_thirst()
-    yield from input_action(pc, "FarmSelect")
+    ui.command("TestClick_Water")
+    yield from input_action(pc,"FarmKit")
     # The world continues to run during the click.
     check("drink from kit", abs(kit.get_thirst() - water - 35.) < .3, True)
     check("water does not feed", abs(kit.get_hunger() - food) < .3, True)
-    check("consumes one", kit.get_carry_quantity("Water"), 0)
+    check("consumes one", kit.get_carry_quantity("Water"), opening_water)
     for i, value in enumerate((15, 20, 30, 40), 1):
         set_reserve("hunger", 30.)
         water = kit.get_thirst()
@@ -128,6 +131,7 @@ def exercise():
         if i == 1:
             check("injure before other meals", kit.take_hit(65., None), True)
     yield from pick(nearest("Rifle", "police"), "Carbine", kit.has_rifle)
+    check("Draw B carbine",kit.press_slot(1),True)
     ammo = nearest("Ammo556", "police")
     yield from pick(ammo, "Ammunition", lambda: kit.get_ammo() == ammo["count"])
     check("rounds in magazine", kit.get_magazine() > 0, True)
@@ -144,7 +148,7 @@ def exercise():
     check("upstairs stays collected", displayed(upper["xyz"]), False)
     yield from face(market)
     check("ground stays collected", displayed(market["xyz"]), False)
-    yield from pick(nearest("Water", " fire "), "FireStation", lambda: kit.get_carry_quantity("Water") == 1)
+    yield from pick(nearest("Water", " fire "), "FireStation", lambda: kit.get_carry_quantity("Water") == opening_water+1)
 
     # Both the lift and the shelf are in range. E follows the item prompt
     # only while aimed at the shelf, then reverts to the lift.
@@ -153,6 +157,7 @@ def exercise():
     photo("LiftShelf")
     check("shelf item", displayed(shelf["xyz"]), True)
     yield from input_action(pc, "FarmInteract")
+    yield from input_action(pc,"FarmGear2")
     check("shelf takes priority", kit.get_carry_quantity("Food_Bread"), 1)
     check("lift still closed", str(ui.get_page()), "None")
     yield from input_action(pc, "FarmInteract")
@@ -183,6 +188,7 @@ def exercise():
     check("partial box returned", displayed(box["xyz"]), True)
     photo("Remainder")
     leftover = before + box["count"] - 300
+    check("Draw rifle after pickup",kit.press_slot(1),True)
     if kit.get_magazine() < leftover + 1:
         check("top up magazine", kit.reload(), True)
         yield from until(lambda: not kit.is_reloading(), "reload")

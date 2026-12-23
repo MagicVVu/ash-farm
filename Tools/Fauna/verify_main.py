@@ -321,7 +321,7 @@ def exercise():
     manager, = actors(world,unreal.BasinPopulation)
     mode.speed(1)
     stock = actors(world,unreal.AshFarmWarehouse)[0].get_inventory()
-    money, before = pc.player_state.get_balance(), stock.get_used_capacity()
+    materials, before = stock.get_quantity("Materials"), stock.get_used_capacity()
     check("fresh world", sum(a.get_record_count() for a in census(world)), 0)
     yield from inspect_all(world, manager)
     yield from lenses(world, pc, manager, ui, mode)
@@ -357,7 +357,7 @@ def exercise():
             yield from frames()
             check("hazard cleared "+wave, all(str(a.get_behaviour())!=rest for a in ground),True)
     check("wild food isolated",stock.get_used_capacity(),before)
-    check("cash isolated",pc.player_state.get_balance(),money)
+    check("materials isolated",stock.get_quantity("Materials"),materials)
     yield from stop()
 
     world, pc, hud, mode = yield from start()

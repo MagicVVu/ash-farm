@@ -8,30 +8,6 @@
 class UPlantBase;
 class UStaticMesh;
 
-/** A snapshot of a bed's conditions. Ratios use the bed's own capacities. */
-USTRUCT(BlueprintType)
-struct ASHFARM_API FPlantEnvironment
-{
-    GENERATED_BODY()
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Plant")
-    float MoistureRatio = 0.5f;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Plant")
-    float AvailableWater = 50.0f;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Plant", meta=(ClampMin="0.0", ClampMax="1.0"))
-    float WaterUseMultiplier = 1.0f;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Plant")
-    float FertilityRatio = 0.5f;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Plant")
-    float SoilGrowthMultiplier = 1.0f;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Plant")
-    float Temperature = 20.0f;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Plant")
-    float Radiation = 0.0f;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Plant")
-    float Toxicity = 0.0f;
-};
-
 /** CSV/DataTable owns cultivar data; beds never switch on crop names. */
 USTRUCT(BlueprintType)
 struct ASHFARM_API FPlantConfig : public FTableRowBase
@@ -50,6 +26,7 @@ struct ASHFARM_API FPlantConfig : public FTableRowBase
     FName HarvestItemId;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plant", meta = (ClampMin = "1"))
     int32 HarvestAmount = 3;
+    // Retain the older columns for binary and CSV imports. Growth now depends on bottled water alone.
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plant", meta = (ClampMin = "0.01", ClampMax = "1.0"))
     float IdealMoistureRatio = 0.5f;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plant")

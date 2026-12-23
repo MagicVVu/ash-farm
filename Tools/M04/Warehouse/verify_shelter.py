@@ -69,10 +69,10 @@ def exercise():
 
         site,eye = choose_site()
         report["site_ue_cm"] = point(site)
-        wood = inventory.get_quantity("Wood")
+        materials = inventory.get_quantity("Materials")
         shelter = pc.build_at(site,"Shelter")
         check("controller built Shelter", shelter is not None, True)
-        check("wood spent", wood-inventory.get_quantity("Wood"), 4)
+        check("materials spent", materials-inventory.get_quantity("Materials"), 4)
         check("spawned class", shelter.get_class().get_path_name(),
               package+"BP_FieldShelter.BP_FieldShelter_C")
         component = shelter.get_editor_property("building_mesh")

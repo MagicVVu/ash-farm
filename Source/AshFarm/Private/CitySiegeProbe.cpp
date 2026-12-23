@@ -67,7 +67,7 @@ void ACitySiegeDirector::Probe(const FString& Mode)
         }
         return;
     }
-    const int32 Initial=Stock->GetQuantity(TEXT("Wood"));
+    const int32 Initial=Stock->GetQuantity(TEXT("Materials"));
     bool bOK=Unit->GetHealth()==1400 && Site->GetFloors()==3 && !Site->Pieces.IsEmpty();
     const auto& Part=Site->Pieces.Last();
     FTransform Before,Middle,After,Restored;
@@ -79,7 +79,7 @@ void ACitySiegeDirector::Probe(const FString& Mode)
     }
     Part.Batch->GetInstanceTransform(Part.Index,Middle);
     bOK&=Site->IsMoving() && Site->GetFloors()==2 && !Middle.Equals(Before);
-    bOK&=!Site->TryRepair(Stock) && Stock->GetQuantity(TEXT("Wood"))==Initial;
+    bOK&=!Site->TryRepair(Stock) && Stock->GetQuantity(TEXT("Materials"))==Initial;
     for (int32 I=0;I<158;++I)
     {
         Unit->Step(.1f,PC);
@@ -92,30 +92,30 @@ void ACitySiegeDirector::Probe(const FString& Mode)
     const int32 Capacity=Stock->GetCapacity();
     bOK&=Stock->SetCapacity(Stock->GetUsedCapacity());
     bOK&=UGameplayStatics::ApplyDamage(Unit,1800.f,PC,Player,nullptr)>0 && Unit->IsDead();
-    bOK&=!Unit->ApplyCombatHit(75.f,Player) && Site->Pending==4 && Stock->GetQuantity(TEXT("Wood"))==Initial;
+    bOK&=!Unit->ApplyCombatHit(75.f,Player) && Site->Pending==0 && Stock->GetQuantity(TEXT("Materials"))==Initial+4;
     bOK&=Stock->SetCapacity(Capacity);
-    Site->RecoverTimber();
-    Site->RecoverTimber();
-    bOK&=Stock->GetQuantity(TEXT("Wood"))+Site->Pending==Initial+4;
+    Site->RecoverMaterials();
+    Site->RecoverMaterials();
+    bOK&=Stock->GetQuantity(TEXT("Materials"))+Site->Pending==Initial+4;
     bOK&=!Site->TryRepair(nullptr);
-    const int32 Supply=Stock->GetQuantity(TEXT("Wood"));
+    const int32 Supply=Stock->GetQuantity(TEXT("Materials"));
     if (Supply>=6)
     {
-        const int32 Held=Stock->RemoveResource(TEXT("Wood"),Supply-5);
-        bOK&=!Site->TryRepair(Stock) && Stock->GetQuantity(TEXT("Wood"))==5 && !Site->IsMoving();
-        bOK&=Stock->AddResource(TEXT("Wood"),Held)==Held;
-        bOK&=Site->TryRepair(Stock) && Stock->GetQuantity(TEXT("Wood"))==Supply-6 && !Site->TryRepair(Stock);
+        const int32 Held=Stock->RemoveResource(TEXT("Materials"),Supply-5);
+        bOK&=!Site->TryRepair(Stock) && Stock->GetQuantity(TEXT("Materials"))==5 && !Site->IsMoving();
+        bOK&=Stock->AddResource(TEXT("Materials"),Held)==Held;
+        bOK&=Site->TryRepair(Stock) && Stock->GetQuantity(TEXT("Materials"))==Supply-6 && !Site->TryRepair(Stock);
         for (int32 I=0;I<50;++I) Site->Step(.1f);
         Part.Batch->GetInstanceTransform(Part.Index,Restored);
         bOK&=!Site->IsMoving() && Site->GetFloors()==3 && Site->GetRepairCost()==0
             && Site->Barrier->GetUnscaledBoxExtent().Z>500 && Restored.Equals(Before,.05);
     }
     else bOK=false;
-    const int32 Net=Stock->GetQuantity(TEXT("Wood"))-Initial;
-    if (Net>0) Stock->RemoveResource(TEXT("Wood"),Net);
-    if (Net<0) Stock->AddResource(TEXT("Wood"),-Net);
-    UE_LOG(LogTemp,Display,TEXT("CitySiege TEST %s  pieces=%d strikes=%d restored=%d timber=%d/%d"),
-        bOK?TEXT("PASS"):TEXT("FAIL"),Site->Pieces.Num(),Unit->Strikes,Site->GetFloors(),Stock->GetQuantity(TEXT("Wood")),Initial);
+    const int32 Net=Stock->GetQuantity(TEXT("Materials"))-Initial;
+    if (Net>0) Stock->RemoveResource(TEXT("Materials"),Net);
+    if (Net<0) Stock->AddResource(TEXT("Materials"),-Net);
+    UE_LOG(LogTemp,Display,TEXT("CitySiege TEST %s  pieces=%d strikes=%d restored=%d materials=%d/%d"),
+        bOK?TEXT("PASS"):TEXT("FAIL"),Site->Pieces.Num(),Unit->Strikes,Site->GetFloors(),Stock->GetQuantity(TEXT("Materials")),Initial);
     Titans.Remove(Unit);
     Relays.Remove(Site);
     Unit->Destroy();

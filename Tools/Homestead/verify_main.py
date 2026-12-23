@@ -116,6 +116,7 @@ def exercise():
         yield from shot(ui,page+"UI")
         if page=="Annex":
             beds[0].set_editor_property("debug_growth_seconds",10000)
+            check("last watering", beds[0].water_from_pack(), True)
             beds[0].debug_advance_growth()
             stock.set_capacity(stock.get_used_capacity()+2)
             ui.command("TestClick_ReceiveAll")
@@ -126,10 +127,10 @@ def exercise():
             ui.command("TestClick_ReceiveAll")
             check("no duplication",stock.get_quantity("Crop_Carrot"),3)
             ui.command("TestClick_FitBay")
-            check("fit first bay",[stock.get_capacity(),stock.get_quantity("Wood")],[150,8])
+            check("fit first bay",[stock.get_capacity(),stock.get_quantity("Materials")],[150,8])
             ui.command("TestClick_FitBay")
             ui.command("FitBay")
-            check("two bay limit",[stock.get_capacity(),stock.get_quantity("Wood")],[200,2])
+            check("two bay limit",[stock.get_capacity(),stock.get_quantity("Materials")],[200,2])
         else:
             lamps=[l.get_component_by_class(unreal.PointLightComponent)
                    for l in actors(world,unreal.PointLight) if l.actor_has_tag("DwellingLamp")]
