@@ -1,4 +1,5 @@
 #include "FarmTerminal.h"
+#include "ItemFoley.h"
 #include "CityStoreys.h"
 #include "FarmGate.h"
 #include "Farmstead.h"
@@ -196,7 +197,7 @@ void UFarmTerminal::RepairFacility(AActor* Facility)
 {
     auto* Hazards=GetWorld()->GetSubsystem<UFarmDisasterSubsystem>();
     if (!Hazards || !IsValid(Facility)) { Notify(TEXT("Repair target unavailable")); return; }
-    Hazards->Repair(Facility);
+    if (Hazards->Repair(Facility)) ItemFoley::Use(this,"Materials");
     Notify(Hazards->GetLastMessage());
 }
 
@@ -467,7 +468,12 @@ void UFarmTerminal::Command(FName A)
             if (A=="FitBay")
             {
                 if (Stock->GetInstalledBays()>=Stock->MaxBays) Notify(TEXT("All racks online"));
-                else Notify(Stock->FitBay()?TEXT("Rack linked to storage"):TEXT("Need more materials or storage at maximum"));
+                else if (Stock->FitBay())
+                {
+                    ItemFoley::Use(this,"Materials");
+                    Notify(TEXT("Rack linked to storage"));
+                }
+                else Notify(TEXT("Need more materials or storage at maximum"));
                 return;
             }
             if (A=="ReceiveAll")
@@ -476,7 +482,7 @@ void UFarmTerminal::Command(FName A)
                 int32 Count=0;
                 for (auto* Ready:Beds)
                 {
-                    if (IsValid(Ready) && Ready->HarvestToWarehouse()) ++Count;
+                    if (IsValid(Ready) && ItemFoley::Harvest(Ready,Count==0)) ++Count;
                     if (Page!="Annex") return; // The last harvest can settle the season.
                 }
                 Notify(FString::Printf(TEXT("Stored %d beds    /    Skipped %d beds"),Count,Beds.Num()-Count));
@@ -659,15 +665,15 @@ void UFarmTerminal::Command(FName A)
     else if (A=="Upgrade") Notify(PC->UpgradeSelectedBed()?TEXT("Greenhouse installed"):TEXT("Select a basic bed and bring 3 materials"));
     else if (A=="Press" && Pump)
     {
-        const float Added=Pump->PressPump();
+        const float Added=ItemFoley::Pump(Pump);
         Notify(Added>0?FString::Printf(TEXT("Water reserve    +%.0f"),Added):FString(Pump->GetDurability()<=0?TEXT("Well broken"):TEXT("Well full")));
     }
     else if (A=="Collect" && Bed) Notify(Bed->HarvestToHand()?TEXT("Harvest in hand    /    1 Eat    2 Pack"):TEXT("Check ripeness and free your hand"));
-    else if ((A=="Carrot" || A=="Cabbage" || ASeedLab::Unlocked(GetWorld(),A)) && Bed) Notify(Bed->PlantSeed(A)?TEXT("Seeds planted"):TEXT("Check seed stock and bed"));
+    else if ((A=="Carrot" || A=="Cabbage" || ASeedLab::Unlocked(GetWorld(),A)) && Bed) Notify(ItemFoley::Sow(Bed,A)?TEXT("Seeds planted"):TEXT("Check seed stock and bed"));
     else if (A=="Irrigate" && Bed)
     {
         const bool Due=Bed->NeedsWater();
-        Notify(Bed->WaterFromPack()?TEXT("Watered this bed    /    1 bottle used"):
+        Notify(ItemFoley::Irrigate(Bed)?TEXT("Watered this bed    /    1 bottle used"):
             Due?TEXT("Pack a bottle of water first"):TEXT("No water needed yet"));
     }
 }

@@ -1,5 +1,7 @@
 #include "EclipseBasin.h"
 #include "AshFarmAudio.h"
+#include "AshFarmFoley.h"
+#include "ItemFoley.h"
 #include "CalderaLayout.h"
 #include "ExpeditionLoadout.h"
 #include "AshFarmInventorySubsystem.h"
@@ -317,6 +319,7 @@ bool AEclipseBasin::Interact(AFarmPlayerController* Player)
         case ESite::EastLog:
         {
             const int32 I=Site==ESite::EastLog;
+            if (!Read[I]) UAshFarmFoley::Play(this,"PickPaper",.66f);
             Read[I]=true;
             Note(I?TEXT("EAST HALL   /   Mirror Moths hatch by the filters 53 m north.\nThe Warden bears the same eyespots.\nPulse decoded   /   Counter window +2 s")
                   :TEXT("WEST HALL   /   Dawn came twice as the last seed truck crossed.\nOnly Rustwing nests remain on the ridge 62 m south.\nPulse decoded   /   Counter window +2 s"),8);
@@ -474,7 +477,7 @@ void AEclipseBasin::Collect()
         return;
     }
     Phase=EEclipsePhase::Claimed;
-    Stock->AddResource("Water",3);
+    if (Stock->AddResource("Water",3)>0) ItemFoley::Pick(this,"Water");
     Note(TEXT("3 clean water stored   /   Source sealed for the season"));
 }
 

@@ -1,4 +1,5 @@
 #include "NightWatch.h"
+#include "AshFarmFoley.h"
 #include "CityInfected.h"
 #include "FarmPlayerController.h"
 #include "FarmGlazing.h"
@@ -8,9 +9,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
-#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
-#include "Sound/SoundBase.h"
 
 namespace WatchArt
 {
@@ -112,8 +111,6 @@ void AWatchGun::Assemble(bool Beam,bool Preview)
     Searchlight->SetCastShadows(false);
     Searchlight->SetVisibility(false);
     Searchlight->RegisterComponent();
-    Sound=LoadObject<USoundBase>(nullptr,Beam ? TEXT("/Game/0_/Combat/Arsenal/S_Laser.S_Laser") :
-        TEXT("/Game/0_/Combat/Arsenal/S_Rifle.S_Rifle"));
 }
 
 void AWatchGun::SetIndicator(bool Ready)
@@ -202,10 +199,8 @@ void AWatchGun::Track(float Dt,const TArray<TObjectPtr<ACityInfected>>& Horde)
     Ray->SetWorldLocationAndRotation((Start+End)*.5,FRotationMatrix::MakeFromZ(End-Start).Rotator());
     Ray->SetWorldScale3D(FVector(Glow*.36,Glow*.36,(End-Start).Size()*.01));
     Ray->SetHiddenInGame(false);
-    const auto* PC=GetWorld()->GetFirstPlayerController();
-    const double Distance=PC && PC->GetPawn() ? FVector::Dist(P,PC->GetPawn()->GetActorLocation()) : MAX_dbl;
-    if (Sound && Distance<5500.)
-        UGameplayStatics::PlaySoundAtLocation(this,Sound,Start,float(.42*(1.-Distance/5500.)),Shots%2?1.03f:.97f);
+    UAshFarmFoley::At(this, bLaser ? TEXT("TurretBeam") : TEXT("TurretFire"), Start,
+                      bLaser ? .34f : .24f, Shots%2 ? 1.03f : .97f);
 }
 
 void AWatchGun::OnFarmInteracted_Implementation(APlayerController* Controller)

@@ -1,4 +1,6 @@
 #include "SeedLab.h"
+#include "AshFarmFoley.h"
+#include "ItemFoley.h"
 #include "AshFarmInventorySubsystem.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -72,12 +74,14 @@ FString ASeedLab::Act(APlayerController* PC,FName Action)
         if (State==ERecoveryStage::Field)
         {
             State=ERecoveryStage::Carried;
+            UAshFarmFoley::Play(this,"PickSample",.63f,.93f+.07f*I);
             if (Lab->Markers[I].IsValid()) Lab->Markers[I]->SetActorHiddenInGame(true);
             return TEXT("Sample bagged. Take it to the lab south of the fields.");
         }
         if (State==ERecoveryStage::Carried)
         {
             State=ERecoveryStage::Submitted;
+            UAshFarmFoley::Play(this,"PickPaper",.56f);
             if (Lab->Samples[I].IsValid()) Lab->Samples[I]->SetActorHiddenInGame(false);
             return TEXT("Registered. Use the analyzer inside.");
         }
@@ -89,6 +93,7 @@ FString ASeedLab::Act(APlayerController* PC,FName Action)
         const int32 Count=First?3:1;
         if (Stock->GetFreeCapacity()<Count) return TEXT("Storage full. Sample retained.");
         if (Stock->AddResource(Seed,Count)!=Count) return TEXT("Storage failed");
+        ItemFoley::Pick(this,Seed);
         State=ERecoveryStage::Archived;
         if (Lab->Samples[I].IsValid()) Lab->Samples[I]->SetActorHiddenInGame(true);
         if (Lab->Display[I].IsValid()) Lab->Display[I]->SetActorHiddenInGame(false);

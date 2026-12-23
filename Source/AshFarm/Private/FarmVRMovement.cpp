@@ -309,7 +309,7 @@ void UFarmVRRig::HandleTouch(float Dt, const FFarmTouchInput& Input, bool bFinis
     {
         const auto Slot = Kit->GetWeapon();
         const bool bRepeat = Slot == EFieldWeapon::Rifle || Slot == EFieldWeapon::Laser;
-        if ((bPressed || bRepeat) && Kit->Fire()) FlashTime = .05f;
+        if ((bPressed || bRepeat) && Kit->Fire(nullptr,!bPressed)) FlashTime = .05f;
     }
     UpdateHands(Input.bLeft, Input.bRight);
 }

@@ -1,9 +1,12 @@
 #include "GreylineRover.h"
+#include "AshFarmFoley.h"
+#include "RoverSound.h"
 #include "StreetFleet.h"
 
 #include "Camera/CameraTypes.h"
 #include "Animation/AnimSequence.h"
 #include "CharacterAppearanceComponent.h"
+#include "Components/AudioComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -182,6 +185,7 @@ bool AGreylineRover::TakeInfectedHit(float Damage)
     if (!Occupied() || !FMath::IsFinite(Damage) || Damage <= 0.f) return false;
     HullDamageAtHit = FMath::Min(GreylineDrive::HullCapacity(Kind), UnrepairedDamage() + Damage);
     RepairAfter = GetWorld()->GetTimeSeconds() + GreylineDrive::RepairDelay;
+    MetalImpact(140.f+FMath::Min(Damage,40.f)*12.f);
     return true;
 }
 
@@ -251,6 +255,13 @@ bool AGreylineRover::Board(ACharacter* Visitor, bool bFirstPerson)
     for (auto& Light : Lamps) Light->SetVisibility(true);
     if (Kind==EGreylineDrive::Bike) MountDriver(Visitor);
     SetCabin(bFirstPerson);
+    const auto& Bank = RoverSound::Bank(Kind);
+    if (Ignition.IsValid()) Ignition->FadeOut(.07f,0.f);
+    Ignition = UAshFarmFoley::Play(this,Bank.Start,.65f);
+    EngineRevs = 0.f;
+    EngineDemand = 0;
+    NextSurge = NextImpact = 0.;
+    UAshFarmFoley::Engine(this,Bank.Loop,.12f,Bank.Idle);
     return true;
 }
 
@@ -335,6 +346,11 @@ bool AGreylineRover::FindExit(FVector& Exit) const
 
 void AGreylineRover::Park()
 {
+    UAshFarmFoley::Engine(this,NAME_None,0.f,1.f);
+    if (Surge.IsValid()) Surge->FadeOut(.09f,0.f);
+    if (Ignition.IsValid()) Ignition->FadeOut(.07f,0.f);
+    if (!IsActorBeingDestroyed() && GetWorld() && !GetWorld()->bIsTearingDown)
+        Ignition = UAshFarmFoley::At(this,RoverSound::Bank(Kind).Stop,Hull->GetComponentLocation(),.65f);
     SetTouchDrive(false,2);
     Speed = Steer = 0.f;
     Climb=LiftSpeed=Flash=Confirmation=0.f;
@@ -376,7 +392,7 @@ bool AGreylineRover::Dismount(bool bForce)
 
 void AGreylineRover::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-    Dismount(true);
+    if (!Dismount(true) && Driver.IsStale()) UAshFarmFoley::Engine(this,NAME_None,0.f,1.f);
     if (GetWorld()) GetWorldTimerManager().ClearTimer(BikeClock);
     Super::EndPlay(EndPlayReason);
 }
@@ -459,10 +475,16 @@ bool AGreylineRover::FitTerrain(FVector& Origin, FRotator& Pose, bool bInitial)
     {
         const FQuat Orientation = bRotate ? FQuat::Slerp(GetActorQuat(), Destination, .5) : Destination;
         if (GetWorld()->SweepTestByChannel(Hull->GetComponentLocation(), Centre, Orientation, ECC_Pawn, Box, Road))
+        {
+            MetalImpact(FMath::Abs(Speed));
             return false;
+        }
     }
     if ((bInitial || bRotate) && GetWorld()->OverlapBlockingTestByChannel(Centre, Destination, ECC_Pawn, Box, Road))
+    {
+        if (!bInitial) MetalImpact(FMath::Abs(Speed));
         return false;
+    }
 
     for (int i=0; i<4; ++i) Suspension[i] = Compression[i];
     return true;
@@ -509,17 +531,21 @@ void AGreylineRover::SetTouchDrive(bool bAccelerate, int32 FlightGear)
     TouchFlightGear = Aircraft() && Occupied() ? FMath::Clamp(FlightGear,1,5) : 2;
 }
 
-float AGreylineRover::MaxForwardSpeed() const
+float AGreylineRover::CruiseSpeed() const
 {
     if (Aircraft())
     {
         // Gear 2 matches the original cruise speed. Only horizontal thrust changes.
         static constexpr float Cruise[] = {4000.f,6600.f,8000.f,9700.f,11500.f};
-        return Cruise[TouchFlightGear-1] * (bBoosting ? 1.25f : 1.f);
+        return Cruise[TouchFlightGear-1];
     }
-    const float Limit = Street ? Street->TopSpeed : Kind==EGreylineDrive::Bike ? 2650.f :
+    return Street ? Street->TopSpeed : Kind==EGreylineDrive::Bike ? 2650.f :
         Kind==EGreylineDrive::Tank ? 1440.f : 1700.f;
-    return Limit * (bBoosting ? 1.7f : 1.f);
+}
+
+float AGreylineRover::MaxForwardSpeed() const
+{
+    return CruiseSpeed() * (bBoosting ? (Aircraft() ? 1.25f : 1.7f) : 1.f);
 }
 
 void AGreylineRover::Step(float Dt, float Throttle, float Turn, bool bBrake)
@@ -580,6 +606,43 @@ void AGreylineRover::Step(float Dt, float Throttle, float Turn, bool bBrake)
     }
 }
 
+void AGreylineRover::MetalImpact(float Intensity)
+{
+    // Several hull sweeps can reject the same movement. Keep unsupported road
+    // edges silent and reject tiny attempts to push through a blocked wall.
+    if (Intensity<70.f || !Occupied()) return;
+    const double Now = GetWorld()->GetAudioTimeSeconds();
+    if (Now<NextImpact) return;
+    NextImpact = Now+.45;
+    const float Force = FMath::Min(1.f,Intensity/1500.f);
+    UAshFarmFoley::Play(this,TEXT("MetalCrash"),.18f+.63f*Force,1.1f-.27f*Force);
+}
+
+void AGreylineRover::UpdateEngine(float Dt, float PreviousSpeed, float PreviousLift, float Throttle,
+                                 float Turn, bool bDisabled)
+{
+    const auto& Bank = RoverSound::Bank(Kind);
+    const float Extra = Aircraft() && !bLanded ? .28f+.4f*FMath::Abs(LiftSpeed)/1740.f :
+        Kind==EGreylineDrive::Tank ? .36f*FMath::Abs(Turn) : 0.f;
+    float Target = RoverSound::Revs(Speed/CruiseSpeed(),Throttle,Extra,bBoosting);
+    // A disabled vehicle can still limp home at reduced power.
+    if (bDisabled) Target = FMath::Min(.35f,Target);
+    EngineRevs = FMath::FInterpTo(EngineRevs,Target,Dt,Target>EngineRevs ? 5.f : 3.f);
+    const float Pitch = FMath::Lerp(Bank.Idle,Bank.Redline,EngineRevs);
+    const float Gain = Bank.Volume*(.47f+.53f*EngineRevs)*(bCabin?.82f:1.f);
+    UAshFarmFoley::Engine(this,Bank.Loop,Gain,Pitch);
+
+    const auto Demand = RoverSound::Demand(Throttle,Speed,PreviousSpeed,LiftSpeed,PreviousLift,bBoosting,bDisabled);
+    const double Now = GetWorld()->GetAudioTimeSeconds();
+    if (Demand>EngineDemand && Now>=NextSurge)
+    {
+        if (Surge.IsValid()) Surge->FadeOut(.08f,0.f);
+        Surge = UAshFarmFoley::Play(this,Bank.Boost,bBoosting?.6f:.44f,bBoosting?1.09f:1.f);
+        NextSurge = Now+.9;
+    }
+    EngineDemand = Demand;
+}
+
 void AGreylineRover::Drive(float Dt, float Throttle, float Turn, bool bBrake)
 {
     if (!Occupied() || Dt<=0.f) return;
@@ -611,8 +674,10 @@ void AGreylineRover::Drive(float Dt, float Throttle, float Turn, bool bBrake)
     const int32 Count = FMath::Max(1, FMath::CeilToInt(Dt * Steps));
     const FTransform Before = GetActorTransform();
     const float PreviousSteer = Steer;
+    const float PreviousSpeed = Speed, PreviousLift = LiftSpeed;
     for (int32 StepIndex=0; StepIndex<Count; ++StepIndex)
         Step(Dt/Count, Throttle, Turn, bBrake);
+    UpdateEngine(Dt,PreviousSpeed,PreviousLift,bBrake?0.f:Throttle,Turn,bDisabled);
     const bool bMoved = !Before.Equals(GetActorTransform());
     if (bMoved || PreviousSteer!=Steer) PoseWheels();
     if (bMoved)

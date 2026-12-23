@@ -1,4 +1,5 @@
 #include "FarmPlayerController.h"
+#include "ItemFoley.h"
 #include "CitySupplies.h"
 #include "FarmGlazing.h"
 #include "FarmVRRig.h"
@@ -468,6 +469,7 @@ bool AFarmPlayerController::DepositExpeditionPack(FName ResourceId)
     if (!Inventory) return false;
     const int32 Held=Loadout->GetCarryQuantity(ResourceId);
     const int32 Accepted=Loadout->Deposit(Inventory,ResourceId);
+    if (Accepted>0) ItemFoley::Pick(this,ResourceId,.5f);
     if (Terminal) Terminal->Notify(Accepted>0 ? FString::Printf(TEXT("Stored %s x%d   /   %d in pack"),*Inventory->ResourceLabel(ResourceId),Accepted,Held-Accepted) : TEXT("Pack empty or storage full"));
     return Accepted>0;
 }
@@ -574,7 +576,9 @@ AFarmBuilding* AFarmPlayerController::BuildAt(FVector Location, FName RecipeId)
 {
     if (IsDriving() || bJetpackActive) return nullptr;
     UFarmBuildingSubsystem* Buildings = GetWorld() ? GetWorld()->GetSubsystem<UFarmBuildingSubsystem>() : nullptr;
-    return Buildings ? Buildings->Build(RecipeId, Location) : nullptr;
+    auto* Built=Buildings ? Buildings->Build(RecipeId, Location) : nullptr;
+    if (Built) ItemFoley::Use(this,"Materials");
+    return Built;
 }
 
 bool AFarmPlayerController::UpgradeSelectedBed()
@@ -582,7 +586,9 @@ bool AFarmPlayerController::UpgradeSelectedBed()
     if (IsDriving() || bJetpackActive) return false;
     UFarmBuildingSubsystem* Buildings = GetWorld() ? GetWorld()->GetSubsystem<UFarmBuildingSubsystem>() : nullptr;
     APlantBed* Bed = Cast<APlantBed>(GetSelectedFarmActor());
-    return Buildings && Bed && Buildings->InstallGreenhouse(Bed);
+    if (!Buildings || !Bed || !Buildings->InstallGreenhouse(Bed)) return false;
+    ItemFoley::Use(this,"Materials");
+    return true;
 }
 
 void AFarmPlayerController::CycleSentry()

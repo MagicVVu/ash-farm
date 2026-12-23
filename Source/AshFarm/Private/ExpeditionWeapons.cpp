@@ -1,4 +1,5 @@
 #include "ExpeditionLoadout.h"
+#include "AshFarmFoley.h"
 
 #include "BasinAnimal.h"
 #include "CityInfected.h"
@@ -80,7 +81,7 @@ bool UExpeditionLoadoutComponent::ApplyImpact(AActor* Target, float Damage)
     return bAccepted;
 }
 
-bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
+bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit, bool bRepeat)
 {
     if (OutHit) *OutHit = FHitResult();
     auto* Pawn = Cast<APawn>(GetOwner());
@@ -91,7 +92,8 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
     if ((bBeam && bOverheated) || (bRocket && FlightTime > 0.f)) return false;
     if (GetCapacity() > 0 && GetMagazine() == 0)
     {
-        Reload();
+        // Reserve ammunition starts the same reload as the manual input.
+        if (GetReserve() > 0 || WeaponAudio.DryClick(bRepeat)) Reload();
         return false;
     }
 
@@ -150,7 +152,9 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
     const bool bBlockedBarrel = bVR && bContact;
 
     ++ShotSerial;
-    PlayCue(static_cast<int32>(Equipped));
+    WeaponAudio.ResetTrigger();
+    const auto& Voice = FWeaponFoley::Bank(Equipped);
+    UAshFarmFoley::Play(this, Voice.Fire, Voice.FireGain, 1.f + (ShotSerial % 5 - 2) * .012f);
     if (bRocket)
     {
         --Rockets;
@@ -175,6 +179,7 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
         if (!bContact)
             bContact = GetWorld()->SweepSingleByChannel(Hit, Muzzle, End, FQuat::Identity,
                 ECC_Visibility, FCollisionShape::MakeSphere(24.f), Query);
+        if (bContact) UAshFarmFoley::At(this, TEXT("KnifeHit"), Hit.ImpactPoint, .48f);
     }
     else
     {
@@ -183,6 +188,7 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
             FireDelay = .08f;
             Heat = FMath::Min(1.f, Heat + .085f);
             bOverheated = Heat >= 1.f;
+            if (bOverheated) UAshFarmFoley::Play(this, Voice.Empty, .52f);
             CoolingDelay = bOverheated ? .55f : .28f;
         }
         else
@@ -208,6 +214,8 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
 
 void UExpeditionLoadoutComponent::CancelAttacks()
 {
+    StopReloadAudio();
+    WeaponAudio.ResetTrigger();
     // Keep ShotSerial monotonic. The viewmodel treats any change as a new shot.
     ReloadTime = FireDelay = HitFlash = 0.f;
     RayTime = BurstTime = FlightTime = 0.f;
@@ -251,6 +259,7 @@ void UExpeditionLoadoutComponent::AdvanceEffects(float Seconds)
 void UExpeditionLoadoutComponent::Detonate(const FVector& Origin, AActor* DirectHit)
 {
     FlightTime = 0.f;
+    UAshFarmFoley::At(this, TEXT("RocketBlast"), Origin, .74f);
     if (Rocket) Rocket->SetHiddenInGame(true);
     if (Burst)
     {

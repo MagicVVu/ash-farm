@@ -1,4 +1,6 @@
 #include "CitySupplies.h"
+#include "AshFarmFoley.h"
+#include "ItemFoley.h"
 
 #include "CitySupplyArt.h"
 #include "SupplyFurniture.h"
@@ -252,6 +254,14 @@ struct FCitySupplyScene
         auto& Storage=*Display.Storage;
         if (Storage.Moving()) return;
         Storage.Open=!Storage.Open;
+        auto PlayFront=[World](const FStorageMotion& Part, float Gain)
+        {
+            const auto& Front=Part.Front;
+            const FName Cue=ItemFoley::FrontCue(Front.Door,Front.Size.Y,Part.Open);
+            const float Pitch=Front.Door ? 1.f : FMath::Clamp(float(1.16-.002*Front.Size.X),.88f,1.1f);
+            UAshFarmFoley::At(World,Cue,Part.Closed.GetLocation(),Gain,Pitch);
+        };
+        PlayFront(Storage,.73f);
         if (!Storage.Open)
         {
             Opened.Remove(Key);
@@ -269,6 +279,7 @@ struct FCitySupplyScene
             if (FMath::Abs(Offset.Y)<Gap+(Storage.Front.Door?12.:-2.))
             {
                 Other->Open=false;
+                PlayFront(*Other,.43f);
                 Opened.Remove(Pair.Key);
             }
         }
@@ -444,7 +455,7 @@ bool UCitySupplies::Focus(AFarmPlayerController& Player,FString& Prompt,bool Tak
         Display->Count-=Accepted;
         Scene->Remaining.Add(Key,Display->Count);
         if (!Display->Count) Display->Item->Destroy();
-        Kit->PlayPickup();
+        if (!Hand) ItemFoley::Pick(Kit,Info.Id);
         Prompt=FString::Printf(TEXT("%s  +%d"),Info.Label,Accepted);
     }
     else if (Hand) Prompt=TEXT("Hands full   /   1 Use   2 Pack");

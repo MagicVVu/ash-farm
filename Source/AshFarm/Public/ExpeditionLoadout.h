@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "CombatTypes.h"
+#include "WeaponFoley.h"
 #include "ExpeditionLoadout.generated.h"
 
 class UAshFarmInventorySubsystem;
@@ -22,7 +23,7 @@ public:
     static float FallDamage(float DownSpeed, float GravityZ);
     bool IsStaggered() const { return LandingTime > 0.f; }
     float LandingKick() const;
-    bool Fire(FHitResult* OutHit=nullptr);
+    bool Fire(FHitResult* OutHit=nullptr, bool bRepeat=false);
     UFUNCTION(BlueprintCallable, Category="Combat") bool TakeHit(float Damage, AActor* InstigatorActor=nullptr);
     // Infected resolve range, elevation and line of sight at impact.
     bool TakeInfectedHit(float Damage, AActor* Source);
@@ -56,7 +57,6 @@ public:
     int32 DepositAll(UAshFarmInventorySubsystem* Inventory);
     void AttachWeapon();
     void SetWeaponHidden(bool bHide);
-    void PlayPickup() const;
 
     UFUNCTION(BlueprintPure, Category="Combat") bool Owns(EFieldWeapon Slot) const;
     UFUNCTION(BlueprintPure, Category="Combat") bool HasRifle() const { return Owns(EFieldWeapon::Rifle); }
@@ -84,8 +84,6 @@ public:
 private:
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> WeaponMesh;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> HeldMesh;
-    UPROPERTY(Transient) TArray<TObjectPtr<class USoundBase>> Cues;
-    void PlayCue(int32 Index) const;
     UPROPERTY(Transient) TMap<FName,int32> Carry;
     // All four weapons are available from the start. A and B are the two active shortcuts.
     EFieldWeapon Slots[2] = {EFieldWeapon::Rifle, EFieldWeapon::Launcher};
@@ -125,6 +123,9 @@ private:
     float DownTime = 0.f;
     FTransform RecoveryPoint;
     float FireDelay = 0.f;
+    FWeaponFoley WeaponAudio;
+    TWeakObjectPtr<class UAudioComponent> ReloadAudio;
+    void StopReloadAudio();
     float ReloadTime = 0.f;
     float Heat = 0.f;
     float CoolingDelay = 0.f;

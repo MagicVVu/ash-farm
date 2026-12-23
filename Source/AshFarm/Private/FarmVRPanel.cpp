@@ -1,4 +1,5 @@
 #include "FarmVRPanel.h"
+#include "ItemFoley.h"
 #include "FieldPack.h"
 #include "FarmBuildingSubsystem.h"
 #include "NightWatch.h"
@@ -525,7 +526,9 @@ FReply UFarmVRPanel::ActivateKey(FName Action)
         else if (Action=="Extend")
         {
             auto* Stock=PC->GetGameInstance()->GetSubsystem<UAshFarmInventorySubsystem>();
-            Feedback=Stock && Stock->FitBay()?TEXT("Depot extended."):TEXT("Check your building materials.");
+            const bool Extended=Stock && Stock->FitBay();
+            if (Extended) ItemFoley::Use(PC,"Materials");
+            Feedback=Extended?TEXT("Depot extended."):TEXT("Check your building materials.");
         }
         else Placement=Action;
     }
@@ -554,7 +557,7 @@ FReply UFarmVRPanel::ActivateKey(FName Action)
     {
         if (auto* Hazards = PC->GetWorld()->GetSubsystem<UFarmDisasterSubsystem>())
         {
-            Hazards->Repair(Target);
+            if (Hazards->Repair(Target)) ItemFoley::Use(PC,"Materials");
             Feedback = Hazards->GetLastMessage();
         }
     }
@@ -565,19 +568,19 @@ FReply UFarmVRPanel::ActivateKey(FName Action)
         if (Action=="LabSeeds" || Action=="FieldCare")
             bLabSeeds = Action=="LabSeeds" && !Bed->CurrentPlant;
         else if (Action=="Carrot" || Action=="Cabbage" || ASeedLab::Unlocked(PC->GetWorld(),Action))
-            Feedback = Bed->PlantSeed(Action) ? TEXT("Seeds planted") : TEXT("Check seed stock and bed.");
+            Feedback = ItemFoley::Sow(Bed,Action) ? TEXT("Seeds planted") : TEXT("Check seed stock and bed.");
         else if (Action=="Harvest")
             Feedback = Bed->HarvestToHand() ? TEXT("In hand. Close, then A to eat or B to pack.") : TEXT("Check ripeness and free your hand.");
         else if (Action=="Cover")
             Feedback = PC->UpgradeSelectedBed() ? TEXT("Greenhouse installed") : TEXT("Requires 3 materials and an open bed.");
         else if (Action=="Irrigate")
         {
-            Feedback=Bed->WaterFromPack()?TEXT("Watered. One bottle used."):TEXT("Check your backpack for bottled water.");
+            Feedback=ItemFoley::Irrigate(Bed)?TEXT("Watered. One bottle used."):TEXT("Check your backpack for bottled water.");
         }
     }
     else if (auto* Well = Cast<AHandPump>(Target); Well && Action=="Pump")
     {
-        const float Added = Well->PressPump();
+        const float Added = ItemFoley::Pump(Well);
         Feedback = Added>0 ? FString::Printf(TEXT("Water reserve   +%.0f"),Added) : TEXT("Pump full or offline.");
     }
     else if (auto* Gate = Cast<AFarmGate>(Target))

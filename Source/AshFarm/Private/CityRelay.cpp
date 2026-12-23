@@ -1,4 +1,5 @@
 #include "CitySiege.h"
+#include "ItemFoley.h"
 
 #include "AshFarmInventorySubsystem.h"
 #include "Components/BoxComponent.h"
@@ -262,6 +263,7 @@ void ACityRelay::OnFarmInteracted_Implementation(APlayerController* Controller)
     {
         const int32 Before=Pending;
         RecoverMaterials();
+        if (Before>Pending) ItemFoley::Pick(this,"Materials");
         return Notify(FString::Printf(TEXT("Recovered materials +%d   /   %d held at relay"),Before-Pending,Pending));
     }
     if (Attacker.IsValid() && !Attacker->IsDead()) return Notify(TEXT("Defeat the titan before repairs"));
@@ -271,6 +273,7 @@ void ACityRelay::OnFarmInteracted_Implementation(APlayerController* Controller)
     const int32 Cost=GetRepairCost();
     if (!TryRepair(Stock))
         return Notify(FString::Printf(TEXT("Pack   /   Materials %d of %d required"),Stock->GetQuantity(TEXT("Materials")),Cost));
+    ItemFoley::Use(this,"Materials");
     Notify(FString::Printf(TEXT("Rebuilding relay   /   Materials -%d"),Cost));
     RecoverMaterials();
 }

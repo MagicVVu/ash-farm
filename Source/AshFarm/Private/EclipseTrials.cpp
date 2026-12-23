@@ -1,5 +1,6 @@
 #include "EclipseBasin.h"
 #include "AshFarmAudio.h"
+#include "ItemFoley.h"
 #include "CalderaLayout.h"
 #include "EclipseOracle.h"
 #include "EclipseFoundry.h"
@@ -124,7 +125,7 @@ bool AEclipseBasin::UseTrial(const FVector& P)
             if (Stock && Stock->GetRoomFor(Resource)>=Count)
             {
                 Trial.Stage=EEclipsePhase::Claimed;
-                Stock->AddResource(Resource,Count);
+                if (Stock->AddResource(Resource,Count)>0) ItemFoley::Pick(this,Resource);
                 Note(FString::Printf(TEXT("%s stored   /   Claimed this season"),Spoils[I]));
             }
             else Note(I ? FString(TEXT("Materials limit   /   Reward reserved")) : FString::Printf(TEXT("Free %d storage slots   /   Reward reserved"),Count));

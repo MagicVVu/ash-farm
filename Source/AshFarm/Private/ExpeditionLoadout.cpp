@@ -2,10 +2,12 @@
 #include "CityInfected.h"
 #include "CitySupplies.h"
 #include "CitySupplyArt.h"
-#include "Sound/SoundWave.h"
+#include "AshFarmFoley.h"
+#include "ItemFoley.h"
 
 #include "AshFarmInventorySubsystem.h"
 #include "CharacterAppearanceComponent.h"
+#include "Components/AudioComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -71,25 +73,9 @@ void UExpeditionLoadoutComponent::BeginPlay()
         {
             if (IsValid(GetOwner()) && !IsDowned()) RecoveryPoint=GetOwner()->GetActorTransform();
         }));
-    // Load once per loadout. Continuous fire must not synchronously read assets.
-    for (const TCHAR* Name : {TEXT("Knife"),TEXT("Rifle"),TEXT("Rocket"),TEXT("Laser"),
-                               TEXT("Reload"),TEXT("Pickup"),TEXT("Heal")})
-    {
-        const auto Path=FString::Printf(TEXT("/Game/0_/Combat/Arsenal/S_%s.S_%s"),Name,Name);
-        Cues.Add(LoadObject<USoundWave>(nullptr,*Path));
-    }
     AttachWeapon();
     InitEffects();
 }
-
-void UExpeditionLoadoutComponent::PlayCue(int32 Index) const
-{
-    if (!Cues.IsValidIndex(Index) || !Cues[Index]) return;
-    const float Gain=Index==3?.28f:Index==1?.46f:.64f;
-    UGameplayStatics::PlaySound2D(this,Cues[Index],Gain,1.f+(ShotSerial%5-2)*.012f);
-}
-
-void UExpeditionLoadoutComponent::PlayPickup() const { PlayCue(5); }
 
 void UExpeditionLoadoutComponent::TickComponent(float Seconds, ELevelTick Type, FActorComponentTickFunction* TickFunction)
 {
@@ -102,12 +88,23 @@ void UExpeditionLoadoutComponent::TickComponent(float Seconds, ELevelTick Type, 
     Decay(LandingTime);
     Decay(FireDelay);
     Decay(CoolingDelay);
+    const auto* PC = Expedition::ControllerFor(GetOwner());
+    // Visibility of the third-person mesh alone is not a holster event.
+    const bool bInHands = !bHolstered && !HeldCount && PC && PC->HasFieldControl();
+    const FName Handling = WeaponAudio.Update(Equipped, bInHands, Seconds);
+    if (!Handling.IsNone()) UAshFarmFoley::Play(this, Handling, .43f);
+    if (!bInHands && ReloadAudio.IsValid()) StopReloadAudio();
     HitFlash = FMath::Max(0.f, HitFlash - Seconds * 6.f);
     DamageFlash = FMath::Max(0.f, DamageFlash - Seconds * 3.f);
     if (CoolingDelay == 0.f)
     {
         Heat = FMath::Max(0.f, Heat - Seconds * .40f);
-        if (Heat <= .2f) bOverheated = false;
+        if (bOverheated && Heat <= .2f)
+        {
+            bOverheated = false;
+            if (Equipped == EFieldWeapon::Laser && bInHands)
+                UAshFarmFoley::Play(this, FWeaponFoley::Bank(Equipped).Reload, .44f);
+        }
     }
     if (IsReloading())
     {
@@ -208,6 +205,8 @@ bool UExpeditionLoadoutComponent::Owns(EFieldWeapon Slot) const
 
 void UExpeditionLoadoutComponent::StowWeapon()
 {
+    StopReloadAudio();
+    WeaponAudio.ResetTrigger();
     bHolstered=true;
     ReloadTime=0.f;
     SetWeaponHidden(bWeaponHidden);
@@ -228,6 +227,8 @@ bool UExpeditionLoadoutComponent::Equip(EFieldWeapon Slot)
     if (!CanAct() || !Owns(Slot) || HeldCount>0) return false;
     if (Slot!=Slots[0] && Slot!=Slots[1] && !AssignSlot(1,Slot)) return false;
     if (Equipped==Slot && !bHolstered) return true;
+    StopReloadAudio();
+    WeaponAudio.ResetTrigger();
     bHolstered=false;
     Equipped=Slot;
     ReloadTime=0.f;
@@ -248,6 +249,7 @@ bool UExpeditionLoadoutComponent::TakeInHand(FName Id, int32 Quantity)
     StowWeapon();
     HeldItem=Id;
     HeldCount=Quantity;
+    ItemFoley::Pick(this,Id);
     if (WeaponMesh)
     {
         if (!HeldMesh)
@@ -281,7 +283,8 @@ bool UExpeditionLoadoutComponent::PressSlot(int32 Slot)
             const int32 Added=Expedition::Collect(Carry.FindOrAdd(HeldItem),HeldCount,999);
             if (!Added) return false;
             HeldCount-=Added;
-            PlayPickup();
+            ItemFoley::Pick(this,HeldItem,.52f);
+            UAshFarmFoley::Play(this,"PackItem",.33f);
         }
         if (!HeldCount)
         {
@@ -337,14 +340,26 @@ float UExpeditionLoadoutComponent::GetReloadProgress() const
 
 bool UExpeditionLoadoutComponent::Reload()
 {
-    if (!CanAct() || bHolstered || IsReloading() || GetReserve() <= 0 || GetMagazine() >= GetCapacity()) return false;
+    if (!CanAct() || bHolstered || IsReloading() || GetMagazine() >= GetCapacity()) return false;
+    if (GetReserve() <= 0)
+    {
+        if (GetMagazine() == 0) UAshFarmFoley::Play(this, FWeaponFoley::Bank(Equipped).Empty, .48f);
+        return false;
+    }
     ReloadTime = ReloadDuration();
-    PlayCue(4);
+    ReloadAudio = UAshFarmFoley::Play(this, FWeaponFoley::Bank(Equipped).Reload, .58f);
     return true;
+}
+
+void UExpeditionLoadoutComponent::StopReloadAudio()
+{
+    if (auto* Audio = ReloadAudio.Get()) Audio->FadeOut(.04f, 0.f);
+    ReloadAudio.Reset();
 }
 
 void UExpeditionLoadoutComponent::FinishReload()
 {
+    ReloadAudio.Reset();
     if (Equipped == EFieldWeapon::Rifle) Expedition::Fill(RifleRounds, RifleStock, GetCapacity());
     if (Equipped == EFieldWeapon::Launcher) Expedition::Fill(Rockets, RocketStock, GetCapacity());
 }
@@ -466,7 +481,7 @@ bool UExpeditionLoadoutComponent::ReceiveCare()
 {
     if (!CanAct() || IsReloading() || Health>=100.f) return false;
     Health=100.f;
-    PlayCue(6);
+    ItemFoley::Use(this,"Medkit");
     return true;
 }
 
@@ -476,6 +491,7 @@ bool UExpeditionLoadoutComponent::PackProvision(UAshFarmInventorySubsystem* Stoc
         !FCitySupplyInfo::FindFood(ResourceId)) return false;
     if (Stock->RemoveResource(ResourceId,1)!=1) return false;
     ++Carry.FindOrAdd(ResourceId);
+    ItemFoley::Pick(this,ResourceId);
     return true;
 }
 
@@ -494,6 +510,7 @@ bool UExpeditionLoadoutComponent::RestoreNeed(FName ResourceId)
     double& Reserve=Drink?Thirst:Hunger;
     Reserve=FMath::Min(100.,Reserve+Food->Restore);
     if (Reserve>CriticalNeed) (Drink?ThirstDamageTime:HungerDamageTime)=0.f;
+    ItemFoley::Use(this,ResourceId);
     return true;
 }
 
@@ -515,7 +532,7 @@ bool UExpeditionLoadoutComponent::UseMedkit()
 {
     if (!CanAct() || Medkits == 0 || Health >= 100.f || IsReloading()) return false;
     --Medkits;
-    PlayCue(6);
+    ItemFoley::Use(this,"Medkit");
     Health = FMath::Min(100.f, Health + 40.f);
     return true;
 }
@@ -627,7 +644,12 @@ int32 UExpeditionLoadoutComponent::DepositAll(UAshFarmInventorySubsystem* Invent
     TArray<FName> Snapshot;
     Carry.GetKeys(Snapshot);
     int32 Accepted=0;
-    for (FName Id:Snapshot) Accepted+=Deposit(Inventory,Id);
+    for (FName Id:Snapshot)
+    {
+        const int32 Moved=Deposit(Inventory,Id);
+        if (Moved>0 && !Accepted) ItemFoley::Pick(this,Id,.5f);
+        Accepted+=Moved;
+    }
     return Accepted;
 }
 

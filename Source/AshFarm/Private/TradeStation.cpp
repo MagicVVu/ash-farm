@@ -1,4 +1,6 @@
 #include "TradeStation.h"
+#include "AshFarmFoley.h"
+#include "ItemFoley.h"
 #include "AshFarmWarehouse.h"
 #include "Components/BoxComponent.h"
 #include "EngineUtils.h"
@@ -79,8 +81,14 @@ bool ATradeStation::RequestStarterSeed(UWorld* World, FName ResourceId)
     auto* Season = World->GetGameState<AFarmSeason>();
     if ((Season && !Season->Result.IsNone()) || UGameplayStatics::IsGamePaused(World)) return false;
     auto* Inventory = World->GetGameInstance()->GetSubsystem<UAshFarmInventorySubsystem>();
-    return Inventory && Inventory->HasCategory(ResourceId, "Seed") && !Inventory->GetQuantity(ResourceId)
+    const bool Received=Inventory && Inventory->HasCategory(ResourceId, "Seed") && !Inventory->GetQuantity(ResourceId)
         && Inventory->AddResource(ResourceId, 1) == 1;
+    if (Received)
+    {
+        UAshFarmFoley::Play(World,"SeedRadio",.41f);
+        ItemFoley::Pick(World,ResourceId);
+    }
+    return Received;
 }
 
 void ATradeStation::OnFarmInteracted_Implementation(APlayerController* Controller)

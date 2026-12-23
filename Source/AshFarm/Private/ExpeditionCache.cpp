@@ -1,5 +1,7 @@
 #include "ExpeditionCache.h"
 #include "CitySupplies.h"
+#include "AshFarmFoley.h"
+#include "ItemFoley.h"
 #include "Engine/GameInstance.h"
 
 #include "Components/BoxComponent.h"
@@ -125,15 +127,22 @@ void AExpeditionCache::OnFarmInteracted_Implementation(APlayerController* Contro
         return;
     }
     TArray<FString> Received;
+    FName Picked;
     for (int32 Index=Contents.Num()-1;Index>=0;--Index)
     {
         auto& Entry=Contents[Index];
         if (CacheId=="CityMaterials" && (!PC->Exploring() || !PC->GetPawn() ||
             FVector::Dist(GetActorLocation(),PC->GetPawn()->GetActorLocation())>550)) return;
-        const int32 Accepted=FCitySupplyInfo::FindFood(Entry.ResourceId)
+        const bool Hand=FCitySupplyInfo::FindFood(Entry.ResourceId)!=nullptr;
+        const int32 Accepted=Hand
             ? (Loadout->TakeInHand(Entry.ResourceId,Entry.Quantity)?Entry.Quantity:0)
             : Loadout->Loot(Entry.ResourceId,Entry.Quantity);
-        if (Accepted>0) Received.Add(FString::Printf(TEXT("%s +%d"),*Entry.DisplayName.ToString(),Accepted));
+        if (Accepted>0)
+        {
+            Received.Add(FString::Printf(TEXT("%s +%d"),*Entry.DisplayName.ToString(),Accepted));
+            // Food already plays its own pickup in TakeInHand.
+            if (!Hand && (Picked.IsNone() || Entry.Kind!=ECombatLootKind::Weapon)) Picked=Entry.ResourceId;
+        }
         // The locker keeps its recipe. One-shot drops retain only unclaimed
         // cargo and never leave an already owned weapon blocking collection.
         if (RestockInterval>0.f) continue;
@@ -141,7 +150,11 @@ void AExpeditionCache::OnFarmInteracted_Implementation(APlayerController* Contro
         if (Entry.Quantity<=0 || Entry.Kind==ECombatLootKind::Weapon) Contents.RemoveAt(Index);
     }
     if (PC->Terminal) PC->Terminal->Notify(Received.IsEmpty()?FString(TEXT("No room or already equipped")):FString::Join(Received,TEXT("  /  ")));
-    if (!Received.IsEmpty()) Loadout->PlayPickup();
+    if (!Received.IsEmpty())
+    {
+        UAshFarmFoley::At(this,"CrateOpen",GetActorLocation(),.54f);
+        ItemFoley::Pick(Loadout,Picked);
+    }
     if (RestockInterval>0.f && !Received.IsEmpty())
     {
         ReadyAt=GetWorld()->GetTimeSeconds()+RestockInterval;
