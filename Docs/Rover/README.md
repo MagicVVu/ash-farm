@@ -22,6 +22,8 @@
 
 ## 在街边找车
 
+主地图沿街停放了 447 辆可驾驶车辆，其中 25 辆在农庄中心 200 米内。五种车型按路宽和空位分配，使用固定随机种子，重新开局也能按熟悉的路线找车。Quest 上靠近车门按 **X** 上车，停稳再按 **X** 下车。
+
 进入 Main 后，从农庄南门走到横街。面向城外时，向右绕到西侧街道能看到面包车和黄色出租车，向左绕到东侧街道能找到警车和家用车。公交车只停靠宽阔干道，最近的一辆在农庄西北侧。完好的街车都能驾驶，烧毁的残骸仍是路障。
 
 走到车门旁站稳，看到车型提示后按 **F** 上车。按 **W** 前进、**S** 倒车、**A / D** 转向、**空格** 刹车，按 **G** 切换驾驶舱和跟车视角。停稳后按 **F** 下车。车门旁需要留出站立空间。公交车优先从右侧前门、后门下车。驾驶时前灯自动点亮，下车时熄灭。离开街区再回来，车会停留在本局最后停车的位置。
@@ -35,6 +37,18 @@
 | 面包车 | 两种配色，部分车顶绑有篷布包 | 63 km/h | [街景](StreetFleet/VanDay.png) · [驾驶舱](StreetFleet/VanCab.png) |
 
 [StreetFleet](../../Source/AshFarm/Private/StreetFleet.cpp) 按街道切线和路宽安排停车位置，检查起步距离和车门旁的落脚点。[主地图检查](../../Tools/Rover/verify_street_fleet.py) 记录每辆车的开局位置，并选取每种车型中离农庄中心最近的一辆，检查乘降、驾驶、视角、车灯和跨区返回。通过 [集成入口](../../Tools/Integration/verify_main.py) 运行 `StreetFleet`，可在输出目录的 `StreetFleet/main-pie.json` 查看坐标和实测结果。
+
+### 辨认路障
+
+沿路新增 1,483 堆瓦砾和 500 辆报废车。路肩有[露筋混凝土](Aftermath/Rubble0Day.png)、[断墙碎砖](Aftermath/Rubble1Day.png)和[弯折钢梁](Aftermath/Rubble2Dusk.png)。开车时从靠近道路中心的一侧绕过大块残骸。
+
+[轿车残骸](Aftermath/Wreck3Day.png)缺了车门，引擎盖向上翻折。[皮卡残骸](Aftermath/Wreck4Dusk.png)的货斗已经撕开。两者都不能驾驶。
+
+通过[集成入口](../../Tools/Integration/verify_main.py)运行 [Aftermath](../../Tools/Rover/verify_aftermath.py)、[Roads](../../Tools/Rover/verify_roads.py) 和 StreetFleet，分别复查残骸分布与机位、道路通行和五款街车的乘降。
+
+[街道导出脚本](../../Tools/Infected/export_roads.py)还会生成 `CityCrossings.inl`，给百老汇斜街、桥梁和隧道口留出通路。改动城市路网后执行 `python Tools/Infected/export_roads.py --check` 核对数据。
+
+Quest 只绘制附近的瓦砾和车壳，碰撞范围保持不变。桌面启动时加 `-FarmMobileDebris` 可以复查这套显示逻辑。Aftermath 会检查出生点附近的绘制数量，以及换街区后当前机位对应的瓦砾或车壳是否出现。
 
 ## 驾驶武装载具和摩托车
 

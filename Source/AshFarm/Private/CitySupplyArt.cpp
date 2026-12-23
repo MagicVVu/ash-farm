@@ -150,6 +150,20 @@ struct FGoods : AshMotorArt::FCoach
         }
     }
 
+    void Medkit()
+    {
+        // A zip case with a white first-aid mark on both visible faces.
+        Panel(Olive,{0,0,3},{14,22,6},1);
+        Panel(Ink,{0,0,5.6},{14.4,22.4,.8},1);
+        Panel(Orange,{0,0,7},{14,22,2.2},1);
+        for (int Side : {-1,1}) Panel(Olive,{0,Side*8.,8.24},{14,1.7,.3});
+        Panel(Linen,{0,0,8.25},{9,3,.4});
+        Panel(Linen,{0,0,8.27},{3,9,.42});
+        Panel(Linen,{-7.1,0,2.8},{.4,5,1.6});
+        Panel(Linen,{-7.13,0,2.8},{.42,1.6,4.5});
+        Panel(Brass,{-7.32,-8,5.1},{.6,2.1,2});
+    }
+
     void SalvageCase()
     {
         Panel(Wood,{0,0,26.5},{54,90,49},1);
@@ -191,6 +205,7 @@ UStaticMesh* Model(ECitySupply Kind)
             case ECitySupply::Bread: Art.Loaf(); break;
             case ECitySupply::Rice: Art.Sack(); break;
             case ECitySupply::Ammo556: Art.Rounds(); break;
+            case ECitySupply::Medkit: Art.Medkit(); break;
             default: return nullptr;
         }
         Part=Art.Bake(Surface);

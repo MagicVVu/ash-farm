@@ -21,6 +21,7 @@ suites = {
     "Serpent": "CitySiege/verify_serpent.py",
     "MotorPool": "Rover/verify_motorpool.py",
     "StreetFleet": "Rover/verify_street_fleet.py",
+    "Aftermath": "Rover/verify_aftermath.py",
     "VehicleFire": "Rover/verify_fire.py",
     "CityWildlife": "Fauna/verify_city_wildlife.py",
     "Infected": "Infected/verify_main.py",

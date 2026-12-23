@@ -8,7 +8,7 @@ class AFarmPlayerController;
 struct FCitySupplyScene;
 
 // Stable AFD1 indices shared with ny_supplies.py. The first five slots are edible.
-enum class ECitySupply : uint8 { Water, Crackers, Apple, Bread, Rice, Rifle, Ammo556, Laser };
+enum class ECitySupply : uint8 { Water, Crackers, Apple, Bread, Rice, Rifle, Ammo556, Laser, Medkit };
 
 struct FCitySupplyInfo
 {

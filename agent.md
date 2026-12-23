@@ -61,6 +61,7 @@
 | 熨斗大厦 | 两侧街墙收拢到圆角船首，保留窗带、横向线脚和挑檐 | [街角](Docs/Look/CityFlatiron.png) |
 | 布鲁克林桥 | 双尖拱、四根主缆与密集斜拉索。中央桥柱下方架空，留出角色通道 | [石塔](Docs/Look/CityArch.png) |
 | 步行 | 细裂纹、坑沿、剥落沥青、碎石和风积沙相互穿插，风沙横穿街道，不遮断行走视野 | [街面](Docs/Look/CityPavement.png) · [损毁街区](Docs/Look/CityScars.png) · [沙暴](Docs/Look/CityDust.png) |
+| 战损路肩 | 露筋混凝土、碎砖和断梁沿路缘堆积。用翻折的引擎盖、缺失的车门和撕开的货斗区分车壳与可驾驶车辆。给路口、入户通道和车门留出空间 | [砖堆](Docs/Rover/Aftermath/Rubble1Day.png) · [废车](Docs/Rover/Aftermath/Wreck3Day.png) · [皮卡](Docs/Rover/Aftermath/Wreck4Dusk.png) |
 | 夜间 | 时代广场灯牌、零散窗灯和部分路灯间歇失电。隧道保留稳定灯列，检查光源和照亮的路面同步明暗 | [时代广场](Docs/Look/CityNeon.png) · [故障灯实录](Docs/Look/CityPower.mp4) |
 
 [街面风化](Tools/M04/Warehouse/ny_erosion.py) 与[风沙](Tools/M04/Warehouse/ny_wind.py) 单独成组，不承担路面碰撞。前者在通行带内只绘制平面痕迹，后者利用顶点密度、两层运动纹理和深度渐隐。晴天由农场进入市区后，近地雾偏向浅赭色，夜间浮尘减弱，沙暴时加强。暖白、青色、琥珀色三组灯使用不同周期，灯管材质和对应的灯光函数共用时间曲线。农场工作灯和室内灯不接故障线路。

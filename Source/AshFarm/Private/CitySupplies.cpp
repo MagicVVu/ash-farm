@@ -22,9 +22,10 @@ const FCitySupplyInfo& FCitySupplyInfo::Get(ECitySupply Kind)
         {"Food_Rice",     TEXT("Rice meal"),  40},
         {"Weapon_Rifle",  TEXT("Carbine"),     0},
         {"Ammo_556",      TEXT("5.56 mm"),     0},
-        {"Weapon_Laser",  TEXT("Laser cannon"),0}
+        {"Weapon_Laser",  TEXT("Laser cannon"),0},
+        {"Medkit",        TEXT("Medkit"),      0}
     };
-    static_assert(UE_ARRAY_COUNT(Items)==int32(ECitySupply::Laser)+1);
+    static_assert(UE_ARRAY_COUNT(Items)==int32(ECitySupply::Medkit)+1);
     return Items[int32(Kind)];
 }
 
@@ -78,7 +79,7 @@ struct FCitySupplyScene
             File << X << Y << Z << Yaw << Kind << Count << Support;
             const FVector P(X,Y,Z);
             if (P.ContainsNaN() || P.GetAbsMax()>500000 || !FMath::IsFinite(Yaw) ||
-                Kind>uint8(ECitySupply::Laser) || !Count || Support>1) return false;
+                Kind>uint8(ECitySupply::Medkit) || !Count || Support>1) return false;
             Streets.FindOrAdd(Cell(P)).Add(FSpot{FTransform(FRotator(0,Yaw,0),P),ECitySupply(Kind),Count,Support!=0,{}});
         }
         return !File.IsError() && File.AtEnd();
@@ -98,7 +99,11 @@ struct FCitySupplyScene
     void Show(UWorld* World,const FSpot& Spot,const FVector& Player)
     {
         const FVector P=Spot.Pose.GetLocation();
-        if (FMath::Abs(P.Z-Player.Z)>480. || FVector::DistSquared2D(P,Player)>FMath::Square(1750.)) return;
+        // Most loose items are smaller than 25 cm. Keep adjacent furniture in
+        // view but do not spawn a whole block's contents for the two eyes.
+        constexpr double Radius = PLATFORM_ANDROID ? 950. : 1450.;
+        constexpr double Height = PLATFORM_ANDROID ? 280. : 430.;
+        if (FMath::Abs(P.Z-Player.Z)>Height || FVector::DistSquared2D(P,Player)>FMath::Square(Radius)) return;
         const FIntVector Key(FMath::RoundToInt32(P.X),FMath::RoundToInt32(P.Y),FMath::RoundToInt32(P.Z));
         if (auto* Existing=Visible.Find(Key))
         {
@@ -267,7 +272,7 @@ bool UCitySupplies::Focus(AFarmPlayerController& Player,FString& Prompt,bool Tak
         Kit->PlayPickup();
         Prompt=FString::Printf(TEXT("%s  +%d"),Info.Label,Accepted);
     }
-    else if (!Owned) Prompt=TEXT("Pack or ammo reserve full");
+    else if (!Owned) Prompt=Display->Kind==ECitySupply::Medkit ? TEXT("Medkit pouch full") : TEXT("Pack or ammo reserve full");
     if (Player.Terminal) Player.Terminal->Notify(Prompt);
     return true;
 }

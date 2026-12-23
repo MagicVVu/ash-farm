@@ -55,8 +55,9 @@ def exercise():
         report["screenshots"].append(name + ".png")
         unreal.log("SUPPLY_CAPTURE " + name)
 
-    def nearest(kind, room):
-        return min((r for r in rows if r["kind"] == kind and room in r["name"]),
+    def nearest(kind, room, count=None):
+        return min((r for r in rows if r["kind"] == kind and room in r["name"] and
+                    (count is None or r["count"] == count)),
                    key=lambda r: math.hypot(*r["xyz"][:2]))
 
     def displayed(position):
@@ -87,10 +88,10 @@ def exercise():
         yield from input_action(pc, "FarmInteract")
         check(name + " no duplicate", verify(), True)
 
-    market = nearest("Rice", "Market")
+    market = nearest("Rice", "Market", 1)
     for i, room in enumerate(("Purifier", "Dorm", "Market", "Kitchen", "Market")):
         name = FOOD[i].removeprefix("Food_")
-        row = nearest(name, room)
+        row = nearest(name, room, 1)
         yield from pick(row, name, lambda: kit.get_carry_quantity(FOOD[i]) == 1)
     # Test the corresponding meter at its upper bound without depending on
     # how long streaming the five pickup locations took.
@@ -210,6 +211,14 @@ def exercise():
     check("repacked food usable", kit.consume_provision("Food_Apple"), True)
     check("food capped", kit.get_hunger(), 100.)
     check("food leaves injuries for medkits", kit.get_health(), 35.)
+    before = kit.get_medkits()
+    yield from pick(nearest("Medkit", " hospital "), "FirstAid", lambda: kit.get_medkits() == before+1)
+    before = kit.get_carry_quantity("Water")
+    bundle = nearest("Water", "Purifier", 3)
+    yield from pick(bundle, "WaterReserve", lambda: kit.get_carry_quantity("Water") == before+3)
+    yield from face(upper)
+    yield from face(bundle)
+    check("bundle stays collected", displayed(bundle["xyz"]), False)
     yield from stop()
 
 

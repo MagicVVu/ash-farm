@@ -1,5 +1,6 @@
 #include "GreylineRover.h"
 #include "StreetFleet.h"
+#include "StreetAftermath.h"
 
 #include "Camera/CameraTypes.h"
 #include "CityInfected.h"
@@ -93,6 +94,7 @@ void AGreylineRover::InstallMotorPool()
         if (!Parked) UE_LOG(LogTemp,Warning,TEXT("Motor pool has no clear %s bay"),VTOL?TEXT("VTOL"):TEXT("tank"));
     }
     InstallStreetFleet();
+    StreetAftermath::Install(GetWorld());
     BikeDraw.GenerateNewSeed();
     for (int I=0;I<3;++I) RefreshBikes();
     GetWorldTimerManager().SetTimer(BikeClock,this,&AGreylineRover::RefreshBikes,5.f,true);

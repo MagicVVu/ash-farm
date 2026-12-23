@@ -1,6 +1,7 @@
 #include "StreetFleet.h"
 
 #include "CityStreets.h"
+#include "StreetClearance.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -82,6 +83,36 @@ namespace StreetCars
         const FVector Right(-F.Y,F.X,0);
         const FCollisionQueryParams Query(SCENE_QUERY_STAT(StreetParking),false);
         const FVector Half=Car.Size*.5;
+        using namespace InfectedStreets;
+        if (StreetClearance::BlocksCrossing(P, Half.Size2D())) return false;
+        // On a tight bend the next chord can turn towards the bonnet or
+        // boot. Leave at least a bus half-width (122 cm) along the whole bay.
+        const double Buffer=Half.Y+127.;
+        if (VisitNearby(P,Half.X+Buffer,[&](const FSegment& Road)
+        {
+            const FVector Start(Road.North,Road.East,0);
+            FVector A,B;
+            FMath::SegmentDistToSegmentSafe(P-F*Half.X,P+F*Half.X,
+                Start,Start+FVector(Road.DX,Road.DY,0),A,B);
+            return FVector::DistSquared2D(A,B)<FMath::Square(Buffer);
+        })) return false;
+
+        // A door approach is walkable ground and will pass the physics test.
+        // Leave the path from the pavement to the threshold open, including
+        // entrances at an angle to the kerb on residential bends.
+        const double Reach=Half.Size2D()+400.+90.; // longest approach plus pedestrian clearance
+        const int32 Start=int32(Algo::LowerBoundBy(Doors,P.X-Reach,&FDoor::North));
+        for (int32 I=Start; I<int32(UE_ARRAY_COUNT(Doors)) && Doors[I].North<=P.X+Reach; ++I)
+        {
+            const auto& Door=Doors[I];
+            if (FMath::Abs(Door.East-P.Y)>Reach) continue;
+            const FVector Axis=Door.Inward();
+            const double X=FMath::Abs(FVector::DotProduct(Axis,F));
+            const double Y=FMath::Abs(FVector::DotProduct(Axis,Right));
+            const double Depth=Half.X*X+Half.Y*Y+90.;
+            if (Door.Lateral(P)<Half.X*Y+Half.Y*X+90. &&
+                Door.Along(P)>-Door.Approach-Depth && Door.Along(P)<Depth) return false;
+        }
         const bool Bus=Car.Kind==EGreylineDrive::Bus;
         const FVector Outward=Bus ? Right : -Right;
         const FVector Centre=P+F*245.+Outward*68.+FVector(0,0,Half.Z+12.);
@@ -106,7 +137,9 @@ bool AGreylineRover::MakeStreetShell()
     const FVector P=GetActorLocation();
     const int32 Paint=Street->PaintAt(P);
     Body->SetStaticMesh(Shell(Kind,Paint));
-    constexpr float FleetRange = PLATFORM_ANDROID ? 5200.f : 26000.f;
+    // Cull the chassis and wheels together. The denser parking grid should
+    // not keep several extra blocks of distant wheel geometry on screen.
+    constexpr float FleetRange = PLATFORM_ANDROID ? 6500.f : 18000.f;
     Body->SetCullDistance(FleetRange);
     const bool Heavy=Kind==EGreylineDrive::Bus || Kind==EGreylineDrive::Van;
     static TWeakObjectPtr<UStaticMesh> Rims[2];
@@ -144,7 +177,7 @@ void AGreylineRover::InstallStreetFleet()
         if (Protected(Mid)) continue;
         const FVector F=Delta.GetSafeNormal();
         // Exclude junctions, including the crossing streets on sloping grids.
-        if (Road.Radius<500 && VisitNearby(Mid,1470.,[&](const FSegment& Other)
+        if (VisitNearby(Mid,1470.,[&](const FSegment& Other)
         {
             const FVector Tangent(Other.DX,Other.DY,0);
             return FMath::Abs(FVector::DotProduct(Tangent.GetSafeNormal(),F))<.72 &&
@@ -156,17 +189,22 @@ void AGreylineRover::InstallStreetFleet()
     Bays.StableSort([](const FBay& A,const FBay& B){return A.Mid.SizeSquared()<B.Mid.SizeSquared();});
     TArray<FVector> OccupiedBays;
     TSet<FIntPoint> Blocks;
+    FRandomStream Kerb(804);
     auto ParkAt = [&](const FBay& Bay,const FStreetVehicleSpec& Car,bool NearFarm)
     {
-        const FIntPoint Block(FMath::FloorToInt32(Bay.Mid.X/12000.),FMath::FloorToInt32(Bay.Mid.Y/12000.));
+        // One random bay per 63 m square. Also enforce a gap across cell
+        // boundaries so adjacent bends leave space for traffic and bikes.
+        constexpr double Cell=6300.;
+        const FIntPoint Block(FMath::FloorToInt32(Bay.Mid.X/Cell),FMath::FloorToInt32(Bay.Mid.Y/Cell));
         if (!NearFarm && Blocks.Contains(Block)) return false;
         if (Car.Kind==EGreylineDrive::Bus && Bay.Width<500.) return false;
-        const double Spacing=NearFarm?3200.:7600.;
+        const double Spacing=NearFarm?3200.:4200.;
         for (const FVector& Site : OccupiedBays)
             if (FVector::DistSquared2D(Site,Bay.Mid)<FMath::Square(Spacing)) return false;
         // Always parallel park on the right. Flip the heading to try the
         // opposite kerb when a streetlight, shelter or burned car is in the way.
-        for (double Side : {1.,-1.})
+        const double First=NearFarm || Kerb.RandRange(0,1)==0 ? 1. : -1.;
+        for (double Side : {First,-First})
         {
             const FVector F=Bay.Forward*Side;
             const FVector P=Bay.Mid+FVector(-F.Y,F.X,0)*(Bay.Width-Car.Size.Y*.5-47.);

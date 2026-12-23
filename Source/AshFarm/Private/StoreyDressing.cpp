@@ -78,13 +78,15 @@ struct FBay
             {
                 const double U=196.*((J+.5)/N-.5);
                 const double H=Pitch-Random.RandRange(8,18);
-                // A real item replaces a carton on the reachable middle shelf.
-                if (I==1 && J==Roll%4 && (Use==Market || Clinic) && Roll<(Clinic?35:72))
+                // Replace cartons with working supplies on two reachable shelves.
+                // The first slot retains the old item and its single-serving count.
+                if ((I==1 || I==2) && J==(Roll+2*(I-1))%4 && (Use==Market || Clinic))
                 {
                     static constexpr ECitySupply Goods[]={
                         ECitySupply::Rice,ECitySupply::Bread,ECitySupply::Crackers,ECitySupply::Apple};
                     if (!Clinic) Dye(); // Keep the remaining stock's random colours.
-                    Put(Clinic?ECitySupply::Water:Goods[(Roll/4)%4],U,40,Z);
+                    if (Clinic) Put(I==1?ECitySupply::Water:ECitySupply::Medkit,U,40,Z);
+                    else Put(Goods[(Roll/4+I-1)%4],U,40,Z,I);
                     continue;
                 }
                 if (Use==Library)
@@ -448,13 +450,19 @@ struct FBay
         case Transit: Departure(); break;
         }
         // These work surfaces have an open patch in front of their fixtures.
-        if (Use==Kitchen && Roll<62)
+        if (Use==Kitchen)
+        {
             Put(Roll<28?ECitySupply::Bread:Roll<48?ECitySupply::Rice:ECitySupply::Apple,61,47,94);
-        if (Use==Laundry && Roll<14) Put(ECitySupply::Water,26,49,100);
-        if ((Use==Radio || Use==Office) && Roll<21)
+            Put(ECitySupply::Water,24,53,94,2);
+        }
+        if (Use==Laundry) Put(ECitySupply::Water,26,49,100);
+        if (Use==Radio || Use==Office)
             Put(Roll<11?ECitySupply::Water:ECitySupply::Crackers,-84,51,81);
-        if (Use==Classroom && Roll<30) Put(ECitySupply::Apple,72,41,81);
-        if (Use==Transit && Roll<25) Put(ECitySupply::Crackers,0,41,49);
+        if (Use==Classroom) Put(ECitySupply::Apple,72,41,81);
+        if (Use==Transit) Put(ECitySupply::Crackers,0,41,49);
+        if (Use==Dorm || Use==Ward)
+            Put(Use==Ward?ECitySupply::Medkit:ECitySupply::Crackers,21,54,64);
+        if (Use==Lounge) Put(ECitySupply::Bread,44,56,52.5);
         // Flat fittings sit above the finished floor and never take collision.
         if (Use==Dorm || Use==Lounge || Use==Office || Use==Library)
         {
@@ -496,20 +504,18 @@ struct FBay
             for (int S:{-1,1})
             {
                 B("olive",S*41,27,79,53,37,2);
-                if (S==1 && Use==Lounge && Roll<38)
+                if (S==1)
                     Put(Roll<21?ECitySupply::Apple:ECitySupply::Crackers,39,33,80);
+                else if (Use==Kitchen)
+                    Put(Roll%2?ECitySupply::Rice:ECitySupply::Bread,-39,33,80,2);
                 else B("bone",S*41,29,81,23,23,3,false,12*S);
                 B("zinc",S*60,16,87,10,10,14);
             }
         }
         else
         {
-            const bool Armoury=Use==Police && Roll<85;
-            const bool Water=(Use==Purifier && Roll<75) || (Use==Ward && Roll<55) ||
-                             (Use==Nursery && Roll<23) || (Use==Machine && Roll<13);
-            const bool Snack=(Use==Dorm && Roll<36) || (Use==Library && Roll<16) ||
-                             (Use==Archive && Roll<10);
-            if (Armoury)
+            const bool Books=Use==Transit || Use==Market;
+            if (Use==Police)
             {
                 B("olive",-3,29,78.5,96,41,1);
                 if (Roll<4) Put(ECitySupply::Laser,-3,29,79);
@@ -523,13 +529,17 @@ struct FBay
             {
                 B("paper",-15,28,79,53,34,2,false,-8);
                 B("brass",-11,29,81,3,24,2,false,29);
-                if (Water) Put(ECitySupply::Water,47,31,78);
-                if (Snack) Put(Roll%2?ECitySupply::Crackers:ECitySupply::Apple,47,31,78);
+                if (Use==Purifier || Use==Ward || Use==Nursery || (Use==Machine && Roll<40))
+                    Put(ECitySupply::Water,47,31,78);
+                else if (Use==Machine || Use==Radio)
+                    Put(ECitySupply::Ammo556,47,31,78,Use==Radio?18:12);
+                else if (Use==Pharmacy) Put(ECitySupply::Medkit,47,31,78);
+                else if (!Books) Put(Roll%2?ECitySupply::Crackers:ECitySupply::Apple,47,31,78);
             }
             for (int J=0;J<3;++J)
             {
                 const char* Cover=Clean?"canvas":Dye();
-                if (!Armoury && !Water && !Snack)
+                if (Books)
                     B(Cover,47,23,81+6*J,42,29,6,false,J*6-5);
             }
             B("steel",-59,22,99,5,5,42);
@@ -544,7 +554,7 @@ struct FBay
         }
     }
 
-    void Cases(bool Bench) const
+    void Cases(bool Bench,int32 Roll) const
     {
         if (Bench)
         {
@@ -565,6 +575,10 @@ struct FBay
                 B("paper",U,51,Z+26,28,2,12);
             }
         }
+        // The left end of a bench and the gap between the packing straps
+        // are open even in the narrow bays. Keep some of these surfaces bare.
+        if (Roll<46)
+            Put(Roll%2?ECitySupply::Bread:ECitySupply::Water,-38,31,Bench?47:93,2);
     }
 };
 }
@@ -591,20 +605,20 @@ void Dress(const FRoom& Room,FPlace Box,FSupply Supply)
     if (Wide)
     {
         const FBay Other{Box,Supply,Random,D-2,Hand*.26*W,H,0,-Hand};
-        if (Seating || Stock) Other.Cases(Seating);
+        if (Seating || Stock) Other.Cases(Seating,Roll);
         else Other.Table(Use,false,Roll);
     }
     if (D>=300)
     {
         const double Spread=FMath::Min(94.,(D-300)*.33);
         const FBay Left{Box,Supply,Random,(D-90)*.5+Spread,Hand*(W*.5-2),H,Hand,-Hand};
-        if (Wide && !Seating && !Stock) Left.Cases(Use==Classroom || Use==Kitchen);
+        if (Wide && !Seating && !Stock) Left.Cases(Use==Classroom || Use==Kitchen,(Roll+31)%100);
         else Left.Table(Use,W>=356,Roll);
         if (D>=422 || W>=545)
         {
             const FBay Right{Box,Supply,Random,(D-90)*.5-Spread,-Hand*(W*.5-2),H,-Hand,Hand};
             if (Use==Classroom || Use==Office || Use==Library) Right.Table(Use,W>=356,100);
-            else Right.Cases(Wide?!Seating:Seating);
+            else Right.Cases(Wide?!Seating:Seating,(Roll+67)%100);
         }
     }
 }

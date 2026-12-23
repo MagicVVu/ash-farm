@@ -7,7 +7,7 @@ Local +Y runs along the counter and the item's front faces local -X.
 import argparse
 from collections import Counter
 import json
-from math import cos, sin, radians, isfinite
+from math import cos, sin, radians, isfinite, hypot
 from pathlib import Path
 from random import Random
 from struct import Struct
@@ -23,8 +23,8 @@ from station_geometry import Station
 ROOT = Path(__file__).resolve().parents[3]
 OUTPUT = ROOT / "Content/0_/Glazing/Supplies.bin"
 RECORD = Struct("<4fBBH")
-WATER, CRACKERS, APPLE, BREAD, RICE, RIFLE, AMMO, LASER = range(8)
-NAMES = ("Water", "Crackers", "Apple", "Bread", "Rice", "Rifle", "Ammo556", "Laser")
+WATER, CRACKERS, APPLE, BREAD, RICE, RIFLE, AMMO, LASER, MEDKIT = range(9)
+NAMES = ("Water", "Crackers", "Apple", "Bread", "Rice", "Rifle", "Ammo556", "Laser", "Medkit")
 
 
 class _Survey(ny_access._Surveyor):
@@ -33,23 +33,27 @@ class _Survey(ny_access._Surveyor):
     room = None
     style = None
 
-    def add(self, kind, point, angle=0, *, crate=False, step=1.15):
+    def add(self, kind, point, angle=0, *, crate=False, step=1.15, count=None):
         east, north, height = ny_plan.world(*self.point(point))
         # Swapping author XY into UE XY also reverses the yaw.
         yaw = (180-self.yaw-angle) % 360 - 180
         t = radians(yaw)
-        count = self.rng.choice((12, 18, 24)) if kind == AMMO else 1
+        if count is None:
+            count = self.rng.choice((12, 18, 24)) if kind == AMMO else 1
         self.s.items.append(dict(
             name=self.room, kind=NAMES[kind], count=count, support=int(crate),
             xyz=(north, east, height), yaw=yaw,
             feet=(north-step*100*cos(t), east-step*100*sin(t), self.floor*100),
-            aim=(north, east, height+(56 if crate else 0)+(12, 3, 5, 5, 11, 4, 6, 5)[kind])))
+            aim=(north, east, height+(56 if crate else 0)+(12, 3, 5, 5, 11, 4, 6, 5, 5)[kind])))
 
     def entry(self, kind, *points):
         x, y, self.floor = points[-2]
         self.style = None
         self.door = x, y
-        self.rng = Random(round(x*100)*1000003 + round(y*100))
+        seed = round(x*100)*1000003 + round(y*100)
+        self.rng = Random(seed)
+        # Stock new surfaces without changing the original per-door choices.
+        self.pantry = Random(seed ^ 0x714B)
         self.room = f"{self.group} {self.lot} {kind} {len(self.s.rooms)}"
         self.s.rooms.append(self.room)
         if kind.startswith(("row_", "tower_", "house_", "tenement_")):
@@ -71,43 +75,69 @@ class _Survey(ny_access._Surveyor):
         x, y, z = center
         t = radians(rot[2])
 
-        def top(kind, u, v, dz=None, turn=0, step=1.15):
+        def top(kind, u, v, dz=None, turn=0, step=1.15, count=None):
             self.add(kind, (x+u*cos(t)-v*sin(t), y+u*sin(t)+v*cos(t),
-                            z+(size[2]/2 if dz is None else dz)), rot[2]+turn, step=step)
+                            z+(size[2]/2 if dz is None else dz)), rot[2]+turn, step=step, count=count)
 
         # Desks have different depths in the room and turn independently of
         # the house. Keep the register, open book, cups and plants uncovered.
         use = self.style
         choose = self.rng.choice
+        stock = self.pantry.choice
         if size == (2.62, 1.02, .12):
             if use == "Market":
                 top(choose((RICE, BREAD)), -1.06, -.29)
                 top(APPLE, -.56, -.36)
                 top(choose((CRACKERS, WATER)), -.07, -.18)
+                top(stock((BREAD, RICE, CRACKERS)), 1.10, -.29, count=3)
+                top(WATER, 1.08, .14, count=2)
             elif use == "Kitchen":
                 # Keep the QA viewpoint in the gap between the bench and the stairs.
                 top(choose((RICE, BREAD)), -.23, -.18, step=1.35)
                 top(choose((WATER, APPLE)), .19, -.12, step=1.40)
+                top(stock((APPLE, WATER)), -1.04, .21, count=2)
+                top(stock((CRACKERS, RICE)), 1.05, .22, count=2)
             elif use == "Laundry":
                 top(choose((WATER, CRACKERS)), choose((.28, .83)), -.25)
+                top(stock((APPLE, WATER)), .0, -.26, count=2)
+                top(stock((BREAD, CRACKERS)), 1.14, -.21, count=2)
             elif use == "Library":
                 top(choose((WATER, CRACKERS, APPLE)), .37, -.27)
+                top(stock((BREAD, CRACKERS)), 1.07, -.27, count=2)
+                top(WATER, -.04, -.39, count=2)
             elif use == "Nursery":
                 top(WATER, 1.06, -.22)
+                top(stock((RICE, APPLE)), -1.06, -.26, count=2)
+                top(WATER, -.13, -.24, count=2)
         elif use == "Lounge" and size == (1.33, .74, .44):
             top(choose((CRACKERS, APPLE, BREAD)), .13, -.245, step=.8)
+            top(WATER, -.53, -.18, step=.8, count=2)
+            top(stock((APPLE, CRACKERS)), .49, -.217, step=.8, count=2)
         elif use == "Pharmacy" and size == (2.37, .92, .14):
             top(WATER, .43, -.27)
+            # Exposed end of the triage bed, beside the draped linen.
+            top(MEDKIT, -1.09, -.17, turn=90)
         elif use == "Radio" and size == (1.39, .74, .72):
             top(choose((AMMO, CRACKERS, WATER, WATER)), -.29, -.11)
+            top(AMMO, .37, -.17, count=12)
+            top(stock((MEDKIT, WATER)), .27, .16)
         elif use == "Purifier" and size == (.54, .41, .64) and mat == "olive":
             # The exposed front lip of the decanting bench.
             top(WATER, 0, -.298, -.32)
             top(WATER, .72, -.298, -.32)
+            top(WATER, -.72, -.298, -.32, count=3)
+            top(WATER, 1.44, -.298, -.32, count=3)
         elif size == (.086, .086, .38) and mat == "dark":
             # Base of the bedside lamp is the cabinet top in every home.
             if use == "Dorm" or self.rng.randrange(5) == 0:
                 top(choose((WATER, CRACKERS, APPLE)), .219, -.225, -.19)
+            else:
+                top(stock((WATER, BREAD, RICE, CRACKERS)), .218, -.215, -.19, count=2)
+            # A travel ration on the opposite corner of every bedside table.
+            top(stock((CRACKERS, APPLE, BREAD)), -.211, -.21, -.19, count=2)
+            if use == "Dorm" or self.pantry.randrange(3) == 0:
+                spare = stock((MEDKIT, WATER, AMMO))
+                top(spare, -.226, .20, -.19, count=12 if spare == AMMO else 1)
         elif use == "empire" and size == (6.35, 1.23, .12):
             top(WATER, .38, -.24)
             top(CRACKERS, -.04, -.32)
@@ -156,6 +186,7 @@ class _Survey(ny_access._Surveyor):
         elif kind == "hospital":
             put(WATER, -1.92, 8.02)
             put(WATER, .09, 8.16)
+            put(MEDKIT, -1.54, 8.02)
         elif kind == "school":
             put(APPLE, -4.28, -.55, .905, 180, step=.96)
             put(CRACKERS, 2.51, 5.28, .905, 180)
@@ -230,9 +261,13 @@ def verify(rows):
     import ny_erosion
     from ny_lift_plans import _intersects
 
+    homes = Counter(row["name"] for row in rows if row["name"].split()[-1] in SHOPS)
+    assert homes and min(homes.values()) >= 3, homes.most_common()[-5:]
+    assert all(1 <= row["count"] <= 255 for row in rows)
+
     # Conservative boxes around CitySupplyArt, in cm along UE XYZ.
     sizes = ((12,12,26), (13,23,6), (12,12,13), (15,26,11),
-             (18,24,26), (23,86,10), (18,25,12), (23,86,10))
+             (18,24,26), (23,86,10), (18,25,12), (23,86,10), (16,24,10))
     grid, supported = {}, set()
     for index, row in enumerate(rows):
         y,x,z = row["xyz"]  # Mesh vertices are in author XY order.
@@ -240,7 +275,16 @@ def verify(rows):
         d,w,h = sizes[NAMES.index(row["kind"])]
         if row["support"]:
             d,w,h = 60,96,h+56
-        grid.setdefault((x//400,y//400), []).append(
+        # Check neighbouring pickups too, including across grid boundaries.
+        # Circumscribed circles cover any counter or crate orientation.
+        j,k = int(x//400),int(y//400)
+        radius = hypot(w,d)/2
+        for cell_x in range(j-1,j+2):
+            for cell_y in range(k-1,k+2):
+                for i,a,b,t,_,_,u,v,height in grid.get((cell_x,cell_y), ()):
+                    if t < z+h and z < t+height:
+                        assert hypot(x-a,y-b) >= radius+hypot(u,v), (rows[i],row)
+        grid.setdefault((j,k), []).append(
             (index,x,y,z,cos(angle),sin(angle),w/2,d/2,h))
 
     class Clearance(Station):

@@ -58,7 +58,13 @@ def inspect_parking(world):
                 incomplete.append(dict(model=model, at=position(car), missing=missing))
     # Even two full-length buses end to end need less than ten metres.
     gap = min((math.dist(a[:2], b[:2]) for i, a in enumerate(points) for b in points[:i]), default=0)
+    nearby = sum(math.hypot(*p[:2]) <= 20000 for p in points)
+    report["fleet_size"] = len(points)
+    report["within_200m"] = nearby
     report["minimum_spacing_cm"] = round(gap, 1)
+    # The former 120 m parking grid produced 165 cars, seven near the farm.
+    check("at least double the city fleet", len(points) >= 330, True)
+    check("at least double the cars around the farm", nearby >= 14, True)
     check("all parked models have body and four wheels", incomplete, [])
     check("street parking has clearance", gap > 1000, True)
 
