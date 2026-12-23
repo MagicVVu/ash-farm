@@ -1,5 +1,7 @@
 # Ash Farm on Quest 3S
 
+**Using the team's headset?** The APK is installed. Open **App Library → Unknown Sources → Ash Farm** on the headset. You can leave the PC disconnected. See the [first harvest walkthrough](../../README.md#first-harvest) to try the interactions. The build steps below are for developers installing on another device or updating a build.
+
 Standalone Quest and Windows PCVR share the Main map, OpenXR rig, Touch controls, farm simulation and assets. The headset supplies the view and field of view in both modes. The desktop camera's sprint zoom and step motion stay on the monitor.
 
 ## Standalone Quest 3S
@@ -121,7 +123,7 @@ Main PIE previews with a simulated controller and a flat camera
 ### First field test
 
 - Face the well by the water treatment building. Select it, press **Pump water**, and check that the reserve rises only once per squeeze.
-- Harvest a ripe bed. Plant a carrot, check seed inventory, irrigate and confirm that soil moisture rises while the well reserve falls. Try greenhouse installation when timber is available.
+- Harvest a ripe bed and pack the crop. Plant a carrot, check seed inventory and water it. The watering count should rise by one and the backpack should lose one bottle. The pump reserve is separate. Fit a greenhouse with three building materials.
 - Select the warehouse terminal and choose **Pack rations** to transfer one serving at a time. Close the terminal with the right grip, release and squeeze again to open the field inventory. Use **Eat and drink** when a reserve runs low. Check the counts before and after. Try the residence light switch, then operate the gate from its control box.
 - Aim at a nearby city supply and squeeze the trigger. Intact glass blocks the pointer. Fire at the pane, then release and squeeze again to collect the supply. Hold the trigger after pickup and confirm that no shot follows.
 - Collect equipment at the armory. Test a shot into cover, a reload and loss of tracking with the trigger held. Hold the left grip while walking and firing, then release it and check that the status panel disappears.
