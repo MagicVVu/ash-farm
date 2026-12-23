@@ -5,6 +5,7 @@
 #include "AshFarmInventorySubsystem.h"
 #include "BasinEcology.h"
 #include "CombatTypes.h"
+#include "CityInfected.h"
 #include "Components/BoxComponent.h"
 #include "Engine/World.h"
 #include "ExpeditionCache.h"
@@ -54,6 +55,69 @@ bool FCombatMawBehaviour::RunTest(const FString& Parameters)
     const float Rush=Maw.Patrol(Seen,.4f,850.f,1200.f);
     TestTrue(TEXT("Maw rushes only after warning"),Rush<0.f);
     TestEqual(TEXT("Rush state is explicit"),Maw.Action,FName(TEXT("Rush")));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmRocketBlastTest,
+    "AshFarm.Combat.RocketBlast",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFarmRocketBlastTest::RunTest(const FString& Parameters)
+{
+    FTestWorldWrapper Fixture;
+    if (!Fixture.CreateTestWorld(EWorldType::Game)) return false;
+    auto* World = Fixture.GetTestWorld();
+    auto* Body = World->SpawnActor<ACharacter>(FVector(0,0,100),FRotator::ZeroRotator);
+    auto* PC = World->SpawnActor<AFarmPlayerController>();
+    if (!Body || !PC || !Fixture.BeginPlayInTestWorld()) return false;
+    PC->Possess(Body);
+    PC->SetViewTarget(Body);
+    auto* Kit = PC->GetExpeditionLoadout();
+    if (!Kit || !Kit->Equip(EFieldWeapon::Launcher)) return false;
+    auto Tick = [Kit](float Dt) { Kit->TickComponent(Dt,LEVELTICK_All,&Kit->PrimaryComponentTick); };
+    FVector Eye;
+    FRotator Aim;
+    PC->GetPlayerViewPoint(Eye,Aim);
+    const auto Point = [&](double X, double Y)
+    {
+        return Body->GetPawnViewLocation()+Aim.RotateVector(FVector(X,Y,0));
+    };
+    auto* Wall = World->SpawnActor<AActor>();
+    auto* Box = NewObject<UBoxComponent>(Wall);
+    Wall->SetRootComponent(Box);
+    Box->InitBoxExtent(FVector(4,900,900));
+    Box->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+    Box->SetWorldLocationAndRotation(Point(300,0),Aim);
+    Box->RegisterComponent();
+    FRandomStream Random(32);
+    const auto Spawn = [&](double X, double Y)
+    {
+        auto* Target = World->SpawnActor<ACityInfected>(Point(X,Y)-FVector(0,0,100),FRotator::ZeroRotator);
+        Target->bRaider=true;
+        Target->Configure(3,Random);
+        return Target;
+    };
+    auto* Near = Spawn(220,120);
+    auto* Far = Spawn(220,-355);
+    auto* Behind = Spawn(390,110);
+    auto* Outside = Spawn(230,570);
+    TestTrue(TEXT("Fire into thin cover"),Kit->Fire());
+    Tick(.1f);
+    TestFalse(TEXT("Cover detonates the projectile"),Kit->HasRocketInFlight());
+    TestTrue(TEXT("Shooter injured"),Kit->GetHealth()>0.f && Kit->GetHealth()<100.f);
+    TestTrue(TEXT("Multiple creatures hit with falloff"),Near->GetHealth()<Far->GetHealth() && Far->GetHealth()<Far->GetMaxHealth());
+    TestEqual(TEXT("No splash through cover"),Behind->GetHealth(),Behind->GetMaxHealth());
+    TestEqual(TEXT("Outside blast radius"),Outside->GetHealth(),Outside->GetMaxHealth());
+    const float Injured=Kit->GetHealth(), Once=Near->GetHealth();
+    TestTrue(TEXT("Reload after splash"),Kit->Reload());
+    Tick(2.3f);
+    TestTrue(TEXT("No repeated damage during visual trails"),Kit->GetHealth()==Injured && Near->GetHealth()==Once);
+    Box->SetWorldLocation(Point(780,0));
+    auto* Direct = Spawn(610,0);
+    TestTrue(TEXT("Second rocket"),Kit->Fire());
+    Tick(.2f);
+    TestEqual(TEXT("Direct strike is not also a splash"),Direct->GetHealth(),Direct->GetMaxHealth()-200.f);
+    TestEqual(TEXT("Shooter safe at distance"),Kit->GetHealth(),Injured);
     return true;
 }
 

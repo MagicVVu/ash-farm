@@ -26,7 +26,7 @@ In management view, left click selects an object. Right click uses the object or
 
 ## Food, water and construction
 
-On Quest, squeeze the **right grip** for the pack. Choose a slot and assign a weapon. **A** draws the first and **B** the second. Press the same button again to stow it. To pick up food, a water bottle or ripe produce, point at it and squeeze the **right trigger**. Your weapon goes away. Press **A** to eat or drink one serving, or **B** to keep the rest. On PC use **E**, then **1** or **2**.
+On Quest, stow your gun and squeeze the **right grip** for the pack. With a gun drawn, the right grip toggles the sight. Hold the left grip on foot to see your status. Choose a slot and assign a weapon. **A** draws the first and **B** the second. Press the same button again to stow it. To pick up food, a water bottle or ripe produce, point at it and squeeze the **right trigger**. Your weapon goes away. Press **A** to eat or drink one serving, or **B** to keep the rest. On PC use **E**, then **1** or **2**.
 
 A newly planted bed uses one bottle from your pack when planted and another at 50% growth. Water each bed separately. Dry crops wait until watered. The six starting beds are halfway grown, so the six starting bottles can finish that first planting. For a fresh cycle of all six beds, set aside twelve bottles plus drinking water. The well’s reserve stays separate.
 

@@ -1,4 +1,5 @@
 #include "FarmGate.h"
+#include "ItemFoley.h"
 #include "AshFarmInventorySubsystem.h"
 #include "CityInfected.h"
 #include "FarmPlayerController.h"
@@ -348,6 +349,7 @@ bool AFarmGate::Restore()
     ShowImpact(ImpactTime);
     Pose();
     if (Broken) Drive(!bNight);
+    ItemFoley::Use(this,"Materials");
     return true;
 }
 

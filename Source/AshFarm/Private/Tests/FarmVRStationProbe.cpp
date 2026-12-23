@@ -56,11 +56,12 @@ struct FFarmVRStationProbe
             Touch.bLeft=Touch.bRight=Touch.bAim=true;
             Touch.LeftGrip=Args[1]=="Vitals" ? .84f : 0.f;
             Touch.RightGrip=Args[1]=="Aim" ? .84f : 0.f;
-            Touch.Trigger=Args[1]=="Fire" ? .9f : 0.f;
+            const bool bBlast = Args[1]=="Blast";
+            Touch.Trigger=Args[1]=="Fire" || bBlast ? .9f : 0.f;
             Touch.A=Args[1]=="A";
             Touch.X=Args[1]=="X";
             Touch.Reload=Args[1]=="Reload";
-            Rig->Eyes->SetRelativeRotation(FRotator(-5,0,0));
+            Rig->Eyes->SetRelativeRotation(FRotator(bBlast ? -23 : -5,0,0));
             const auto Eye=Rig->Eyes->GetComponentTransform();
             Rig->Left->SetWorldTransform(FTransform(FRotator(6,16,-23),FVector(42,-19,-19))*Eye);
             Rig->Right->SetWorldTransform(FTransform(FRotator(6,-16,23),FVector(42,19,-19))*Eye);
@@ -70,6 +71,14 @@ struct FFarmVRStationProbe
             {
                 Rig->HandleTouch(1.f/60.f,Touch,false);
                 Touch.A=Touch.X=Touch.Reload=false;
+            }
+            if (bBlast)
+            {
+                // Take a deterministic sample of a real ground impact in Main.
+                auto* Kit = PC->GetExpeditionLoadout();
+                for (int32 I=0; I<24 && Kit->HasRocketInFlight(); ++I)
+                    Kit->TickComponent(.01f,LEVELTICK_All,&Kit->PrimaryComponentTick);
+                Kit->TickComponent(.135f,LEVELTICK_All,&Kit->PrimaryComponentTick);
             }
             PC->UpdateCameraManager(1.f/60.f);
             return;

@@ -119,6 +119,7 @@ private:
     UPROPERTY() TObjectPtr<UWidgetComponent> Screen;
     UPROPERTY() TObjectPtr<UWidgetComponent> Vitals;
     float VitalsRefresh = 0.f;
+    TArray<int32,TInlineAllocator<12>> DisplayedVitals;
     bool bShowVitals = false;
     UPROPERTY() TObjectPtr<UFarmVRPanel> Panel;
     UPROPERTY() TObjectPtr<UFarmVRPointer> Pointer;

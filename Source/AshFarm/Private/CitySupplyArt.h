@@ -10,6 +10,6 @@ namespace CitySupplyArt
 {
 // The supporting surface is at local Z=0. Return full dimensions in cm.
 FVector Build(AActor* Item, ECitySupply Kind);
-void InHand(UStaticMeshComponent* Part,FName Id);
+void InHand(UStaticMeshComponent* Part,FName Id,bool bOpenBottle=false);
 void AddCase(AActor* Stand);
 }

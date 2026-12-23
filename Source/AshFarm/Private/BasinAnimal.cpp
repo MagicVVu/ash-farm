@@ -174,6 +174,7 @@ bool ABasinAnimal::Settle(ABasinPopulation& Population,FName Kind, int32 Id, con
 {
     Life.Species = Kind;
     Number = Id;
+    if (!Life.Monster()) CombatHealth=100.f;
     InitialSize = SizeFactor = Size;
     Time = .81f * Id;
     Life.Forage = Guide.IsValid() || Kind == "Fox" || Life.Monster() || Life.Flying() ? 0 : 4;
@@ -277,12 +278,49 @@ bool ABasinAnimal::ApplyCombatHit(float Damage,AActor* Source)
     if (CombatHealth>0.f) return true;
     bCombatDefeated=true;
     UAshFarmAudio::Death(this,EMonsterVoice::Beast,Basin::PredatorPitch(Life.Flying()));
-    for (TActorIterator<ABasinPopulation> It(GetWorld()); It; ++It)
-    {
-        It->DefeatClan(ClanId);
-        break;
-    }
+    TActorIterator<ABasinPopulation> Population(GetWorld());
+    if (Population) Population->DefeatClan(ClanId);
     return true;
+}
+
+bool ABasinAnimal::BlastWildlife(UWorld* World,const FVector& Origin,float Radius,AActor* Source,
+    const FCollisionQueryParams* CoverQuery)
+{
+    if (!World || !FMath::IsFinite(Radius) || Radius<=0.f || Origin.ContainsNaN()) return false;
+    const FCollisionQueryParams DefaultQuery(SCENE_QUERY_STAT(WildlifeBlast),false,Source);
+    const auto& Query=CoverQuery ? *CoverQuery : DefaultQuery;
+    TArray<int32,TInlineAllocator<8>> Losses;
+    bool Hurt=false;
+    for (ABasinAnimal* Animal:Census(World))
+    {
+        // Combat hitboxes participate in the normal blast overlap. The remaining
+        // rigs have no collision, and their actor pivot can be on the ground.
+        if (Animal==Source || Animal->bCombatReady || Animal->bCombatDefeated) continue;
+        const auto* Body=Animal->Parts.FindRef("Body").Get();
+        const FVector Target=Body ? Body->Bounds.Origin : Animal->GetActorLocation();
+        const float Range=FVector::Distance(Origin,Target);
+        if (Range>Radius || World->LineTraceTestByChannel(Origin,Target,ECC_Visibility,Query)) continue;
+        Hurt=true;
+        const float Damage=FMath::Lerp(150.f,35.f,Range/Radius);
+        Animal->CombatHealth=FMath::Max(0.f,Animal->CombatHealth-Damage);
+        if (!Animal->Life.Monster()) Animal->Life.Alarm=4.f;
+        if (Animal->CombatHealth<=0.f)
+        {
+            Animal->bCombatDefeated=true;
+            Losses.AddUnique(Animal->ClanId);
+        }
+    }
+    // Resolve families only after every member has had an independent cover test.
+    if (!Losses.IsEmpty())
+    {
+        TActorIterator<ABasinPopulation> Population(World);
+        if (Population)
+        {
+            for (int32 Id:Losses) Population->ResolveBlast(Id);
+            Population->LinkResidents();
+        }
+    }
+    return Hurt;
 }
 
 FVector ABasinAnimal::Point(float Along) const
@@ -316,6 +354,11 @@ void ABasinAnimal::Tick(float DeltaSeconds)
     const APawn* Visitor = PC && PC->Exploring() ? PC->GetPawn() : nullptr;
     const bool bRam = Life.Browser();
     SenseClan(Seen,Visitor);
+    if (Life.Flying() && Life.Alarm>0.f)
+    {
+        Seen.bShadow=true;
+        Life.Alarm=FMath::Max(0.f,Life.Alarm-DeltaSeconds);
+    }
     if (Visitor && Life.Monster() && IsLeader())
     {
         const FVector Place=Visitor->GetActorLocation();

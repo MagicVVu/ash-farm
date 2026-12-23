@@ -10,7 +10,6 @@ class AFarmGate;
 class AFarmPlayerController;
 class UStaticMeshComponent;
 class UInstancedStaticMeshComponent;
-class USoundBase;
 
 UCLASS(Transient,NotBlueprintable)
 class ASHFARM_API AWatchGun : public AActor, public IFarmInteractable
@@ -30,7 +29,6 @@ private:
     UPROPERTY() TObjectPtr<USceneComponent> Head;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Ray;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Stripe;
-    UPROPERTY() TObjectPtr<USoundBase> Sound;
     UPROPERTY() TObjectPtr<class USpotLightComponent> Searchlight;
     bool bLaser=false, bGhost=false, bReady=false;
     float Delay=0, Glow=0, Search=0;

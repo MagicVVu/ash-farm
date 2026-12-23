@@ -3,6 +3,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/WidgetComponent.h"
 #include "GameFramework/Character.h"
+#include "ItemFoley.h"
 #include "FieldPack.h"
 #include "FarmBuildingSubsystem.h"
 #include "NightWatch.h"
@@ -102,6 +103,17 @@ void UFarmVRRig::UpdateVitals(float Dt)
     VitalsRefresh -= Dt;
     if (VitalsRefresh > 0.f) return;
     VitalsRefresh = .1f;
+    // Reuse the last render target while the rounded readout is unchanged.
+    const bool Laser = Kit->GetWeapon()==EFieldWeapon::Laser;
+    const bool Venting = Laser && (Kit->IsReloading() || Kit->IsOverheated());
+    const int32 Heat = Laser ? FMath::RoundToInt(100.f*(Venting ? Kit->GetServiceProgress() : Kit->GetHeat())) : 0;
+    const TArray<int32,TInlineAllocator<12>> Current = {
+        Kit->GetMedkits(), FMath::RoundToInt(Kit->GetHealth()), FMath::RoundToInt(Kit->GetStamina()),
+        FMath::RoundToInt(Kit->GetMaxStamina()), FMath::RoundToInt(Kit->GetHunger()), FMath::RoundToInt(Kit->GetThirst()),
+        int32(Kit->GetWeapon()), Kit->GetMagazine(), Kit->GetReserve(), Kit->IsReloading(), Kit->IsOverheated(), Heat
+    };
+    if (DisplayedVitals == Current) return;
+    DisplayedVitals = Current;
     auto Rows = SNew(SVerticalBox);
     const FLinearColor Leaf(FColor::FromHex("B5D198")), Low(FColor::FromHex("FB906B"));
     auto Row = [&Rows](const TCHAR* Name, const FString& Number, FLinearColor Tint)
@@ -117,7 +129,7 @@ void UFarmVRRig::UpdateVitals(float Dt)
     {
         const float Fraction = FMath::Clamp(Value / Max,0.f,1.f);
         if (Fraction <= .25f) Tint = Low;
-        Row(Name,FString::Printf(TEXT("%.0f / %.0f"),Value,Max),Tint);
+        Row(Name,FString::Printf(TEXT("%d / %d"),FMath::RoundToInt(Value),FMath::RoundToInt(Max)),Tint);
         Rows->AddSlot().AutoHeight().Padding(0,0,0,4)
         [
             Plate(Recess,0,SNew(SBox).HAlign(HAlign_Left)
@@ -133,10 +145,8 @@ void UFarmVRRig::UpdateVitals(float Dt)
     if (Kit->GetCapacity())
         Ammo = FString::Printf(TEXT("%s%d  /  %d"),Kit->IsReloading()?TEXT("Reload   "):TEXT(""),
             Kit->GetMagazine(),Kit->GetReserve());
-    else if (Kit->GetWeapon()==EFieldWeapon::Laser)
-        Ammo = Kit->IsReloading() || Kit->IsOverheated()
-            ? FString::Printf(TEXT("Vent  %.0f%%"),100.f*Kit->GetServiceProgress())
-            : FString::Printf(TEXT("Heat  %.0f%%"),100.f*Kit->GetHeat());
+    else if (Laser)
+        Ammo = FString::Printf(TEXT("%s  %d%%"),Venting ? TEXT("Vent") : TEXT("Heat"),Heat);
     const bool Locked = Kit->GetWeapon()==EFieldWeapon::Laser && Kit->IsOverheated();
     Row(*Kit->GetWeaponName(),Ammo,Locked || (Kit->GetCapacity() && !Kit->GetMagazine()) ? Low : Amber);
     Vitals->SetSlateWidget(Plate(Ink,FMargin(20,11),Rows));
@@ -604,7 +614,9 @@ FReply UFarmVRPanel::ActivateKey(FName Action)
         else if (Action=="Extend")
         {
             auto* Stock=PC->GetGameInstance()->GetSubsystem<UAshFarmInventorySubsystem>();
-            Feedback=Stock && Stock->FitBay()?TEXT("Depot extended."):TEXT("Check your building materials.");
+            const bool Extended=Stock && Stock->FitBay();
+            if (Extended) ItemFoley::Use(PC,"Materials");
+            Feedback=Extended?TEXT("Depot extended."):TEXT("Check your building materials.");
         }
         else Placement=Action;
     }
@@ -633,7 +645,7 @@ FReply UFarmVRPanel::ActivateKey(FName Action)
     {
         if (auto* Hazards = PC->GetWorld()->GetSubsystem<UFarmDisasterSubsystem>())
         {
-            Hazards->Repair(Target);
+            if (Hazards->Repair(Target)) ItemFoley::Use(PC,"Materials");
             Feedback = Hazards->GetLastMessage();
         }
     }
@@ -644,19 +656,19 @@ FReply UFarmVRPanel::ActivateKey(FName Action)
         if (Action=="LabSeeds" || Action=="FieldCare")
             bLabSeeds = Action=="LabSeeds" && !Bed->CurrentPlant;
         else if (Action=="Carrot" || Action=="Cabbage" || ASeedLab::Unlocked(PC->GetWorld(),Action))
-            Feedback = Bed->PlantSeed(Action) ? TEXT("Seeds planted") : TEXT("Check seed stock and bed.");
+            Feedback = ItemFoley::Sow(Bed,Action) ? TEXT("Seeds planted") : TEXT("Check seed stock and bed.");
         else if (Action=="Harvest")
             Feedback = Bed->HarvestToHand() ? TEXT("In hand. Close, then A to eat or B to pack.") : TEXT("Check ripeness and free your hand.");
         else if (Action=="Cover")
             Feedback = PC->UpgradeSelectedBed() ? TEXT("Greenhouse installed") : TEXT("Requires 3 materials and an open bed.");
         else if (Action=="Irrigate")
         {
-            Feedback=Bed->WaterFromPack()?TEXT("Watered. One bottle used."):TEXT("Check your backpack for bottled water.");
+            Feedback=ItemFoley::Irrigate(Bed)?TEXT("Watered. One bottle used."):TEXT("Check your backpack for bottled water.");
         }
     }
     else if (auto* Well = Cast<AHandPump>(Target); Well && Action=="Pump")
     {
-        const float Added = Well->PressPump();
+        const float Added = ItemFoley::Pump(Well);
         Feedback = Added>0 ? FString::Printf(TEXT("Water reserve   +%.0f"),Added) : TEXT("Pump full or offline.");
     }
     else if (auto* Gate = Cast<AFarmGate>(Target))

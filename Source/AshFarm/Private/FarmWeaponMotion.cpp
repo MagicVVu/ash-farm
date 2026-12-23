@@ -94,13 +94,13 @@ FFarmReload FFarmReload::Sample(EFieldWeapon Weapon, float T)
     case EFieldWeapon::DesertEagle:
     {
         const bool Pistol = Weapon == EFieldWeapon::DesertEagle;
-        Pose.Grip = FTransform(FRotator(Pistol?27:12,-16,Pistol?45:35)*Hold,
-            FVector(-4,-6,8)*Hold + FVector(-1,0,1.4)*Tap);
+        Pose.Grip = FTransform(FRotator(Pistol?20:12,-16,Pistol?48:35)*Hold,
+            FVector(2,-5,10)*Hold + FVector(-1,0,1.4)*Tap);
         const FVector Well = Pistol ? FVector(0,0,-1.6) : FVector(13,0,-.5);
-        const FVector Out = Pistol ? FVector(-4,-9,-26) : FVector(4,-10,-30);
+        const FVector Out = Pistol ? FVector(-3,-10,-14) : FVector(4,-10,-19);
         const FVector Magazine = Well + Out*Pull;
         Pose.Payload = FTransform(FRotator(-11,0,-14)*Pull,Magazine);
-        Hand = Magazine + FVector(0,-1,Pistol?-9:-5);
+        Hand = Magazine + FVector(0,-1,Pistol?-5:-4);
         Pose.bVisible = true;
         // Push the base home, then rack the slide / charge the receiver.
         const float Rack = Ramp(.75f,.82f)-Ramp(.88f,.96f);
@@ -120,7 +120,7 @@ FFarmReload FFarmReload::Sample(EFieldWeapon Weapon, float T)
             + FVector(27,0,0)*Feed;
         Pose.Payload = FTransform(FRotator(40,-18,0)*(1.f-Lift),Round);
         Pose.bVisible = T>.18f && T<.81f;
-        Hand = Round + FVector(-6.-14.*Feed,-2,-2);
+        Hand = Round + FVector(-6.-14.*Feed,-4,-3);
         break;
     }
     case EFieldWeapon::Laser:

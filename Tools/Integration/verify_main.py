@@ -53,6 +53,8 @@ suites.update(Hazards="M12/verify_main.py", Furniture="M04/Warehouse/verify_furn
               VRStations="VR/verify_stations.py", VRTravel="VR/verify_travel.py",
               VRHands="VR/verify_hands.py")
 suites["Audio"] = "Audio/verify_main.py"  # Requires a live mixer.
+suites.update(MotorAudio="Rover/verify_audio.py", ArsenalAudio="Arsenal/verify_audio.py",
+              ItemAudio="Audio/verify_items.py")
 level_editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 if level_editor.is_in_play_in_editor() or not all(key in suites for key in selected):
     raise RuntimeError("Open Main with PIE stopped and check ASHFARM_INTEGRATION_SUITES")

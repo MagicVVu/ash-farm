@@ -1,4 +1,5 @@
 #include "GreylineRover.h"
+#include "AshFarmFoley.h"
 #include "StreetFleet.h"
 #include "StreetAftermath.h"
 
@@ -17,7 +18,6 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/HUD.h"
 #include "Kismet/GameplayStatics.h"
-#include "Sound/SoundWave.h"
 #include "TimerManager.h"
 
 FName AGreylineRover::GetVehicleType() const
@@ -180,7 +180,12 @@ void AGreylineRover::AirStep(float Dt,float Throttle,float Turn,bool bBrake)
         return;
     }
     FVector Next=Here+Heading.Vector()*(Speed*Dt);
-    if (!Clear(Here,Next)) { Speed=0; Next=Here; }
+    if (!Clear(Here,Next))
+    {
+        MetalImpact(FMath::Abs(Speed));
+        Speed=0;
+        Next=Here;
+    }
     if (!Clear(Here,Here)) return;
     // Keep inside the playable region and bounded even above the map edge.
     FHitResult Floor;
@@ -207,11 +212,18 @@ void AGreylineRover::AirStep(float Dt,float Throttle,float Turn,bool bBrake)
             SetActorLocationAndRotation(Lift,Touch);
             return;
         }
+        // A rejected descent onto an occupied or obstructed pad is a hull
+        // strike. The successful landing and altitude limiter above are quiet.
+        MetalImpact(-LiftSpeed);
         Lift.Z=FMath::Max(Next.Z,Z+12.);
         LiftSpeed=0;
     }
     if (Clear(Next,Lift)) Next=Lift;
-    else LiftSpeed=0;
+    else
+    {
+        MetalImpact(FMath::Abs(LiftSpeed));
+        LiftSpeed=0;
+    }
     Clearance=float(FMath::Max(0.,Next.Z-Z));
     bLanded=false;
     SetActorLocationAndRotation(Next,Heading);
@@ -278,7 +290,7 @@ void AGreylineRover::UpdateTurret(float Dt)
     Blast->SetWorldLocation(End);
     Blast->SetWorldScale3D(FVector(Air?.64:2.55));
     Blast->SetHiddenInGame(!Contact);
-    if (GunSound) UGameplayStatics::PlaySound2D(this,GunSound,.74f,Air?.92f:.72f);
+    UAshFarmFoley::Play(this, Air ? TEXT("VtolFire") : TEXT("TankFire"), Air ? .57f : .82f);
     if (!Contact) return;
 
     auto Strike=[&](AActor* Other,float Power)

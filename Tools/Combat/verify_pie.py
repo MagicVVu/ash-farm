@@ -56,8 +56,9 @@ def exercise():
     ok('pawn loadout',kit is not None)
     ok('starting health',kit.get_health()==100)
     ok('start holstered',kit.is_holstered())
-    ok('all four weapons available at spawn',all(kit.owns(slot) for slot in
-        (unreal.FieldWeapon.KNIFE,unreal.FieldWeapon.RIFLE,unreal.FieldWeapon.LAUNCHER,unreal.FieldWeapon.LASER)))
+    ok('all five weapons available at spawn',all(kit.owns(slot) for slot in
+        (unreal.FieldWeapon.KNIFE,unreal.FieldWeapon.RIFLE,unreal.FieldWeapon.LAUNCHER,
+         unreal.FieldWeapon.LASER,unreal.FieldWeapon.DESERT_EAGLE)))
     ok('carbine in A and launcher in B',kit.get_slot_weapon(0)==unreal.FieldWeapon.RIFLE and
        kit.get_slot_weapon(1)==unreal.FieldWeapon.LAUNCHER)
     ok('starter ammunition',kit.get_ammo()==90 and kit.get_carry_quantity('Ammo_Rocket')==5)

@@ -1,4 +1,5 @@
 #include "HandPump.h"
+#include "ItemFoley.h"
 
 #include "FarmCoolingComponent.h"
 #include "FarmDisaster.h"
@@ -45,7 +46,7 @@ void AHandPump::OnFarmInteracted_Implementation(APlayerController* Controller)
 {
     if (!CoolingComponent || CoolingComponent->TryActivate())
     {
-        PressPump();
+        ItemFoley::Pump(this);
     }
 }
 

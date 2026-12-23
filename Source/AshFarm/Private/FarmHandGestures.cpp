@@ -109,7 +109,7 @@ void FFarmHandGesture::Consume(FName Item)
     auto Sip = [](double Pitch)
     {
         const FRotator Tilt(Pitch,4,-14);
-        const FVector Neck(3,-1,3 + 12.6*1.39);
+        const FVector Neck(3,-1,3 + 12.6*1.39 - 2.2);
         const FVector Grip = FVector(25,0,-11) - Tilt.RotateVector(Neck);
         return FFarmHandClip::FKey{Grip.X,Grip.Y,Grip.Z,Tilt.Pitch,Tilt.Yaw,Tilt.Roll};
     };

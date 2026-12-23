@@ -344,7 +344,7 @@ void AFarmPlayerController::TickFieldView(float Dt)
         if (!IsDriving() || bMenu || bDown) StopFire();
         StopAim();
     }
-    else if (bTriggerHeld && ReachTime<=0.f && HealTime<=0.f) Kit->Fire();
+    else if (bTriggerHeld && ReachTime<=0.f && HealTime<=0.f) Kit->Fire(nullptr,true);
     // An empty magazine can start reloading inside Fire. Keep the trigger
     // held for automatic weapons but require a new sight command afterwards.
     if (Kit->IsHolstered() || Kit->IsReloading() || Kit->GetWeapon()==EFieldWeapon::Knife ||
@@ -393,7 +393,7 @@ void AFarmPlayerController::TickFieldView(float Dt)
             FTransform(FRotator(15,-11,17),FVector(34,18,-22)));
         if (Eating)
         {
-            CitySupplyArt::InHand(HandProvision,Gesture.Provision());
+            CitySupplyArt::InHand(HandProvision,Gesture.Provision(),Gesture.BottleOpen());
             HandProvision->SetVisibility(true);
         }
         return;

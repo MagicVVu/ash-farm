@@ -37,7 +37,7 @@ def exercise():
     check("fresh health",kit.get_health(),100.0)
     check("start with empty hands",kit.is_holstered(),True)
     weapons=unreal.FieldWeapon
-    for weapon in (weapons.KNIFE,weapons.RIFLE,weapons.LAUNCHER,weapons.LASER):
+    for weapon in (weapons.KNIFE,weapons.RIFLE,weapons.LAUNCHER,weapons.LASER,weapons.DESERT_EAGLE):
         check("owned before looting "+str(weapon),kit.owns(weapon),True)
     check("slot A starts with the carbine",kit.get_slot_weapon(0)==weapons.RIFLE,True)
     check("slot B starts with the launcher",kit.get_slot_weapon(1)==weapons.LAUNCHER,True)

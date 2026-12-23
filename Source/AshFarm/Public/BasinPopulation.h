@@ -61,6 +61,7 @@ public:
 
 private:
     friend class ABasinAnimal;
+    friend class FBasinBlastTest;
     void CityJoints(FName Kind,TMap<FName,FVector>& Pivots) const;
     UStaticMesh* CityPart(FName Kind,FName Joint,const TMap<FName,FVector>& Pivots);
     UPROPERTY(Transient)
@@ -70,6 +71,8 @@ private:
     void Refresh(bool Initial);
     bool IsWatching() const;
     bool Settle(int32 Id);
+    void Retire(ABasinAnimal& Animal);
+    void ResolveBlast(int32 Id);
     void Dismiss(int32 Id,double Cooldown);
     void LinkResidents();
     bool bDefeatingClan=false;

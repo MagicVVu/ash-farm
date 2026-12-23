@@ -12,16 +12,17 @@ SOURCE = ROOT/"ArtSource/Arsenal"
 ASSETS = "/Game/0_/Combat/Arsenal"
 
 
-def install(hands_only=False):
+def install(hands_only=False, parts=None):
     groups = json.loads((SOURCE/"layout.json").read_text(encoding="utf-8"))["groups"]
+    hands = {"FP_"+key for key in ("GripR","SupportL","OpenL","OpenR","RestL","RestR")}
     expected = {"FP_"+key for key in ("Rifle","Rocket","Laser","Knife","Mag","Flash",
-                                       "GripR","SupportL","OpenL","OpenR")}
+                                       "DesertEagle","EagleMag","Cell","RocketRound",
+                                       "RifleSight","RocketSight","LaserSight","DesertEagleSight")} | hands
     assert {g["name"] for g in groups} == expected
-    if hands_only:
-        hands = {"FP_GripR","FP_SupportL","FP_OpenL","FP_OpenR"}
-        groups = [g for g in groups if g["name"] in hands]
-        if len(groups) != 4 or {g["file"] for g in groups} != {name+".fbx" for name in hands}:
-            raise RuntimeError("Expected the four original glove FBX files")
+    selected = hands if hands_only else {"FP_"+key for key in parts} if parts else expected
+    groups = [g for g in groups if g["name"] in selected]
+    if len(groups) != len(selected) or {g["file"] for g in groups} != {name+".fbx" for name in selected}:
+        raise RuntimeError("Missing or invalid Arsenal meshes: "+str(selected))
     keys = {key for g in groups for key in g["materials"]}
     mats = {key:station.load(station.PACKAGE+"/Materials/M_"+key) for key in keys}
     meshes = station.import_meshes(groups, mats, source=SOURCE, folder=ASSETS, smooth=True, reset_slots=True)
@@ -38,4 +39,7 @@ def install(hands_only=False):
 
 
 if __name__ == "__main__":
-    install(hands_only=ue.SystemLibrary.parse_param(ue.SystemLibrary.get_command_line(),"ArsenalHandsOnly"))
+    command = ue.SystemLibrary.get_command_line()
+    _,_,params = ue.SystemLibrary.parse_command_line(command)
+    install(hands_only=ue.SystemLibrary.parse_param(command,"ArsenalHandsOnly"),
+            parts=params["ArsenalParts"].split(",") if "ArsenalParts" in params else None)

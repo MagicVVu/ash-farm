@@ -59,6 +59,17 @@ def exercise():
             hand()
             yield from screenshot(ui, name+"Reload")
             yield from until(lambda: not kit.is_reloading(), name+" ready")
+            if name == "Launcher":
+                hand("Idle", 30)
+                before = kit.get_health()
+                kit.set_component_tick_enabled(False)
+                try:
+                    hand("Blast")
+                    check("Ground contact detonates", kit.has_rocket_in_flight(), False)
+                    check("Splash hits shooter", 0 < kit.get_health() < before, True)
+                    yield from screenshot(ui, "Blast")
+                finally:
+                    kit.set_component_tick_enabled(True)
             hand("A", 32)
             check(name+" stowed", kit.is_holstered(), True)
         for resource, name, samples in (("Water", "Drink", 41), ("Food_Apple", "Apple", 30),

@@ -8,7 +8,6 @@
 #include "MotorCoachwork.h"
 #include "RecoveryRover.h"
 #include "Components/InstancedStaticMeshComponent.h"
-#include "Sound/SoundWave.h"
 
 
 // Hard-surface parts batched by mechanical pivot. Dimensions in cm. A bike
@@ -584,7 +583,5 @@ bool AGreylineRover::MakeShell()
         Effect->SetAbsolute(true,true,true);
         Effect->SetHiddenInGame(true);
     }
-    GunSound=LoadObject<USoundWave>(nullptr,Air?TEXT("/Game/0_/Combat/Arsenal/S_Rifle.S_Rifle"):
-        TEXT("/Game/0_/Combat/Arsenal/S_Rocket.S_Rocket"));
     return Body->GetStaticMesh() && Turret->GetStaticMesh() && Barrel->GetStaticMesh();
 }

@@ -1,4 +1,5 @@
 #include "PlantBed.h"
+#include "ItemFoley.h"
 #include "Farmstead.h"
 #include "FarmGameMode.h"
 #include "FarmPlayerController.h"
@@ -55,7 +56,7 @@ void APlantBed::OnFarmInteracted_Implementation(APlayerController* Controller)
         }
         else if (NeedsWater())
         {
-            WaterFromPack();
+            ItemFoley::Irrigate(this);
         }
     }
     else
@@ -63,7 +64,7 @@ void APlantBed::OnFarmInteracted_Implementation(APlayerController* Controller)
         // A second interact just after harvesting must not spend a seed
         // while the player is still deciding what to do with the fresh crop.
         if (const auto* Kit = FindGrowersPack(GetWorld()); Kit && Kit->GetHeldCount() > 0) return;
-        PlantSeed(SeedRow);
+        ItemFoley::Sow(this,SeedRow);
     }
 }
 

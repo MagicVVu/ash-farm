@@ -1,4 +1,6 @@
 #include "NightWatch.h"
+#include "ItemFoley.h"
+#include "AshFarmFoley.h"
 #include "CityInfected.h"
 #include "FarmPlayerController.h"
 #include "FarmSeason.h"
@@ -123,6 +125,7 @@ bool ANightWatch::Deploy(FVector Location,bool Laser)
         Gun->Destroy();
         return false;
     }
+    UAshFarmFoley::At(this, TEXT("TurretMount"), Location, .65f, Laser ? 1.08f : .94f);
     return true;
 }
 
@@ -134,6 +137,7 @@ bool ANightWatch::Pack(AWatchGun* Gun)
     const int32 Cost=AWatchGun::Cost(Gun->IsLaser());
     if (!Depot || Depot->GetRoomFor("Materials")<Cost || Depot->AddResource("Materials",Cost)!=Cost) return false;
     Battery.RemoveSingleSwap(Gun);
+    UAshFarmFoley::At(this, TEXT("TurretPack"), Gun->GetActorLocation(), .58f, Gun->IsLaser() ? 1.08f : .94f);
     Gun->Destroy();
     return true;
 }
@@ -156,6 +160,7 @@ bool ANightWatch::Restore()
     TGuardValue<bool> InTransaction(bBusy,true);
     if (Depot->RemoveResource("Materials",2)!=2) return false;
     Integrity=100;
+    ItemFoley::Use(this,"Materials");
     return true;
 }
 

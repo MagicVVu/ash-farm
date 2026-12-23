@@ -1,4 +1,5 @@
 #include "ExpeditionLoadout.h"
+#include "AshFarmFoley.h"
 
 #include "BasinAnimal.h"
 #include "CityInfected.h"
@@ -11,6 +12,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "FarmPlayerController.h"
+#include "FarmBlastSparks.h"
 #include "FarmGlazing.h"
 #include "FarmVRWeapon.h"
 #include "GameFramework/Pawn.h"
@@ -37,8 +39,9 @@ namespace ExpeditionFX
 void UExpeditionLoadoutComponent::InitEffects()
 {
     if (GetWorld()->GetNetMode() == NM_DedicatedServer) return;
-    Amber = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/0_/Warehouse/Greyline/Materials/M_circuit_amber.M_circuit_amber"));
-    Cyan = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/0_/Warehouse/Greyline/Materials/M_circuit_cyan.M_circuit_cyan"));
+    BlastSparks = MakeShared<FFarmBlastSparks>(GetOwner());
+    Amber = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/0_/Farmstead/M_signal.M_signal"));
+    Cyan = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/0_/Warehouse/Greyline/Materials/M_cyan.M_cyan"));
     auto* Cylinder = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
     auto* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
     auto Make = [this](UStaticMesh* Mesh)
@@ -80,7 +83,7 @@ bool UExpeditionLoadoutComponent::ApplyImpact(AActor* Target, float Damage)
     return bAccepted;
 }
 
-bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
+bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit, bool bRepeat)
 {
     if (OutHit) *OutHit = FHitResult();
     auto* Pawn = Cast<APawn>(GetOwner());
@@ -92,7 +95,8 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
     if ((bBeam && bOverheated) || (bRocket && FlightTime > 0.f)) return false;
     if (GetCapacity() > 0 && GetMagazine() == 0)
     {
-        Reload();
+        // Reserve ammunition starts the same reload as the manual input.
+        if (GetReserve() > 0 || WeaponAudio.DryClick(bRepeat)) Reload();
         return false;
     }
 
@@ -153,7 +157,9 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
     const bool bBlockedBarrel = bVR && bContact;
 
     ++ShotSerial;
-    PlayCue(static_cast<int32>(Equipped));
+    WeaponAudio.ResetTrigger();
+    const auto& Voice = FWeaponFoley::Bank(Equipped);
+    UAshFarmFoley::Play(this, Voice.Fire, Voice.FireGain, 1.f + (ShotSerial % 5 - 2) * .012f);
     if (bRocket)
     {
         --Rockets;
@@ -178,6 +184,7 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
         if (!bContact)
             bContact = GetWorld()->SweepSingleByChannel(Hit, Muzzle, End, FQuat::Identity,
                 ECC_Visibility, FCollisionShape::MakeSphere(24.f), Query);
+        if (bContact) UAshFarmFoley::At(this, TEXT("KnifeHit"), Hit.ImpactPoint, .48f);
     }
     else
     {
@@ -186,6 +193,7 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
             FireDelay = .08f;
             Heat = FMath::Min(1.f, Heat + .085f);
             bOverheated = Heat >= 1.f;
+            if (bOverheated) UAshFarmFoley::Play(this, Voice.Empty, .52f);
             CoolingDelay = bOverheated ? LaserLockDelay : .28f;
         }
         else if (bPistol)
@@ -216,6 +224,8 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit)
 
 void UExpeditionLoadoutComponent::CancelAttacks()
 {
+    StopReloadAudio();
+    WeaponAudio.ResetTrigger();
     // Keep ShotSerial monotonic. The viewmodel treats any change as a new shot.
     ReloadTime = FireDelay = HitFlash = 0.f;
     RayTime = BurstTime = FlightTime = 0.f;
@@ -226,6 +236,7 @@ void UExpeditionLoadoutComponent::CancelAttacks()
 
 void UExpeditionLoadoutComponent::AdvanceEffects(float Seconds)
 {
+    if (BlastSparks) BlastSparks->Advance(Seconds);
     if (RayTime > 0.f && (RayTime -= Seconds) <= 0.f && Tracer)
         Tracer->SetHiddenInGame(true);
     if (BurstTime > 0.f && Burst)
@@ -259,6 +270,8 @@ void UExpeditionLoadoutComponent::AdvanceEffects(float Seconds)
 void UExpeditionLoadoutComponent::Detonate(const FVector& Origin, AActor* DirectHit)
 {
     FlightTime = 0.f;
+    UAshFarmFoley::At(this, TEXT("RocketBlast"), Origin, .74f);
+    if (BlastSparks) BlastSparks->Ignite(Origin, ExpeditionFX::BlastRadius);
     if (Rocket) Rocket->SetHiddenInGame(true);
     if (Burst)
     {
@@ -267,29 +280,55 @@ void UExpeditionLoadoutComponent::Detonate(const FVector& Origin, AActor* Direct
         Burst->SetWorldScale3D(FVector(2.4));
         Burst->SetHiddenInGame(false);
     }
-    // Damage each actor at most once. Major encounters require a direct strike:
-    // nearby walls and splash should never trigger a trial counter or break a seal.
+    // Only a direct strike can trigger a trial counter or break a seal.
+    // Other bodies in the blast shouldn't shield each other like a wall.
     FCollisionQueryParams Query(SCENE_QUERY_STAT(ExpeditionBlast), false, GetOwner());
     TArray<FOverlapResult> Nearby;
-    GetWorld()->OverlapMultiByObjectType(Nearby, Origin, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldDynamic),
+    FCollisionObjectQueryParams Types(ECC_WorldDynamic);
+    Types.AddObjectTypesToQuery(ECC_Pawn);
+    GetWorld()->OverlapMultiByObjectType(Nearby, Origin, FQuat::Identity, Types,
         FCollisionShape::MakeSphere(ExpeditionFX::BlastRadius), Query);
-    TSet<AActor*> Visited;
-    Visited.Add(DirectHit);
+    auto CanTakeSplash = [](const AActor* Actor)
+    {
+        return IsValid(Actor) && (Actor->IsA<ACityInfected>() || Actor->IsA<ACityTitan>()
+            || Actor->IsA<ATowerSerpent>() || Actor->IsA<ABasinAnimal>() || Actor->IsA<AEclipseSentry>()
+            || (Actor->IsA<APawn>() && Actor->FindComponentByClass<UExpeditionLoadoutComponent>()));
+    };
+    for (const auto& Overlap : Nearby)
+        if (CanTakeSplash(Overlap.GetActor())) Query.AddIgnoredActor(Overlap.GetActor());
+
+    // Large creatures have several hit boxes. Keep the best exposed hit,
+    // independent of the order returned by the physics scene.
+    TMap<AActor*, float> Exposure;
     for (const FOverlapResult& Overlap : Nearby)
     {
         auto* Actor = Overlap.GetActor();
         auto* Shape = Overlap.GetComponent();
-        if (!Actor || !Shape || Visited.Contains(Actor)
-            || !(Actor->IsA<ACityInfected>() || Actor->IsA<ACityTitan>() || Actor->IsA<ATowerSerpent>()
-                || Actor->IsA<ABasinAnimal>() || Actor->IsA<AEclipseSentry>())) continue;
-        if (Shape->GetCollisionResponseToChannel(ECC_Visibility) != ECR_Block) continue;
-        FHitResult Cover;
+        if (!Shape || Actor == DirectHit || !CanTakeSplash(Actor)) continue;
+        if (!Actor->IsA<APawn>() && Shape->GetCollisionResponseToChannel(ECC_Visibility) != ECR_Block) continue;
         const FVector Center = Shape->Bounds.Origin;
-        if (GetWorld()->LineTraceSingleByChannel(Cover, Origin, Center, ECC_Visibility, Query)
-            && Cover.GetActor() != Actor) continue;
-        Visited.Add(Actor);
-        const float Falloff = FMath::Clamp(float(FVector::Distance(Origin, Center)) / ExpeditionFX::BlastRadius, 0.f, 1.f);
-        ApplyImpact(Actor, FMath::Lerp(150.f, 35.f, Falloff));
+        if (GetWorld()->LineTraceTestByChannel(Origin, Center, ECC_Visibility, Query)) continue;
+        const float Distance = FVector::Distance(Origin, Center);
+        float& Nearest = Exposure.FindOrAdd(Actor, ExpeditionFX::BlastRadius);
+        Nearest = FMath::Min(Nearest, Distance);
     }
-    ApplyImpact(DirectHit, 200.f);
+    for (const auto& Entry : Exposure)
+    {
+        if (!IsValid(Entry.Key)) continue;
+        const float Falloff = Entry.Value / ExpeditionFX::BlastRadius;
+        if (auto* Other = Entry.Key->FindComponentByClass<UExpeditionLoadoutComponent>())
+            Other->ApplyCombatDamage(FMath::Lerp(90.f, 12.f, Falloff));
+        else ApplyImpact(Entry.Key, FMath::Lerp(150.f, 35.f, Falloff));
+    }
+    if (ABasinAnimal::BlastWildlife(GetWorld(), Origin, ExpeditionFX::BlastRadius, GetOwner(), &Query)) HitFlash = 1.f;
+    if (auto* Other = IsValid(DirectHit) ? DirectHit->FindComponentByClass<UExpeditionLoadoutComponent>() : nullptr)
+        Other->ApplyCombatDamage(200.f);
+    else ApplyImpact(DirectHit, 200.f);
+
+    // The shooter is ignored by the projectile sweeps and cover traces.
+    // Resolve self injury last so a lethal blast still hits everyone else.
+    const FVector Body = GetOwner()->GetActorLocation();
+    const float Distance = FVector::Distance(Origin, Body);
+    if (Distance <= ExpeditionFX::BlastRadius && !GetWorld()->LineTraceTestByChannel(Origin, Body, ECC_Visibility, Query))
+        ApplyCombatDamage(FMath::Lerp(90.f, 12.f, Distance / ExpeditionFX::BlastRadius));
 }

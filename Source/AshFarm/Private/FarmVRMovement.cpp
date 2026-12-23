@@ -347,7 +347,7 @@ void UFarmVRRig::HandleTouch(float Dt, const FFarmTouchInput& Input, bool bFinis
     {
         const auto Slot = Kit->GetWeapon();
         const bool bRepeat = Slot == EFieldWeapon::Rifle || Slot == EFieldWeapon::Laser;
-        if ((bPressed || bRepeat) && Kit->Fire())
+        if ((bPressed || bRepeat) && Kit->Fire(nullptr,!bPressed))
         {
             PC->Gesture = {};
             Motion.Fired(Slot);

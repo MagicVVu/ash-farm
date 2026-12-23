@@ -21,6 +21,7 @@ struct ASHFARM_API FFarmHandGesture
     void Advance(float Seconds);
     bool Active() const { return Clip != nullptr; }
     FName Provision() const;
+    bool BottleOpen() const { return Provision()=="Water" && Phase>.18f && Phase<.84f; }
     FFarmHandPose Sample() const;
 
 private:

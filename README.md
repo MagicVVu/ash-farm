@@ -44,7 +44,7 @@
 
 **探索更新**　[运输车](Docs/Rover/README.md)可经 04 引道往返城区和旧盆地。感染者能追进沿街店铺，角色成功返场会自动补满已持有武器的弹药。
 
-**第一人称战斗**　进入 Main，按 `G` 切第一人称。开局五种武器全部解锁，默认 A 为 30 发连射卡宾枪、B 为火箭筒。可在背包换上 Desert Eagle、激光炮或野战刀。到农场水泵东侧的 `ARMORY` 箱前按 `E` 补充弹药和医疗包。滚轮切换已装备的两把武器，中键打开背包。[武器、生命与操作说明](Docs/Arsenal/README.md) · [第一人称启动](查看生活区.cmd)
+**第一人称战斗**　进入 Main，按 `G` 切第一人称。开局五种武器全部解锁，默认 A 为 30 发连射卡宾枪、B 为火箭筒。火箭弹撞上障碍物会爆炸，4.6 米内的火花也会伤到自己。可在背包换上 Desert Eagle、激光炮或野战刀。到农场水泵东侧的 `ARMORY` 箱前按 `E` 补充弹药和医疗包。滚轮切换已装备的两把武器，中键打开背包。[武器、生命与操作说明](Docs/Arsenal/README.md) · [第一人称启动](查看生活区.cmd)
 
 **城市探索**　在南门货场找矮墙，面向墙按 `W + 空格`。离开基地步行进入纽约街区后，注意四类感染者的攻击预警。[基地实景、翻越与城区敌人](Docs/Streets/README.md)
 
@@ -140,6 +140,8 @@ Windows 下双击 [查看建筑内饰.cmd](查看建筑内饰.cmd) 会打开 Mai
 ## 纽约废城与南部旱谷
 
 从城区沿 04 号引道下行，街头的低频回响会渐渐让位给旧盆地的弦乐。回到农场后，两段配乐都会淡出。戴上耳机可以按声音方向分辨附近的感染者、变异兽和巨型怪物。[区域配乐、怪物音效与试听路线](Tools/Audio/README.md)
+
+九种载具各有启动、持续运转、加速和熄火声。切换驾驶视角时引擎会继续运转。Desert Eagle、卡宾枪和火箭筒可以听到换弹及空仓声，激光炮过热时泄压，冷却后复位。柜门、抽屉、手持食物、装包、饮水、灌溉和五种作物均有对应的声音。[交互音效、素材来源与测试](Tools/Audio/README.md#hands-engines-and-equipment)
 
 [查看居民区.cmd](查看居民区.cmd) 可以俯瞰[布鲁克林的连续弯道](Docs/Look/CityBrooklynBends.png)。街巷在院落前分岔，楼门朝向不同街面。沿街能看到[错落的楼群](Docs/Look/CityBrooklynRoofs.png)和[皇后区的折返支路](Docs/Look/CityQueensLanes.png)。向北可见[皇后区的低层坡屋](Docs/Look/CityQueensRoofs.png)、[哈莱姆的阁楼](Docs/Look/CityHarlemRoofs.png)和[布朗克斯的内院住宅](Docs/Look/CityBronxCourts.png)。1,166 栋住宅中有 233 栋已[完全坍塌](Docs/Look/CityRuin.png)，在[交通图](Docs/Look/NYC.svg)上以赭色标出。
 

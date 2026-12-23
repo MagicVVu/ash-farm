@@ -7,7 +7,7 @@ namespace FieldWeapons
     struct FInfo
     {
         const TCHAR* Key;       // Slate action
-        const TCHAR* Asset;     // SM_FP_ and S_ suffix
+        const TCHAR* Asset;     // SM_FP_ mesh suffix
         const TCHAR* Label;
         const TCHAR* Belt;
         const TCHAR* Type;

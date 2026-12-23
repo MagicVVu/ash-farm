@@ -291,6 +291,281 @@
         "signal"
       ],
       "triangles": 380
+    },
+    {
+      "name": "FP_RestL",
+      "file": "FP_RestL.fbx",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "bounds": [
+        [
+          -61.8636,
+          -37.5443,
+          -27.9345
+        ],
+        [
+          12.5353,
+          7.2668,
+          5.1569
+        ]
+      ],
+      "materials": [
+        "dark",
+        "rubber",
+        "enamel",
+        "orange"
+      ],
+      "triangles": 4520
+    },
+    {
+      "name": "FP_RestR",
+      "file": "FP_RestR.fbx",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "bounds": [
+        [
+          -61.8636,
+          -7.2668,
+          -27.9345
+        ],
+        [
+          12.5353,
+          37.5443,
+          5.1569
+        ]
+      ],
+      "materials": [
+        "dark",
+        "rubber",
+        "enamel",
+        "orange"
+      ],
+      "triangles": 4520
+    },
+    {
+      "name": "FP_DesertEagle",
+      "file": "FP_DesertEagle.fbx",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "bounds": [
+        [
+          -6.4636,
+          -2.39,
+          -6.635
+        ],
+        [
+          23.0,
+          2.39,
+          13.83
+        ]
+      ],
+      "materials": [
+        "rubber",
+        "dark",
+        "steel",
+        "zinc",
+        "orange",
+        "signal"
+      ],
+      "triangles": 4148
+    },
+    {
+      "name": "FP_EagleMag",
+      "file": "FP_EagleMag.fbx",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "bounds": [
+        [
+          -2.4,
+          -1.7,
+          -5.5
+        ],
+        [
+          2.4,
+          1.7,
+          5.4901
+        ]
+      ],
+      "materials": [
+        "steel",
+        "dark",
+        "orange",
+        "brass"
+      ],
+      "triangles": 956
+    },
+    {
+      "name": "FP_Cell",
+      "file": "FP_Cell.fbx",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "bounds": [
+        [
+          -2.7,
+          -1.67,
+          -4.2
+        ],
+        [
+          2.7,
+          1.67,
+          4.2
+        ]
+      ],
+      "materials": [
+        "dark",
+        "white",
+        "steel",
+        "brass",
+        "cyan"
+      ],
+      "triangles": 1768
+    },
+    {
+      "name": "FP_RocketRound",
+      "file": "FP_RocketRound.fbx",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "bounds": [
+        [
+          -14.0,
+          -4.81,
+          -4.81
+        ],
+        [
+          14.0,
+          4.81,
+          4.81
+        ]
+      ],
+      "materials": [
+        "steel",
+        "oxblood",
+        "old_paint",
+        "dark"
+      ],
+      "triangles": 5488
+    },
+    {
+      "name": "FP_RifleSight",
+      "file": "FP_RifleSight.fbx",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "bounds": [
+        [
+          -0.025,
+          -1.195,
+          -0.19
+        ],
+        [
+          0.025,
+          1.195,
+          0.19
+        ]
+      ],
+      "materials": [
+        "dark",
+        "signal"
+      ],
+      "triangles": 28
+    },
+    {
+      "name": "FP_RocketSight",
+      "file": "FP_RocketSight.fbx",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "bounds": [
+        [
+          -0.025,
+          -1.195,
+          -1.065
+        ],
+        [
+          0.025,
+          1.195,
+          0.345
+        ]
+      ],
+      "materials": [
+        "dark",
+        "signal"
+      ],
+      "triangles": 44
+    },
+    {
+      "name": "FP_LaserSight",
+      "file": "FP_LaserSight.fbx",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "bounds": [
+        [
+          -0.025,
+          -1.195,
+          -1.195
+        ],
+        [
+          0.025,
+          1.195,
+          1.195
+        ]
+      ],
+      "materials": [
+        "dark",
+        "cyan"
+      ],
+      "triangles": 36
+    },
+    {
+      "name": "FP_DesertEagleSight",
+      "file": "FP_DesertEagleSight.fbx",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "bounds": [
+        [
+          -0.025,
+          -0.8178,
+          -0.8178
+        ],
+        [
+          0.025,
+          0.8178,
+          0.19
+        ]
+      ],
+      "materials": [
+        "dark",
+        "signal"
+      ],
+      "triangles": 28
     }
   ],
   "rifle": {
@@ -330,6 +605,11 @@
       0,
       -11,
       16
+    ],
+    "round": [
+      -3,
+      0,
+      14
     ]
   },
   "laser": {
@@ -347,6 +627,28 @@
       0,
       0,
       20
+    ],
+    "cell": [
+      12,
+      0,
+      7.8
+    ]
+  },
+  "desert_eagle": {
+    "muzzle": [
+      23,
+      0,
+      8
+    ],
+    "sight": [
+      0,
+      0,
+      12
+    ],
+    "mag": [
+      0,
+      0,
+      -1.6
     ]
   }
 }

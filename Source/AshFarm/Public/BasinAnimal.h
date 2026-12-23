@@ -8,6 +8,7 @@
 class UStaticMeshComponent;
 class UBoxComponent;
 class ABasinPopulation;
+struct FCollisionQueryParams;
 
 /** Wild inhabitants of Main. Habitat, food and sightings last for this world only. */
 UCLASS()
@@ -53,7 +54,7 @@ public:
     UFUNCTION(BlueprintPure, Category="Basin|Wildlife")
     int32 GetGuideId() const { return Guide.IsValid() ? Guide->Number : 0; }
     UFUNCTION(BlueprintPure, Category="Basin|Wildlife")
-    bool IsLeader() const { return Number>0 && Number==ClanId; }
+    bool IsLeader() const { return Number>0 && Leader.Get()==this; }
     UFUNCTION(BlueprintPure, Category="Basin|Wildlife")
     bool IsYoung() const { return bYoung; }
     UFUNCTION(BlueprintPure, Category="Basin|Wildlife")
@@ -63,6 +64,8 @@ public:
     UFUNCTION(BlueprintPure,Category="Combat") bool IsDefeated() const { return bCombatDefeated; }
     UFUNCTION(BlueprintPure,Category="Combat") float GetCombatHealth() const { return CombatHealth; }
     bool ApplyCombatHit(float Damage,AActor* Source);
+    static bool BlastWildlife(UWorld* World,const FVector& Origin,float Radius,AActor* Source,
+        const FCollisionQueryParams* CoverQuery=nullptr);
 
     void SetClanView(bool bShow);
     FString ClanTitle() const;
@@ -75,6 +78,7 @@ public:
 
 private:
     friend class ABasinPopulation;
+    friend class FBasinBlastTest;
     FString HabitatName;
     bool Settle(ABasinPopulation& Population, FName Kind, int32 Id, const TArray<FVector>& Trail, float Start, float Size);
     bool CreateRig(ABasinPopulation& Population);

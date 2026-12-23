@@ -16,9 +16,31 @@ The two instrumental loops run for 92 seconds in the city and 96 seconds in the 
 
 Each family has separate detection, roar and defeat recordings. A brief break in pursuit does not reset detection. Stay nearby for occasional calls, normally 16–32 seconds apart after the first one. The game admits at most four of these voices at a time and spaces out calls within a family. Defeat interrupts the creature's previous call. The voice finishes where the creature fell even if its actor is removed. Leaving the area or resetting a challenge is silent.
 
-## Assets and checks
+## Hands, engines and equipment
 
-The 11 SoundWave assets in [Content/0_/Audio](../../Content/0_/Audio) are sufficient to play the game. The new material was generated for Ash Farm using OpenAI Sound. The score takes were edited for seamless looping and the creature calls trimmed and mixed to mono. The original recordings remain local. Design references include [the Horizon Forbidden West composers on musical identity](https://blog.playstation.com/2021/06/03/the-music-of-horizon-forbidden-west-meet-the-composers/) and [Naughty Dog on matching infected AI events to sound](https://www.gameaipro.com/GameAIPro2/GameAIPro2_Chapter33_Infected_AI_in_The_Last_of_Us.pdf#page=3).
+Open Main and try the following listening route with the normal game mixer enabled.
+
+| Where | What to listen for |
+| --- | --- |
+| Motor pool and streets | Board and leave each vehicle. The truck, bike, tank, VTOL, taxi, patrol car, sedan, bus and van each have ignition, a looping engine, acceleration and shutdown. Shift perspective without restarting the motor. Listen for lower volume in the cabin and a single metallic impact on a hard collision. |
+| Equipment panel | Put the carbine in A and the launcher in B. Switch slots, reload, empty the reserves and hold the trigger. The empty click should play once per squeeze. The laser vents on overheating and resets when cool. Swing the knife in the air and then against a wall to hear the difference. |
+| Desert Eagle | Assign the pistol to either slot. Listen for the holster catch on draw and the lower thud on stow. Each trigger press gives a single report. Reload to hear the magazine seat and the slide return, then use up the spare rounds to test the dry click. |
+| City and backpack | Slide a drawer, swing a cupboard and shut a tall locker. Pick up food, use one portion and pack the rest. A refused interaction should stay silent. |
+| Farm | Compare drinking from a bottle with watering a bed. Refill seeds by radio, plant, harvest, eat and build a greenhouse. Each of the five crops has different seed, sowing, harvest and eating sounds. Worker actions do not trigger close-up player sounds. |
+
+The 121 mono SoundWaves in [Foley](../../Content/0_/Audio/Foley) ship with the game. [FoleyBank.h](../../Source/AshFarm/Private/FoleyBank.h) lists 39 vehicle sounds, 29 hand weapon and turret sounds, and 53 item, farming and container sounds. Only the nine engine beds loop. The game asynchronously loads the bank on Main. The driver shares a single active engine across views. Doors, shutdowns, impacts from rockets and turret fire use distance attenuation. The two turret types have separate rate limits and a combined limit of five voices.
+
+The edits combine original OpenAI Sound effects with two CC0 recordings from Freesound. [monosfera's tank recording](https://freesound.org/people/monosfera/sounds/572294/) supplies the four tank engine cuts. [Rudmer_Rotteveel's cracker recording](https://freesound.org/people/Rudmer_Rotteveel/sounds/364923/) supplies bites and chewing. The game does not require an external audio service.
+
+For a new edit on the audio workstation, use the original 48 kHz PCM16 WAVs in `Saved/AshAudio/Foley`, including `Tank.wav` and `Cracker.wav`. Run `Tools/Audio/foley_master.py` with Python 3.11. It checks for silent and duplicate clips, crossfades engine loop seams and builds three listening reels in `Preview`. Run `Tools/Audio/import_foley.py` with the UE PythonScript commandlet to import the files in `Game`. Raw takes and previews stay local.
+
+To rebuild just the five Desert Eagle sounds, run `python Tools/Audio/foley_master.py --desert-eagle` and pass `-DesertEagleOnly` to the same import commandlet. The master uses [the pistol report](../../ArtSource/Arsenal/Audio/S_DesertEagle.wav) and the [Arsenal synthesizer](../Arsenal/build_audio.py) for four mechanical actions. This route needs no local recordings.
+
+Run the `AshFarm.Audio.` automation tests and set `ASHFARM_INTEGRATION_SUITES=MotorAudio,ArsenalAudio,ItemAudio,Audio` for `Tools/Integration/verify_main.py`. The first three suites exercise actual gameplay actions and check sound events and playback state. The last suite checks the existing regional mix with a master recording.
+
+## Music and creature assets
+
+The 11 SoundWave assets at the top of [Content/0_/Audio](../../Content/0_/Audio) contain the score and creature calls. The material was generated for Ash Farm using OpenAI Sound. The score takes were edited for seamless looping and the creature calls trimmed and mixed to mono. The original recordings remain local. Design references include [the Horizon Forbidden West composers on musical identity](https://blog.playstation.com/2021/06/03/the-music-of-horizon-forbidden-west-meet-the-composers/) and [Naughty Dog on matching infected AI events to sound](https://www.gameaipro.com/GameAIPro2/GameAIPro2_Chapter33_Infected_AI_in_The_Last_of_Us.pdf#page=3).
 
 For a new master, place the original WAVs in `Saved/AshAudio` using each asset name without the `S_` prefix. Run `Tools/Audio/master.py` with Python 3 and FFmpeg on PATH or set the `FFMPEG` executable path. It writes the game WAVs under `Game` and listening copies under `Preview`. Run `Tools/Audio/import_audio.py` with the UE PythonScript commandlet to replace only the sound library.
 

@@ -10,7 +10,7 @@ class USpotLightComponent;
 class UStaticMeshComponent;
 class USkeletalMeshComponent;
 class UInstancedStaticMeshComponent;
-class USoundWave;
+class UAudioComponent;
 class AHUD;
 struct FStreetVehicleSpec;
 
@@ -100,7 +100,13 @@ private:
     UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> SeatedDriver;
     UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> CabinHands;
     void MountDriver(ACharacter* Visitor);
-    UPROPERTY(Transient) TObjectPtr<USoundWave> GunSound;
+    TWeakObjectPtr<UAudioComponent> Ignition;
+    TWeakObjectPtr<UAudioComponent> Surge;
+    float EngineRevs = 0.f;
+    uint8 EngineDemand = 0;
+    double NextSurge = 0., NextImpact = 0.;
+    void UpdateEngine(float Dt, float PreviousSpeed, float PreviousLift, float Throttle, float Turn, bool bDisabled);
+    void MetalImpact(float Intensity);
     FTimerHandle BikeClock;
     FRandomStream BikeDraw;
     bool BindMeshes();
@@ -108,6 +114,7 @@ private:
     bool FindExit(FVector& Exit) const;
     void Park();
     void PoseWheels();
+    float CruiseSpeed() const;
     float MaxForwardSpeed() const;
     void Step(float Dt, float Throttle, float Turn, bool bBrake);
 

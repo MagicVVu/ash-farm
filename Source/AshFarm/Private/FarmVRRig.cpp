@@ -232,32 +232,10 @@ void UFarmVRRig::BuildHands()
     Reticles.Add(nullptr);
     for (int32 I=1; I<Weapons.Num(); ++I)
     {
-        const auto Kind = EFieldWeapon(I);
-        auto* Lens = NewObject<USceneComponent>(Player);
-        Lens->SetupAttachment(Grip);
-        Lens->SetRelativeLocation(FFarmWeaponMotion::Profile(Kind).Sight);
-        Lens->RegisterComponent();
+        const FString Name = FString(FieldWeapons::List[I].Asset) + TEXT("Sight");
+        auto* Lens = Item(Grip,*Name);
+        Lens->SetRelativeLocation(FFarmWeaponMotion::Profile(EFieldWeapon(I)).Sight);
         Reticles.Add(Lens);
-        auto Mark = [&](double Y, double Z, double W, double H, double Roll=0.)
-        {
-            auto* Stroke = Mesh(Lens,TEXT("/Engine/BasicShapes/Cube.Cube"));
-            Stroke->SetMaterial(0, Kind==EFieldWeapon::Laser ? Beam->GetMaterial(0) : Tip->GetMaterial(0));
-            Stroke->SetRelativeLocationAndRotation(FVector(0,Y,Z),FRotator(0,0,Roll));
-            Stroke->SetRelativeScale3D(FVector(.045,W,H)*.01);
-        };
-        Mark(0,0,.145,.145);
-        for (int Sign : {-1,1})
-        {
-            if (Kind==EFieldWeapon::DesertEagle) Mark(Sign*.32,-.3,.84,.089,Sign*43.);
-            else
-            {
-                Mark(Sign*.74,0,.76,.08);
-                if (Kind==EFieldWeapon::Laser) Mark(0,Sign*.74,.08,.76);
-                if (Kind==EFieldWeapon::Launcher) Mark(Sign*.96,0,.08,.55);
-            }
-        }
-        if (Kind==EFieldWeapon::Launcher) { Mark(0,-.47,.67,.08); Mark(0,-.91,.34,.08); }
-        Lens->SetVisibility(false,true);
     }
 }
 
@@ -331,14 +309,14 @@ void UFarmVRRig::UpdateHands(bool bLeft, bool bRight)
         CanPoint() && !bSeatedDriver && !PC->IsJetpackActive() && Placement.IsNone()));
     if (Holding)
     {
-        CitySupplyArt::InHand(Provision,Eating ? Gesture.Provision() : Kit->GetHeldItem());
+        CitySupplyArt::InHand(Provision,Eating ? Gesture.Provision() : Kit->GetHeldItem(),Gesture.BottleOpen());
         if (!Eating)
             if (const auto* Food=FCitySupplyInfo::FindFood(Kit->GetHeldItem()))
                 HandMessage(FString::Printf(TEXT("%s x%d    A  %s    B  Pack"),Food->Label,Kit->GetHeldCount(),
                     Food->Id=="Water"?TEXT("Drink"):TEXT("Eat")));
     }
     Provision->SetVisibility(Holding);
-    HandLabel->SetVisibility(HandTime>0.f && CanPoint() && !bSeatedDriver && !PC->IsJetpackActive(),true);
+    HandLabel->SetVisibility(!Eating && HandTime>0.f && CanPoint() && !bSeatedDriver && !PC->IsJetpackActive(),true);
     RightHand->SetVisibility(bRight && !Armed && !Holding);
     RightHand->SetWorldTransform(RightPose);
     Grip->SetVisibility(Armed || Holding);
@@ -369,7 +347,7 @@ void UFarmVRRig::UpdateHands(bool bLeft, bool bRight)
         Weapons[I]->SetVisibility(I==Slot);
         if (I==0) continue;
         const bool SightVisible = I==Slot && bSighted && Raise>.95f && Motion.Raised>=.99f;
-        if (Reticles[I]->IsVisible()!=SightVisible) Reticles[I]->SetVisibility(SightVisible,true);
+        Reticles[I]->SetVisibility(SightVisible);
         Payloads[I]->SetVisibility(I==Slot && Reload.bVisible);
         if (I==Slot) Payloads[I]->SetRelativeTransform(Reload.Payload);
     }

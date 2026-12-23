@@ -31,7 +31,7 @@ UMaterialInterface* Surface(int Index)
 // is shared by every instance of the item in the streamed rooms.
 struct FGoods : AshMotorArt::FCoach
 {
-    void Bottle()
+    void Bottle(bool bOpen=false)
     {
         // Blown shoulder and three recessed grip rings below the label.
         Loft(Blue,{{{0,0,0},3.6,3.6},{{0,0,.65},4.4,4.4},{{0,0,1.7},4.4,4.4},
@@ -43,7 +43,8 @@ struct FGoods : AshMotorArt::FCoach
         Rod(Linen,{0,0,8},{0,0,15.7},4.47,16);
         Rod(Indigo,{0,0,8.45},{0,0,9.4},4.52,16);
         Rod(Linen,{0,0,22.3},{0,0,22.9},2.16,16);
-        Rod(Indigo,{0,0,22.9},{0,0,25.2},2.3,12,.96);
+        if (bOpen) Rod(Ink,{0,0,23},{0,0,23.06},1.49,16);
+        else Rod(Indigo,{0,0,22.9},{0,0,25.2},2.3,12,.96);
         // Water drop on the white sleeve, facing the aisle.
         Loft(Indigo,{{{-4.45,0,9.9},.2,.4},{{-4.34,0,10.55},.36,1.42},
             {{-4.34,0,11.8},.4,1.63},{{-4.38,0,13.3},.32,.92},{{-4.45,0,15},.17,.1}},
@@ -315,14 +316,26 @@ FVector Build(AActor* Item,ECitySupply Kind)
     return Attach(Item,Model(Kind),Kind==ECitySupply::Rifle || Kind==ECitySupply::Laser);
 }
 
-void InHand(UStaticMeshComponent* Part,FName Id)
+void InHand(UStaticMeshComponent* Part,FName Id,bool bOpenBottle)
 {
     ECitySupply Kind;
     if (!Part || !FCitySupplyInfo::FindFood(Id,&Kind)) return;
     auto* Mesh=Model(Kind);
+    const bool Open=bOpenBottle && Kind==ECitySupply::Water;
+    if (Open)
+    {
+        static TWeakObjectPtr<UStaticMesh> Bottle;
+        if (!Bottle.IsValid())
+        {
+            FGoods Art;
+            Art.Bottle(true);
+            Bottle=Art.Bake(Surface);
+        }
+        Mesh=Bottle.Get();
+    }
     if (!Mesh || Part->GetStaticMesh()==Mesh) return;
     Part->SetStaticMesh(Mesh);
-    const FBox Bounds=Mesh->GetBoundingBox();
+    const FBox Bounds=(Open?Model(Kind):Mesh)->GetBoundingBox();
     const double Scale=FMath::Min(1.,14./Bounds.GetSize().Y);
     // Match the grip pivot used by the knife and the Touch right hand.
     const V Centre(3.,-1.,3.+Bounds.GetExtent().Z*Scale*.39);

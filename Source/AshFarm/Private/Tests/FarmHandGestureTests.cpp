@@ -59,11 +59,16 @@ bool FFarmHandGestureTest::RunTest(const FString& Parameters)
     }
 
     Gesture.Consume("Water");
+    TestFalse(TEXT("Bottle starts capped"), Gesture.BottleOpen());
     Gesture.Advance(.65f);
+    TestTrue(TEXT("Cap removed during sip"), Gesture.BottleOpen());
     const FTransform Drink = Gesture.Sample().Right;
     TestTrue(TEXT("Tilt the bottle toward the mouth"), Drink.GetUnitAxis(EAxis::Z).X < -.9);
+    // The open rim is 23 cm from the base, 2.2 cm below the top of the cap.
     TestTrue(TEXT("Bottle neck remains visible below centre"),
-        Drink.TransformPosition(FVector(3,-1,20.514)).Equals(FVector(25,0,-11),.3));
+        Drink.TransformPosition(FVector(3,-1,18.314)).Equals(FVector(25,0,-11),.3));
+    Gesture.Advance(.53f);
+    TestFalse(TEXT("Bottle recapped on return"), Gesture.BottleOpen());
     Gesture.Travel("Bike", true);
     TestTrue(TEXT("Mounting interrupts the sip"), Gesture.Active() && Gesture.Provision().IsNone());
     Gesture.Consume("Medkit");

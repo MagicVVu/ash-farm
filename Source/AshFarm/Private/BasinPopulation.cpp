@@ -170,18 +170,63 @@ bool ABasinPopulation::DefeatClan(int32 Id)
     return true;
 }
 
+void ABasinPopulation::Retire(ABasinAnimal& Animal)
+{
+    auto& Saved=Tracks.FindOrAdd(Animal.Number);
+    Saved.Life=Animal.Life;
+    Saved.Journal=Animal.Journal;
+    Saved.Progress=Animal.IsAirborne()?Animal.OrbitPhase/UE_TWO_PI:Animal.Distance/Animal.Length;
+    Animal.Destroy();
+}
+
+void ABasinPopulation::ResolveBlast(int32 Id)
+{
+    auto* Site=Sites.Find(Id);
+    if (!Site || Site->bCombatDefeated) return;
+    // Residents are in settlement order, with the original leader first. Keep
+    // habitat and journal IDs stable even if another adult takes over.
+    ABasinAnimal* Head=nullptr;
+    for (auto Weak:Site->Residents)
+    {
+        auto* A=Weak.Get();
+        if (A && !A->bYoung && !A->bCombatDefeated) { Head=A; break; }
+    }
+    if (!Head)
+    {
+        // Unaccompanied young retreat with the family until a later visit.
+        Dismiss(Id,90.);
+        return;
+    }
+    for (auto Weak:Site->Residents)
+    {
+        auto* A=Weak.Get();
+        if (!A || A->bCombatDefeated) continue;
+        if (A->Leader.Get()!=Head)
+        {
+            if (auto* Old=A->Leader.Get()) A->RemoveTickPrerequisiteActor(Old);
+            A->Leader=Head;
+            if (A!=Head) A->AddTickPrerequisiteActor(Head);
+        }
+        if (auto* Guide=A->Guide.Get(); Guide && (A==Head || Guide->bCombatDefeated))
+        {
+            A->RemoveTickPrerequisiteActor(Guide);
+            A->Guide=A==Head ? nullptr : Head;
+            if (A->IsAirborne()) A->PhaseOffset=A->OrbitPhase-Head->OrbitPhase;
+        }
+    }
+    for (int32 I=Site->Residents.Num()-1; I>=0; --I)
+    {
+        auto* A=Site->Residents[I].Get();
+        if (A && !A->bCombatDefeated) continue;
+        Site->Residents.RemoveAt(I);
+        if (A) Retire(*A);
+    }
+}
+
 void ABasinPopulation::Dismiss(int32 Id,double Cooldown)
 {
     auto& Site=Sites[Id];
-    for (auto A:Site.Residents)
-    {
-        if (!A.IsValid()) continue;
-        auto& Saved=Tracks.FindOrAdd(A->Number);
-        Saved.Life=A->Life;
-        Saved.Journal=A->Journal;
-        Saved.Progress=A->IsAirborne()?A->OrbitPhase/UE_TWO_PI:A->Distance/A->Length;
-        A->Destroy();
-    }
+    for (auto A:Site.Residents) if (A.IsValid()) Retire(*A);
     Site.Residents.Reset();
     Site.EligibleAt=GetWorld()->GetTimeSeconds()+Cooldown;
 }
