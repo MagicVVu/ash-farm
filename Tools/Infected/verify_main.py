@@ -63,7 +63,7 @@ def exercise():
     mode.speed(1)
     state=unreal.GameplayStatics.get_game_state(world)
     state.set_editor_property("minute",712)
-    yield from until(lambda:state.get_editor_property("minute")>712,"daylight",10)
+    yield from until(lambda:state.get_editor_property("minute")>712,"daylight",180)
     ui=pc.get_editor_property("terminal")
     pawn=unreal.GameplayStatics.get_player_pawn(world,0)
     boom=pawn.get_component_by_class(unreal.SpringArmComponent)
@@ -101,19 +101,25 @@ def exercise():
     crossing=unreal.Vector(58000,-52800,103)
     pawn.set_actor_location(crossing,False,True)
     aim(crossing+unreal.Vector(1400,0,68))
-    yield from until(lambda:director.get_active_count()>0,"first street wave",22)
-    first=actors(world,unreal.CityInfected)
-    report["waves"].append([str(a.get_variant()) for a in first])
-    check("first batch",2<=len(first)<=3,True)
-    for a in first:
+    check("local population budget",director.get_limit(),8)
+    previous=None
+    known=set()
+    for count in range(1,5):
+        yield from until(lambda:director.get_spawn_count()>=count,"street arrival",22)
+        check("one arrival per pass",director.get_spawn_count(),count)
+        a,=[e for e in actors(world,unreal.CityInfected) if e.get_name() not in known]
+        known.add(a.get_name())
+        now=clock()
+        if previous is not None:
+            check("staggered arrivals",now-previous>1.5,True)
+        previous=now
         p=a.get_spawn_point()
         dist=math.hypot(p.x-crossing.x,p.y-crossing.y)
-        check("minimum spawn range",dist>=1749,True)
+        report["waves"].append(dict(variant=str(a.get_variant()),time=round(now,3),metres=round(dist/100,2)))
+        check("local spawn ring",1999<=dist<=3801,True)
         check("street alignment",on_centreline(p),True)
         check("off camera spawn",p.x-crossing.x<dist*.32,True)
-    yield from until(lambda:director.get_spawn_count()>=4,"second street wave",25)
     crowd=actors(world,unreal.CityInfected)
-    report["waves"].append([str(a.get_variant()) for a in crowd])
     check("mutations",sorted({str(a.get_variant()) for a in crowd}),["Brute","Runner","Spitter","Walker"])
     check("population cap",director.get_active_count()<=director.get_limit(),True)
     for enemy in crowd:
@@ -121,19 +127,13 @@ def exercise():
         check("ten joints",len(pieces)>=10,True)
         check("rig meshes",all(p.get_editor_property("static_mesh") for p in pieces),True)
 
-    # Keep one naturally spawned subject on a second street crossing, the others
-    # on the old one (80 m away, in the director's sleep range). This isolates
-    # damage sources while retaining the same live simulation and player controls.
+    # Keep the other naturally spawned subjects in the new 46–60 m sleep band.
     arena=unreal.Vector(66000,-52800,2)
-    parking=[]
-    def isolate(subject):
-        for actor in actors(world,unreal.CityInfected):
-            if actor==subject or actor.is_dead() or actor in parking:
+    def isolate(subject,anchor=arena+unreal.Vector(5000,0,0)):
+        for i,actor in enumerate(actors(world,unreal.CityInfected)):
+            if actor==subject or actor.is_dead():
                 continue
-            actor.set_actor_location(crossing+unreal.Vector(0,100*len(parking),-101),False,True)
-            parking.append(actor)
-        if subject in parking:
-            parking.remove(subject)
+            actor.set_actor_location(anchor+unreal.Vector(0,100*i-350,0),False,True)
 
     targets={str(enemy.get_variant()):enemy for enemy in crowd}
     target=targets["Walker"]
@@ -248,14 +248,10 @@ def exercise():
     target=targets["Runner"]
     for label,key,(outer,door,inside),start_at in entrances:
         if key=="brooklyn":
-            # Move the other actors to the new district's quiet intersection,
-            # keeping them out of combat and within the director's sleep range.
-            parking.clear()
-            crossing=unreal.Vector(18000,14400,103)
             check("Brooklyn runner starts on bend",on_centreline(start_at),True)
-        isolate(target)
         depth=math.hypot(inside.x-door.x,inside.y-door.y)
         nx,ny=(inside.x-door.x)/depth,(inside.y-door.y)/depth
+        isolate(target,door+unreal.Vector(-ny*5200,nx*5200,0))
         def along(p):
             return (p.x-door.x)*nx+(p.y-door.y)*ny
 
@@ -298,6 +294,17 @@ def exercise():
         check(label+" chase continues deep inside room",along(target.get_actor_location())>410,True)
         check(label+" indoor attack",kit.get_health()<before,True)
         check(label+" cap maintained indoors",director.get_active_count()<=director.get_limit(),True)
+    # Observe the same harmless bystander just inside and outside the cull
+    # radius. No gate pursuit or damage is involved in its removal.
+    bystander=targets["Brute"]
+    name=bystander.get_name()
+    point=pawn.get_actor_location()+unreal.Vector(5300,0,-100)
+    bystander.set_actor_location(point,False,True)
+    yield from wait(.4)
+    check("sleep at 53 m",(bystander.get_actor_location()-point).length()<.1,True)
+    bystander.set_actor_location(point+unreal.Vector(800,0,0),False,True)
+    yield from frames(3)
+    check("retired at 61 m",all(e.get_name()!=name for e in actors(world,unreal.CityInfected)),True)
     wave=director.get_spawn_count()
     pawn.set_actor_location(start_position,False,True)
     yield from frames(8)

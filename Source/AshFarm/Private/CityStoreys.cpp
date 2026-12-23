@@ -164,6 +164,63 @@ struct FCityInteriorScene
     }
 };
 
+// Only guide an existing chase. Live contains the nearby streamed floors,
+// so this cannot create stairs in a lift shaft or request a distant floor.
+bool UCityStoreys::StairTarget(const FVector& Here,const APawn* Player,FVector& Target) const
+{
+    if (!Scene || !Player) return false;
+    const FVector Goal=Foot(Player);
+    for (const auto& Pair:Scene->Live)
+    {
+        const auto& Address=Scene->Addresses[Pair.Key];
+        const auto& B=Scene->Buildings[Address.Building];
+        if (!B.Stairs() || !B.Stops.IsValidIndex(Address.Index+1) || !Pair.Value.IsValid()) continue;
+        const auto& S=B.Stops[Address.Index];
+        const double H=B.Stops[Address.Index+1].Base.Z-S.Base.Z;
+        const FVector A=B.Rotation.UnrotateVector(Here-S.Base);
+        if (A.Z < -18. || A.Z>H+18. || A.X < -S.Depth*.5 || A.X>249. || FMath::Abs(A.Y)>235.) continue;
+        if (A.X>=-125. && ((A.Y>0. && A.Z<H*.5-24.) || (A.Y<0. && A.Z>H*.5+24.))) continue;
+        const FVector P=B.Rotation.UnrotateVector(Goal-S.Base);
+        if (FMath::Abs(P.X)>S.Depth*.5+100. || FMath::Abs(P.Y)>S.Width*.5+100.) continue;
+
+        // StoreyShell's parallel ramps run from x=-120 to 134. A capsule
+        // can change lanes only out in the hall or past the central wall.
+        // Parameterise the route from 0 (low hall) to 3 (upper hall).
+        auto Progress=[H](const FVector& V)
+        {
+            if (V.Z < -18.) return 0.;
+            if (V.Z > H+18.) return 3.;
+            if (V.X < -125. || FMath::Abs(V.Y)>119. || (V.Y>0. && V.Z<H*.5-24.) ||
+                (V.Y<0. && V.Z>H*.5+24.)) return V.Z<H*.5 ? 0. : 3.;
+            if (V.X>=134.) return 1.+FMath::Clamp((V.Y+60.)/120.,0.,1.);
+            const double T=FMath::Clamp((V.X+125.)/259.,0.,1.);
+            return V.Y<0. ? T : 3.-T;
+        };
+        const double From=Progress(A), To=Progress(P);
+        if (FMath::Abs(From-To)<.001) continue;
+        // Leave a close encounter on the same run to normal sight and reach
+        // checks. A target on the other side of the spine still needs a turn.
+        if (A.Y*P.Y>0. && FMath::Abs(A.Z-P.Z)<80. && FVector::DistSquared2D(A,P)<145.*145.) continue;
+        const double Direction=To>From ? 1. : -1.;
+        // Mirror left/right for a descent. Steer to the centre of the
+        // landing before advancing to the other run, even at runner speed.
+        const double Y=A.Y*Direction;
+        const bool bStart=Direction>0 ? From==0. : From==3.;
+        FVector Aim;
+        if (bStart && (FMath::Abs(Y+60.)>15. || A.X < -220.))
+            Aim=FVector(-195.,-60.*Direction,Direction>0 ? 0. : H);
+        else if (Y<-35. && A.X<184.)
+            Aim=FVector(193.,-60.*Direction,H*.5);
+        else if (A.X>=134. && Y<48.)
+            Aim=FVector(193.,60.*Direction,H*.5);
+        else
+            Aim=FVector(-195.,60.*Direction,Direction>0 ? H : 0.);
+        Target=S.Base+B.Rotation.RotateVector(Aim);
+        return true;
+    }
+    return false;
+}
+
 void UCityStoreys::OnWorldBeginPlay(UWorld& InWorld)
 {
     Super::OnWorldBeginPlay(InWorld);

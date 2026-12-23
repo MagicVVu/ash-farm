@@ -69,7 +69,10 @@ private:
     float Flinch = 0.f;
     float SpitAge = 0.f;
     float PoseDelay = 0.f;
+    float PendingSeconds = 0.f;
+    float UntilUpdate = 0.f;
     float Steering = 1.f;
+    FVector WallTangent = FVector::ZeroVector;
     float WanderTime = 0.f;
     float Memory = 0.f;
     int32 Doorway = INDEX_NONE;
@@ -90,7 +93,7 @@ private:
     static constexpr int32 JointCount=10;
     void Strike(AFarmPlayerController* PC);
     void FlyGlob(float Dt, AFarmPlayerController* PC, bool bCanHurt);
-    bool Sees(const APawn* Pawn) const;
+    bool TrackTarget(const AFarmPlayerController* PC, double SightRange, FVector& Aim, bool& InReach) const;
     void Enter(EMode NewMode, float Seconds);
 };
 
@@ -112,7 +115,7 @@ public:
 private:
     friend class ACityInfected;
     friend class ANightWatch;
-    static constexpr int32 Limit = 10;
+    static constexpr int32 Limit = 8;
     UPROPERTY(Transient) TArray<TObjectPtr<ACityInfected>> Residents;
     TSharedPtr<FStreamableHandle> Library;
     FRandomStream Random;

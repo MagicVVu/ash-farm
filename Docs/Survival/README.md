@@ -34,6 +34,24 @@ Press **J** to ignite the pack. Ascend with **Space** and hold **Left Ctrl** to 
 
 See the [animation source and reproduction steps](../../ArtSource/Survivor/Flight/README.md).
 
+## Infected on the move
+
+Boarding a vehicle shifts incoming hits to its hull. A walker can bite alongside the cab and acid can hit the underside of a hovering aircraft. Use a building for cover or drive away before the strike lands. Empty vehicles draw no attacks.
+
+| Vehicle | Hull HP |
+| --- | ---: |
+| Bike | 90 |
+| Sedan / taxi / police car | 180 / 200 / 240 |
+| Van / truck / bus | 280 / 360 / 420 |
+| VTOL | 480 |
+| Tank | 900 |
+
+At zero hull, weapons and boost shut down and horizontal speed drops to about a third. You can still steer, land and dismount. After 15 game seconds without a hit, the hull recovers 2.5 percentage points per second, even while parked. Each hit restarts the delay.
+
+**Climb to escape.** A walker can reach a hovering survivor up to 1.75 m above its footing. Runners can reach 2.15 m and brutes 2.55 m at close range. Spitters can aim up to 6 m above their footing, within 15.5 m of the target. A shot already in flight keeps moving. These limits also apply to the VTOL. On a jetpack, hits cost personal health.
+
+The [Main encounter check](../../Tools/Infected/verify_transit.py) stages a truck, a jetpack and a VTOL on the same street. It uses actual attacks from the street population and records damage, altitude and escape.
+
 ## Defending the perimeter
 
 The 19:00 warning gives you an hour to park clear of the gates. **Both gates close at 20:00**. Point at a side console and press E to open a gate at night. The twelve seconds start when it is fully open. Clear the lane if the safety sensor pauses the motor. Intact gates open at 06:00.
