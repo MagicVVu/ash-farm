@@ -59,7 +59,7 @@ def exercise():
     yield from input_action(pc, "FarmInteract")
     end = unreal.GameplayStatics.get_time_seconds(world) + .8
     yield from until(lambda: unreal.GameplayStatics.get_time_seconds(world) >= end, "finish pickup")
-    check("armory supplies carbine", kit.has_rifle(), True)
+    check("armory adds 60 carbine rounds", kit.get_ammo(), 150)
     check("assign carbine to B", kit.assign_slot(1, unreal.FieldWeapon.RIFLE), True)
     check("pickup never fires", kit.get_shot_serial(), 0)
     yield from input_action(pc, "FarmGear2")

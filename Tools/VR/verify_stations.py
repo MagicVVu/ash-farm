@@ -23,7 +23,8 @@ def exercise():
     pawn = unreal.GameplayStatics.get_player_pawn(world, 0)
     movement = pawn.get_component_by_class(unreal.CharacterMovementComponent)
     kit = pc.get_expedition_loadout()
-    stock = actors(world, unreal.AshFarmWarehouse)[0].get_inventory()
+    depot, = actors(world, unreal.AshFarmWarehouse)
+    stock = depot.get_inventory()
 
     def command(action):
         unreal.SystemLibrary.execute_console_command(world, "AshFarm.VRProbe " + action, pc)
@@ -174,6 +175,27 @@ def exercise():
     yield from press("Potato")
     check("Resow with recovered seed",stock.get_quantity("Seed_Potato"),2)
     check("Replanted",str(bed.get_editor_property("current_plant").get_editor_property("crop_row")),"Potato")
+    # Only remove the desk in this temporary PIE instance. Both depot menus
+    # must work on cooked levels without a separate interaction actor.
+    command("Close")
+    radio, = actors(world, unreal.TradeStation)
+    radio.destroy_actor()
+    yield from frames(3)
+    check("No physical radio", len(actors(world, unreal.TradeStation)), 0)
+    for seed in ("Seed_Carrot", "Seed_Cabbage"):
+        stock.remove_resource(seed, stock.get_quantity(seed))
+    check("Select depot without radio", pc.select_farm_actor(depot), True)
+    command("Inventory")
+    yield from frames(16)
+    check("Depot opened", panel.is_visible(), True)
+    yield from screenshot(ui, "SeedDepot")
+    for seed in ("Seed_Carrot", "Seed_Cabbage"):
+        yield from press(seed)
+        check("Depot replaces " + seed, stock.get_quantity(seed), 1)
+        yield from press(seed)
+        check("Depot refuses duplicate " + seed, stock.get_quantity(seed), 1)
+    check("Seed request left field alone", str(bed.get_editor_property("current_plant").get_editor_property("crop_row")), "Potato")
+    command("Close")
     command("Stop")
     check("Headset releases robot shell", outfit.get_editor_property("owner_no_see"), initial_hidden)
     check("Desktop signs restored", [str(sign.get_editor_property("text")) for sign in signs], original)
@@ -182,6 +204,12 @@ def exercise():
     ui.set_render_opacity(1.0)
     unreal.SystemLibrary.execute_console_command(world,"showhud",pc)
     check("Desktop mode unchanged",pc.is_farm_vr(),False)
+    stock.remove_resource("Seed_Carrot", 1)
+    ui.command("Stock")
+    ui.command("Seed")
+    ui.command("TestClick_RequestCarrot")
+    check("Desktop depot works without radio", stock.get_quantity("Seed_Carrot"), 1)
+    ui.command("Close")
     yield from stop()
 
 

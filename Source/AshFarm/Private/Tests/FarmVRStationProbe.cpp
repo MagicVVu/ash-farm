@@ -106,6 +106,7 @@ struct FFarmVRStationProbe
             FFarmTouchInput Touch;
             Touch.bRight=Touch.bAim=true;
             Rig->Right->SetWorldLocation(Eye+Pointing.Vector()*25.);
+            TGuardValue<bool> Tracked(Rig->bProbeHandTracked, true);
             for (float Squeeze : {0.f,.9f,.9f,0.f})
             {
                 Touch.Trigger=Squeeze;

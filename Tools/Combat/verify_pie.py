@@ -55,11 +55,16 @@ def exercise():
     kit=pc.get_expedition_loadout()
     ok('pawn loadout',kit is not None)
     ok('starting health',kit.get_health()==100)
-    ok('starting knife',kit.get_weapon()==unreal.FieldWeapon.KNIFE)
+    ok('start holstered',kit.is_holstered())
+    ok('all four weapons available at spawn',all(kit.owns(slot) for slot in
+        (unreal.FieldWeapon.KNIFE,unreal.FieldWeapon.RIFLE,unreal.FieldWeapon.LAUNCHER,unreal.FieldWeapon.LASER)))
+    ok('carbine in A and launcher in B',kit.get_slot_weapon(0)==unreal.FieldWeapon.RIFLE and
+       kit.get_slot_weapon(1)==unreal.FieldWeapon.LAUNCHER)
+    ok('starter ammunition',kit.get_ammo()==90 and kit.get_carry_quantity('Ammo_Rocket')==5)
     initial_water=kit.get_carry_quantity('Water')
     initial_materials=kit.get_carry_quantity('Materials')
     yield from click_cache(cache)
-    ok('rifle unlocked',kit.has_rifle())
+    ok('cache adds 30 rounds',kit.get_ammo()==120)
     ok('water in hand',str(kit.get_held_item())=='Water' and kit.get_held_count()==5)
     ok('store five bottles',kit.press_slot(1))
     ok('water in pack',kit.get_carry_quantity('Water')==initial_water+5)
@@ -67,14 +72,15 @@ def exercise():
     ok('assign carbine',kit.assign_slot(1,unreal.FieldWeapon.RIFLE))
     yield from input_action(pc,'FarmGear2')
     ok('equip slot B',kit.get_weapon()==unreal.FieldWeapon.RIFLE)
-    ok('city ammo loaded',kit.get_ammo()==30 and kit.get_magazine()==30)
+    ok('city ammo in reserve',kit.get_magazine()==30 and kit.get_reserve()==90)
     ok('carrot seeds in pack',kit.get_carry_quantity('Seed_Carrot')==2)
 
     armory=next(a for a in caches if 'FarmArmory' in a.get_actor_label())
     yield from click_cache(armory)
-    ok('armory pickup',kit.get_ammo()==90 and armory.restock_remaining()>0)
-    ok('all four weapons unlocked',all(kit.owns(slot) for slot in
-        (unreal.FieldWeapon.KNIFE,unreal.FieldWeapon.RIFLE,unreal.FieldWeapon.LAUNCHER,unreal.FieldWeapon.LASER)))
+    ok('armory pickup',kit.get_ammo()==180 and kit.get_carry_quantity('Ammo_Rocket')==9
+       and armory.restock_remaining()>0)
+    ok('armory preserves swapped slots',kit.get_slot_weapon(0)==unreal.FieldWeapon.LAUNCHER and
+       kit.get_slot_weapon(1)==unreal.FieldWeapon.RIFLE)
     population=actors(world,unreal.BasinPopulation)[0]
     # Use the surveyed South Yard Wash clan. The old Southern Pass route
     # intersects the estate gate and the terrain check rejects its spawn.

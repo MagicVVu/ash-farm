@@ -163,7 +163,7 @@ void AFarmPlayerController::ChooseSlot(int32 Slot)
         const bool Holding=Kit->GetHeldCount()>0;
         if (!Kit->PressSlot(Slot))
         {
-            if (Terminal) Terminal->Notify(Holding ? TEXT("Pack full") : TEXT("Assign an unlocked weapon in the backpack"));
+            if (Terminal) Terminal->Notify(Holding ? TEXT("Pack full") : TEXT("Cannot draw a weapon right now"));
         }
         else if (Holding)
         {

@@ -32,29 +32,53 @@ void ATradeStation::InstallAtWarehouse(UWorld* World)
 {
     // A station explicitly placed by a designer takes priority.
     if (Find(World)) return;
+    AAshFarmWarehouse* Depot = nullptr;
+    USceneComponent* Parent = nullptr;
+    FTransform Anchor = FTransform::Identity;
     for (TActorIterator<AAshFarmWarehouse> It(World); It; ++It)
     {
-        USceneComponent* Radio = It->FindComponentByTag<USceneComponent>(TEXT("RadioDesk"));
-        if (!Radio) continue;
-        const FTransform Anchor = Radio->GetComponentTransform();
-        // RadioDesk marks where the operator stands. Hit the radio on the desk,
-        // leaving the stock terminal and the aisle's collision profiles intact.
-        const FVector Location = Anchor.TransformPosition(FVector(-93, 34, 6));
-        FActorSpawnParameters Params;
-        Params.Owner = *It;
-        auto* Station = World->SpawnActor<ATradeStation>(Location, Anchor.Rotator(), Params);
-        if (Station) Station->AttachToComponent(Radio, FAttachmentTransformRules::KeepWorldTransform);
+        if (auto* Radio = It->FindComponentByTag<USceneComponent>(TEXT("RadioDesk")))
+        {
+            Depot = *It;
+            Parent = Radio;
+            Anchor = Radio->GetComponentTransform();
+            break;
+        }
+        // Some cooked levels omit the construction-script marker components.
+        // Keep the first Blueprint anchor as a fallback until all desks are checked.
+        if (Depot) continue;
+        const FVector* Local = It->GetStationMarker(TEXT("RadioDesk"));
+        if (!Local) continue;
+        Depot = *It;
+        Parent = Depot->GetRootComponent();
+        Anchor = FTransform(*Local) * Depot->GetActorTransform();
+    }
+    if (!Depot || !Parent)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("No RadioDesk marker. Starter seeds remain available at the depot."));
         return;
     }
-    UE_LOG(LogTemp, Warning, TEXT("Seed radio offline: no warehouse RadioDesk marker"));
+    // RadioDesk marks where the operator stands. Hit the radio on the desk,
+    // leaving the stock terminal and the aisle's collision profiles intact.
+    const FVector Location = Anchor.TransformPosition(FVector(-93, 34, 6));
+    FActorSpawnParameters Params;
+    Params.Owner = Depot;
+    auto* Station = World->SpawnActor<ATradeStation>(Location, Anchor.Rotator(), Params);
+    if (Station) Station->AttachToComponent(Parent, FAttachmentTransformRules::KeepWorldTransform);
 }
 
 bool ATradeStation::RequestSeed(FName ResourceId)
 {
+    return RequestStarterSeed(GetWorld(), ResourceId);
+}
+
+bool ATradeStation::RequestStarterSeed(UWorld* World, FName ResourceId)
+{
+    if (!World || !World->GetGameInstance()) return false;
     if (ResourceId != "Seed_Carrot" && ResourceId != "Seed_Cabbage") return false;
-    auto* Season = GetWorld()->GetGameState<AFarmSeason>();
-    if ((Season && !Season->Result.IsNone()) || UGameplayStatics::IsGamePaused(this)) return false;
-    auto* Inventory = UGameInstance::GetSubsystem<UAshFarmInventorySubsystem>(GetGameInstance());
+    auto* Season = World->GetGameState<AFarmSeason>();
+    if ((Season && !Season->Result.IsNone()) || UGameplayStatics::IsGamePaused(World)) return false;
+    auto* Inventory = World->GetGameInstance()->GetSubsystem<UAshFarmInventorySubsystem>();
     return Inventory && Inventory->HasCategory(ResourceId, "Seed") && !Inventory->GetQuantity(ResourceId)
         && Inventory->AddResource(ResourceId, 1) == 1;
 }

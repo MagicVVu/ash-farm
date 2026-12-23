@@ -88,7 +88,7 @@ def exercise():
     yield from frames(7)
     yield from input_action(pc, "FarmSelect")
     yield from wait(.8)
-    check("armory supplies carbine", kit.has_rifle(), True)
+    check("armory adds 60 carbine rounds", kit.get_ammo(), 150)
     check("assign carbine to B", kit.assign_slot(1, unreal.FieldWeapon.RIFLE), True)
     yield from input_action(pc, "FarmGear2")
     check("carbine equipped", kit.get_weapon_name(), "Carbine")

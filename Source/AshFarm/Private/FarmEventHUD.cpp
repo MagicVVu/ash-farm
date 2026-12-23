@@ -435,10 +435,9 @@ void AFarmEventHUD::DrawHUD()
         for (int I=0;I<2;++I)
         {
             const EFieldWeapon Weapon=Kit->GetSlotWeapon(I);
-            const bool Ready=Kit->Owns(Weapon);
             const float U=10+103.f*I;
-            Belt.Key(I?TEXT("2"):TEXT("1"),U,7,Ready?Mint:Quiet);
-            Belt.Label(Ready?Names[int32(Weapon)]:TEXT("Empty"),U+22,15,1.f,Ready?Cream:Quiet,0,71);
+            Belt.Key(I?TEXT("2"):TEXT("1"),U,7,Mint);
+            Belt.Label(Names[int32(Weapon)],U+22,15,1.f,Cream,0,71);
         }
         Belt.Label(TEXT("HOLSTERED"),10,35,.9f,Quiet);
         Belt.Label(TEXT("B   Pack"),206,35,.9f,Quiet,1);

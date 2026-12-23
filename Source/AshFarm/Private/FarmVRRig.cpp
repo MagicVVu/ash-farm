@@ -220,7 +220,12 @@ void UFarmVRRig::BuildHands()
 
 bool UFarmVRRig::WeaponPose(FTransform& OutGrip) const
 {
-    if (!bWeaponDrawn || !CanPoint() || !Right->IsTracked() || !Aim->IsTracked()) return false;
+    if (!bWeaponDrawn || !CanPoint()) return false;
+    bool bTracked = Right->IsTracked() && Aim->IsTracked();
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+    bTracked |= bProbeHandTracked;
+#endif
+    if (!bTracked) return false;
     OutGrip = FTransform(Aim->GetComponentQuat(), Right->GetComponentLocation());
     return true;
 }

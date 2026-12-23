@@ -16,6 +16,9 @@ public:
     static ATradeStation* Find(UWorld* World);
     static void InstallAtWarehouse(UWorld* World);
 
+    /** Both depot interfaces can request a seed even when the physical radio is absent. */
+    static bool RequestStarterSeed(UWorld* World, FName ResourceId);
+
     UFUNCTION(BlueprintCallable, Category="Seeds")
     bool RequestSeed(FName ResourceId);
 

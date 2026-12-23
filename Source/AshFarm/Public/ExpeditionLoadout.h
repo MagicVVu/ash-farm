@@ -87,20 +87,19 @@ private:
     UPROPERTY(Transient) TArray<TObjectPtr<class USoundBase>> Cues;
     void PlayCue(int32 Index) const;
     UPROPERTY(Transient) TMap<FName,int32> Carry;
-    TSet<EFieldWeapon> Unlocked { EFieldWeapon::Knife };
-    // Unlocked weapons form the armoury. Only the two assigned slots are field shortcuts.
-    EFieldWeapon Slots[2] = {EFieldWeapon::Knife, EFieldWeapon::Rifle};
+    // All four weapons are available from the start. A and B are the two active shortcuts.
+    EFieldWeapon Slots[2] = {EFieldWeapon::Rifle, EFieldWeapon::Launcher};
     bool bHolstered = true;
     FName HeldItem;
     int32 HeldCount = 0;
     void StowWeapon();
     bool RestoreNeed(FName ResourceId);
-    EFieldWeapon Equipped = EFieldWeapon::Knife;
+    EFieldWeapon Equipped = EFieldWeapon::Rifle;
     bool bWeaponHidden = false;
     int32 RifleRounds = 0;
-    int32 RifleStock = 0;
+    int32 RifleStock = 60;
     int32 Rockets = 0;
-    int32 RocketStock = 0;
+    int32 RocketStock = 4;
     int32 ShotSerial = 0;
     int32 Medkits = 2;
     float Health = 100.f;

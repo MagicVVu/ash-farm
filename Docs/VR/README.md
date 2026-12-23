@@ -40,11 +40,11 @@ If UnrealPak reports that Zen is healthy but AutomationTool cannot read its log 
 | Right grip (side button) | Squeeze once to open the backpack. Release and squeeze again to close it or any other panel |
 | Right trigger | Take food, water or a ripe harvest into the right hand, open a cabinet, interact or select a panel button. Aim away from interactions to fire a drawn weapon. Hold to repeat with the carbine or laser |
 | Right stick click | Reload the equipped firearm |
-| Backpack | Point at A or B to assign an unlocked weapon. Select a ration, vegetable or medkit to use one. Select **Build** to spend building materials. |
+| Backpack | Point at A or B to assign any weapon. Select a ration, vegetable or medkit to use one. Select **Build** to spend building materials. |
 
 ![Backpack in the Main map at the start of the season](Backpack.png)
 
-The knife starts in slot A. Collect the courtyard armory to unlock the other weapons. The first firearm fills the free slot. Choosing the same weapon in the opposite slot swaps the two. Slot changes never fire a shot. The depot has a separate stock list. Building materials are a shared count and use no depot space.
+All four weapons are available immediately. Press A for the carbine (30 loaded, 60 spare) or B for the launcher (1 loaded, 4 spare). Assign the knife or laser in the backpack. The courtyard armory refills ammunition and medkits. Choosing the same weapon in the opposite slot swaps the two. Slot changes never fire a shot. The depot has a separate stock list. Use **Carrot seed +1** or **Cabbage seed +1** at the depot to replace a depleted starter seed, even when the radio desk is unavailable. Building materials are a shared count and use no depot space.
 
 **Fields.** Point at a planted bed and choose **Water**. A new plot needs one bottle at planting and one at half growth. Each of the six established plots needs just the second bottle. Dry plots wait for you. Point at the ripe bed and pull the trigger once to take the harvest directly into your hand.
 

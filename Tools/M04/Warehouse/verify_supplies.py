@@ -72,7 +72,7 @@ def exercise():
         boom.set_world_rotation(unreal.MathLibrary.find_look_at_rotation(eye, vec(*row["aim"])), False, True)
         yield from frames(21)
 
-    def pick(row, name, verify):
+    def pick(row, name, verify, *, already_owned=False):
         yield from face(row)
         photo(name)
         x, y, z = row["xyz"]
@@ -86,11 +86,15 @@ def exercise():
             check(name + " holstered",kit.is_holstered(),True)
             check(name + " in hand",kit.get_held_count(),row.get("count",1))
             yield from input_action(pc,"FarmGear2")
-        check(name + " collected", verify(), True)
-        check(name + " removed", displayed(item), False)
+        check(name + (" unchanged" if already_owned else " collected"), verify(), True)
+        check(name + " remains on display", displayed(item), already_owned)
         check(name + " no accidental shot", kit.get_shot_serial(), serial)
         yield from input_action(pc, "FarmInteract")
         check(name + " no duplicate", verify(), True)
+
+    def weapon_state():
+        return (kit.get_slot_weapon(0), kit.get_slot_weapon(1), kit.is_holstered(),
+                kit.get_ammo(), kit.get_carry_quantity("Ammo_Rocket"))
 
     opening_water=kit.get_carry_quantity("Water")
     market = nearest("Rice", "Market", 1)
@@ -130,12 +134,17 @@ def exercise():
         check("empty " + FOOD[i], kit.consume_provision(FOOD[i]), False)
         if i == 1:
             check("injure before other meals", kit.take_hit(65., None), True)
-    yield from pick(nearest("Rifle", "police"), "Carbine", kit.has_rifle)
-    check("Draw B carbine",kit.press_slot(1),True)
+    original = weapon_state()
+    yield from pick(nearest("Rifle", "police"), "Carbine",
+                    lambda: kit.has_rifle() and weapon_state() == original, already_owned=True)
+    check("Draw A carbine",kit.press_slot(0),True)
     ammo = nearest("Ammo556", "police")
-    yield from pick(ammo, "Ammunition", lambda: kit.get_ammo() == ammo["count"])
+    before = kit.get_ammo()
+    yield from pick(ammo, "Ammunition", lambda: kit.get_ammo() == before + ammo["count"])
     check("rounds in magazine", kit.get_magazine() > 0, True)
-    yield from pick(nearest("Laser", "wtc"), "Security", lambda: kit.owns(unreal.FieldWeapon.LASER))
+    original = weapon_state()
+    yield from pick(nearest("Laser", "wtc"), "Security",
+                    lambda: kit.owns(unreal.FieldWeapon.LASER) and weapon_state() == original, already_owned=True)
     check("district unloaded", displayed(market["xyz"]), False)
     # Anchors on the Brooklyn kitchen's second floor and a third-floor police desk.
     upper = dict(feet=(-463.2, 5761, 360), xyz=(-463.2, 5649, 454), aim=(-463.2, 5649, 459))
@@ -188,7 +197,7 @@ def exercise():
     check("partial box returned", displayed(box["xyz"]), True)
     photo("Remainder")
     leftover = before + box["count"] - 300
-    check("Draw rifle after pickup",kit.press_slot(1),True)
+    check("Draw rifle after pickup",kit.press_slot(0),True)
     if kit.get_magazine() < leftover + 1:
         check("top up magazine", kit.reload(), True)
         yield from until(lambda: not kit.is_reloading(), "reload")

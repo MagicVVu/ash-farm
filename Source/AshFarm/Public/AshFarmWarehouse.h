@@ -60,6 +60,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "仓库", meta = (DisplayName = "获取农场库存"))
     UAshFarmInventorySubsystem* GetInventory() const;
 
+    /** Blueprint markers remain in local centimetres even if cooking omits their scene components. */
+    const FVector* GetStationMarker(FName Id) const { return StationMarkers.Find(Id); }
+
     /** The text actually shown on the physical terminal, including zero-quantity rows. */
     UFUNCTION(BlueprintPure, Category = "仓库")
     FText GetTerminalReadout() const;

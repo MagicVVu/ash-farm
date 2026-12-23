@@ -15,6 +15,13 @@ def exercise():
     state = unreal.GameplayStatics.get_game_state(world)
     yield from until(lambda: state.get_editor_property("minute") >= 361, "estate ready", 180)
     check("Ordinary PIE remains desktop", pc.is_farm_vr(), False)
+    kit = pc.get_expedition_loadout()
+    weapons = unreal.FieldWeapon
+    check("Start holstered", kit.is_holstered(), True)
+    check("All four weapons selectable immediately", all(kit.owns(w) for w in
+          (weapons.KNIFE, weapons.RIFLE, weapons.LAUNCHER, weapons.LASER)), True)
+    check("Starter A and B", [kit.get_slot_weapon(i) for i in (0,1)] ==
+          [weapons.RIFLE, weapons.LAUNCHER], True)
     ui = pc.get_editor_property("terminal")
     # Keep the desktop capture command available but do not stack its ledger
     # behind the VR panel. This only touches the temporary PIE instance.
@@ -64,7 +71,6 @@ def exercise():
 
         pawn = unreal.GameplayStatics.get_player_pawn(world, 0)
         stock = depot.get_inventory()
-        kit = pc.get_expedition_loadout()
         items = ("Water", "Food_Bread")
         opening = {item: kit.get_carry_quantity(item) for item in items}
         for item in items:
@@ -85,6 +91,20 @@ def exercise():
             check("Depot spent one " + item, stock.get_quantity(item), quantity - 1)
             check("Pack received " + item, kit.get_carry_quantity(item), opening[item]+1)
         command("Close")
+        command("Face A")
+        check("Touch A draws carbine", not kit.is_holstered() and kit.get_weapon()==weapons.RIFLE, True)
+        check("Touch carbine starts loaded", [kit.get_magazine(),kit.get_reserve()], [30,60])
+        # Aim above the farm, clear of interactables. Inspect drives a full trigger squeeze.
+        before_shot=kit.get_shot_serial()
+        origin=pawn.get_actor_location()
+        command(f"Inspect {origin.x+3000} {origin.y} {origin.z+3000}")
+        check("Right trigger fires starter carbine", kit.get_shot_serial(), before_shot+1)
+        check("Touch shot spent exactly one cartridge", kit.get_magazine(), 29)
+        command("Face B")
+        check("Touch B switches to launcher", not kit.is_holstered() and kit.get_weapon()==weapons.LAUNCHER, True)
+        check("Touch launcher starts loaded", [kit.get_magazine(),kit.get_reserve()], [1,4])
+        command("Face B")
+        check("Touch B stows launcher", kit.is_holstered(), True)
         for meter in ("hunger", "thirst"):
             kit.set_editor_property(meter, 45., notify_mode=unreal.PropertyAccessChangeNotifyMode.NEVER)
         command("Inventory")
@@ -105,9 +125,16 @@ def exercise():
                 yield from frames(10)
         yield from press("PackB")
         yield from screenshot(ui,"Weapons")
+        yield from press("Rifle")
+        check("Choosing A's weapon swaps both slots", [kit.get_slot_weapon(i) for i in (0,1)] ==
+              [weapons.LAUNCHER, weapons.RIFLE], True)
+        yield from press("PackA")
+        yield from press("Laser")
+        check("Laser available without a cache", kit.get_slot_weapon(0)==weapons.LASER, True)
+        yield from press("PackB")
         yield from press("Knife")
-        check("Move knife to B",kit.get_slot_weapon(1)==unreal.FieldWeapon.KNIFE,True)
-        check("Swap cannot duplicate knife",kit.get_slot_weapon(0)!=kit.get_slot_weapon(1),True)
+        check("Equip knife without changing laser", [kit.get_slot_weapon(i) for i in (0,1)] ==
+              [weapons.LASER, weapons.KNIFE], True)
         yield from press("Build")
         yield from screenshot(ui,"Construction")
         supply=kit.get_carry_quantity("Materials")
@@ -116,7 +143,7 @@ def exercise():
         yield from press("ToPack")
         command("Close")
         command("Face B")
-        check("B draws assigned knife",kit.is_holstered(),False)
+        check("B draws assigned knife",not kit.is_holstered() and kit.get_weapon()==weapons.KNIFE, True)
         command("Face B")
         check("B again holsters",kit.is_holstered(),True)
         command("Face B")

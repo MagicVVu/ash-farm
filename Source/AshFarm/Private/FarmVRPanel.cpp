@@ -436,8 +436,8 @@ void UFarmVRPanel::RefreshPanel(AFarmPlayerController* PC)
         Hint=TEXT("Replace a starter seed when the depot runs out.");
         Values[0]=FString::Printf(TEXT("Carrot   %d"),Stock->GetQuantity("Seed_Carrot"));
         Values[1]=FString::Printf(TEXT("Cabbage   %d"),Stock->GetQuantity("Seed_Cabbage"));
-        Key("Seed_Carrot",TEXT("Carrot"));
-        Key("Seed_Cabbage",TEXT("Cabbage"));
+        Key("Seed_Carrot",TEXT("Carrot seed +1"));
+        Key("Seed_Cabbage",TEXT("Cabbage seed +1"));
     }
     else if (UI.ProvisionPage!=INDEX_NONE && Kit)
     {
@@ -469,6 +469,8 @@ void UFarmVRPanel::RefreshPanel(AFarmPlayerController* PC)
         if (Pages>1) Key("Next",TEXT("Next page"));
         Key("Provisions",TEXT("Pack rations"));
         Key("Produce",TEXT("Pack produce"));
+        Key("Seed_Carrot",TEXT("Carrot seed +1"));
+        Key("Seed_Cabbage",TEXT("Cabbage seed +1"));
     }
     UI.Heading->SetText(FText::FromString(Heading));
     for (int32 I=0; I<PageSize; ++I) UI.Values[I]->SetText(FText::FromString(Values[I]));
@@ -527,8 +529,10 @@ FReply UFarmVRPanel::ActivateKey(FName Action)
         }
         else Placement=Action;
     }
-    else if (auto* Desk=Cast<ATradeStation>(Target))
-        Feedback=Desk->RequestSeed(Action)?TEXT("One seed delivered."):TEXT("Use your remaining seeds first.");
+    else if ((Action=="Seed_Carrot" || Action=="Seed_Cabbage") &&
+             (Cast<ATradeStation>(Target) || Cast<AAshFarmWarehouse>(Target)))
+        Feedback=ATradeStation::RequestStarterSeed(PC->GetWorld(),Action)
+            ? TEXT("One seed delivered.") : TEXT("Use remaining seeds first and keep one depot slot free.");
     else if (VisitingClinic())
         Readout->Reply = Farmstead::ClinicAction(PC->GetPawn(), Action);
     else if (Readout->Source.Kind != Farmstead::EStation::None)

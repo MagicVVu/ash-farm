@@ -157,8 +157,9 @@ def exercise():
         check("health loss stops after " + item, kit.get_health(), hp - damage)
 
     # Eating one serving from a harvest leaves the remaining units in hand.
+    check("assign knife to A", kit.assign_slot(0, unreal.FieldWeapon.KNIFE), True)
     yield from input_action(pc, "FarmGear1")
-    check("knife drawn", kit.is_holstered(), False)
+    check("knife drawn", not kit.is_holstered() and kit.get_weapon() == unreal.FieldWeapon.KNIFE, True)
     check("hold ear of corn", kit.take_in_hand("Crop_Corn", 3), True)
     check("crop stows knife", kit.is_holstered(), True)
     check("cannot overwrite held produce", kit.take_in_hand("Water", 1), False)

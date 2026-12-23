@@ -79,10 +79,18 @@ bool FExpeditionFieldKit::RunTest(const FString& Parameters)
         Kit->TickComponent(Seconds, LEVELTICK_All, &Kit->PrimaryComponentTick);
     };
 
-    TestEqual(TEXT("Knife at spawn"), Kit->GetWeapon(), EFieldWeapon::Knife);
-    TestFalse(TEXT("Cannot equip locked launcher"), Kit->Equip(EFieldWeapon::Launcher));
+    TestTrue(TEXT("All weapons available before looting"), Kit->Owns(EFieldWeapon::Knife) && Kit->HasRifle()
+        && Kit->Owns(EFieldWeapon::Launcher) && Kit->Owns(EFieldWeapon::Laser));
+    TestEqual(TEXT("Carbine in A"), Kit->GetSlotWeapon(0), EFieldWeapon::Rifle);
+    TestEqual(TEXT("Launcher in B"), Kit->GetSlotWeapon(1), EFieldWeapon::Launcher);
     TestTrue(TEXT("Start with empty hands"),Kit->IsHolstered() && !Kit->Fire());
-    TestTrue(TEXT("Draw first slot"),Kit->PressSlot(0));
+    TestTrue(TEXT("A draws loaded carbine"), Kit->PressSlot(0) && Kit->GetWeapon()==EFieldWeapon::Rifle
+        && Kit->GetMagazine()==30 && Kit->GetReserve()==60);
+    TestTrue(TEXT("B switches to loaded launcher"), Kit->PressSlot(1) && Kit->GetWeapon()==EFieldWeapon::Launcher
+        && Kit->GetMagazine()==1 && Kit->GetReserve()==4);
+    TestTrue(TEXT("B holsters launcher"), Kit->PressSlot(1) && Kit->IsHolstered());
+    TestTrue(TEXT("Draw knife before visiting armory"), Kit->AssignSlot(0,EFieldWeapon::Knife)
+        && Kit->PressSlot(0) && Kit->GetWeapon()==EFieldWeapon::Knife);
     TestTrue(TEXT("Swing"), Kit->Fire());
     TestFalse(TEXT("No repeated damage within a single swing"), Kit->Fire());
     Advance(.5f);
@@ -105,10 +113,13 @@ bool FExpeditionFieldKit::RunTest(const FString& Parameters)
     IFarmInteractable::Execute_OnFarmInteracted(Cache,PC);
     IFarmInteractable::Execute_OnFarmInteracted(Cache,PC);
     TestTrue(TEXT("Pickup survives during cooldown"), !Cache->bCollected && Cache->RestockRemaining()>0.f);
-    TestEqual(TEXT("One grant per cooldown"), Kit->GetAmmo(), 60);
+    TestEqual(TEXT("One grant of rounds per cooldown"), Kit->GetAmmo(), 150);
+    TestEqual(TEXT("One grant of rockets per cooldown"), Kit->GetCarryQuantity(TEXT("Ammo_Rocket")), 9);
+    TestTrue(TEXT("Duplicate weapons preserve slots"), Kit->GetSlotWeapon(0)==EFieldWeapon::Knife
+        && Kit->GetSlotWeapon(1)==EFieldWeapon::Launcher);
+    TestTrue(TEXT("Assign carbine to B"), Kit->AssignSlot(1,EFieldWeapon::Rifle));
     TestTrue(TEXT("Draw second slot"),Kit->PressSlot(1));
     TestEqual(TEXT("Carbine ready"), Kit->GetWeapon(), EFieldWeapon::Rifle);
-    TestTrue(TEXT("All secondary slots unlocked"), Kit->Owns(EFieldWeapon::Launcher) && Kit->Owns(EFieldWeapon::Laser));
     TestTrue(TEXT("Single round"), Kit->Fire());
     TestTrue(TEXT("Partial reload"), Kit->Reload());
     Advance(.7f);
@@ -120,8 +131,8 @@ bool FExpeditionFieldKit::RunTest(const FString& Parameters)
     TestEqual(TEXT("Cancellation preserves magazine"), Kit->GetMagazine(), 29);
     TestTrue(TEXT("Restart reload"), Kit->Reload());
     Advance(1.5f);
-    TestTrue(TEXT("Completed reload conserves rounds"), Kit->GetMagazine()==30 && Kit->GetReserve()==29);
-    TestEqual(TEXT("Bounded ammo pickups"), Kit->Loot(TEXT("Ammo_556"),999), 241);
+    TestTrue(TEXT("Completed reload conserves rounds"), Kit->GetMagazine()==30 && Kit->GetReserve()==119);
+    TestEqual(TEXT("Bounded ammo pickups"), Kit->Loot(TEXT("Ammo_556"),999), 151);
     TestEqual(TEXT("Pack reports loaded and spare rounds"), Kit->GetCarryQuantity(TEXT("Ammo_556")), 300);
 
     Kit->Equip(EFieldWeapon::Laser);
@@ -155,7 +166,7 @@ bool FExpeditionFieldKit::RunTest(const FString& Parameters)
     TestTrue(TEXT("Still flying"), Kit->HasRocketInFlight());
     Advance(.35f);
     TestFalse(TEXT("Sweep catches thin cover"), Kit->HasRocketInFlight());
-    TestTrue(TEXT("One rocket consumed"), Kit->GetMagazine()==0 && Kit->GetReserve()==3);
+    TestTrue(TEXT("One rocket consumed"), Kit->GetMagazine()==0 && Kit->GetReserve()==8);
     TestTrue(TEXT("Load next rocket"), Kit->Reload());
 
     TestFalse(TEXT("No waste at full health"), Kit->UseMedkit());
@@ -181,7 +192,7 @@ bool FExpeditionFieldKit::RunTest(const FString& Parameters)
     TestFalse(TEXT("Cannot heal while down"), Kit->UseMedkit());
     Advance(3.f);
     TestTrue(TEXT("No restock during extraction"), Kit->IsDowned() && Kit->GetAmmo()==299
-        && Kit->GetMagazine()==0 && Kit->GetReserve()==2);
+        && Kit->GetMagazine()==0 && Kit->GetReserve()==7);
     Advance(1.1f);
     TestTrue(TEXT("Recover at original spawn"), Visitor->GetActorLocation().Equals(Start, 1.) && Kit->GetHealth()==100.f);
     TestTrue(TEXT("Walking restored"), Visitor->GetCharacterMovement()->IsMovingOnGround());
@@ -214,11 +225,11 @@ bool FExpeditionFieldKit::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FExpeditionLockedRecovery,
-    "AshFarm.Combat.LockedRecovery",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FExpeditionStarterRecovery,
+    "AshFarm.Combat.StarterRecovery",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FExpeditionLockedRecovery::RunTest(const FString& Parameters)
+bool FExpeditionStarterRecovery::RunTest(const FString& Parameters)
 {
     FTestWorldWrapper Fixture;
     if (!Fixture.CreateTestWorld(EWorldType::Game)) return false;
@@ -229,17 +240,18 @@ bool FExpeditionLockedRecovery::RunTest(const FString& Parameters)
     PC->Possess(Visitor);
     auto* Kit = PC->GetExpeditionLoadout();
     if (!TestNotNull(TEXT("Loadout installed"), Kit)) return false;
-    TestEqual(TEXT("Rounds found before a rifle"), Kit->Loot(TEXT("Ammo_556"),7),7);
+    TestEqual(TEXT("Collect rounds before armory visit"), Kit->Loot(TEXT("Ammo_556"),7),7);
+    TestEqual(TEXT("Rounds added to starting supply"), Kit->GetAmmo(),97);
+    TestTrue(TEXT("Swap starter slots"), Kit->AssignSlot(0,EFieldWeapon::Launcher));
     TestTrue(TEXT("Knockdown before armory visit"), Kit->TakeHit(100.f));
     Kit->TickComponent(4.1f, LEVELTICK_All, &Kit->PrimaryComponentTick);
-    TestTrue(TEXT("Recovered with knife"), !Kit->IsDowned() && Kit->GetWeapon()==EFieldWeapon::Knife);
-    TestFalse(TEXT("No weapons granted"), Kit->HasRifle() || Kit->Owns(EFieldWeapon::Launcher)
-        || Kit->Owns(EFieldWeapon::Laser));
-    TestEqual(TEXT("Unowned rifle ammo preserved"), Kit->GetAmmo(),7);
-    TestEqual(TEXT("Acquire launcher after recovery"), Kit->Loot(TEXT("Weapon_Launcher"),1),1);
-    TestTrue(TEXT("First gun fills empty slot B"),Kit->PressSlot(1));
-    TestTrue(TEXT("Unowned launcher received no ammo"), Kit->GetWeapon()==EFieldWeapon::Launcher
-        && Kit->GetMagazine()==0 && Kit->GetReserve()==0);
+    TestTrue(TEXT("Recovered with empty hands"), !Kit->IsDowned() && Kit->IsHolstered());
+    TestEqual(TEXT("Starter rifle replenished"), Kit->GetAmmo(),300);
+    TestEqual(TEXT("Duplicate launcher ignored"), Kit->Loot(TEXT("Weapon_Launcher"),1),0);
+    TestTrue(TEXT("Slot swap survives recovery and duplicate pickup"),
+        Kit->GetSlotWeapon(0)==EFieldWeapon::Launcher && Kit->GetSlotWeapon(1)==EFieldWeapon::Rifle);
+    TestTrue(TEXT("Starter launcher replenished"), Kit->PressSlot(0) && Kit->GetWeapon()==EFieldWeapon::Launcher
+        && Kit->GetMagazine()==1 && Kit->GetReserve()==9);
     return true;
 }
 

@@ -567,9 +567,8 @@ void UFarmTerminal::Command(FName A)
     }
     if (Page=="Stock" && (A=="RequestCarrot" || A=="RequestCabbage"))
     {
-        auto* Radio=ATradeStation::Find(GetWorld());
         const FName Seed=A=="RequestCarrot"?FName("Seed_Carrot"):FName("Seed_Cabbage");
-        Notify(Radio && Radio->RequestSeed(Seed) ? TEXT("One replacement seed stored") : TEXT("Check seed stock and storage space"));
+        Notify(ATradeStation::RequestStarterSeed(GetWorld(), Seed) ? TEXT("One replacement seed stored") : TEXT("Check seed stock and storage space"));
         Refresh();
         return;
     }
@@ -1262,7 +1261,7 @@ void UFarmTerminal::Refresh()
         }
         if (!Index) Add(Label(TEXT("No entries in this section."),14,Mist));
         Add(Divider());
-        Add(Label(Filter=="Seed" ? TEXT("Out of carrot or cabbage seeds? Request one from the radio desk.")
+        Add(Label(Filter=="Seed" ? TEXT("Out of carrot or cabbage seeds? Request one here.")
             : TEXT("Pack one serving to eat, drink or water a bed. Materials travel with you."),13,Mist));
     }
     if ((Page=="Summary" || Page=="Pause") && Rules && Season)

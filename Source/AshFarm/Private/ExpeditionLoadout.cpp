@@ -52,6 +52,8 @@ namespace Expedition
 UExpeditionLoadoutComponent::UExpeditionLoadoutComponent()
 {
     PrimaryComponentTick.bCanEverTick = true;
+    RifleRounds = Expedition::MagazineSize;
+    Rockets = Expedition::LauncherCapacity;
 }
 
 void UExpeditionLoadoutComponent::BeginPlay()
@@ -201,7 +203,7 @@ bool UExpeditionLoadoutComponent::CanAct() const
 
 bool UExpeditionLoadoutComponent::Owns(EFieldWeapon Slot) const
 {
-    return Unlocked.Contains(Slot);
+    return Slot <= EFieldWeapon::Laser;
 }
 
 void UExpeditionLoadoutComponent::StowWeapon()
@@ -237,8 +239,7 @@ bool UExpeditionLoadoutComponent::Cycle(int32 Step)
 {
     if (!Step || !CanAct() || HeldCount>0) return false;
     const int32 Next=bHolstered ? (Step>0?0:1) : (Equipped==Slots[0]?1:0);
-    if (Owns(Slots[Next])) return Equip(Slots[Next]);
-    return bHolstered && Equip(Slots[1-Next]);
+    return Equip(Slots[Next]);
 }
 
 bool UExpeditionLoadoutComponent::TakeInHand(FName Id, int32 Quantity)
@@ -549,16 +550,10 @@ void UExpeditionLoadoutComponent::Recover()
     if (auto* Controller = Pawn->GetController()) Controller->SetControlRotation(Rotation);
     UE_LOG(LogTemp, Display, TEXT("Field extraction requested %s, arrived %s"), *RecoveryPoint.GetLocation().ToString(), *Pawn->GetActorLocation().ToString());
     // Restock only after placement succeeds. The carry limits include loaded rounds.
-    if (Owns(EFieldWeapon::Rifle))
-    {
-        RifleRounds = Expedition::MagazineSize;
-        RifleStock = Expedition::MaxCartridges - RifleRounds;
-    }
-    if (Owns(EFieldWeapon::Launcher))
-    {
-        Rockets = Expedition::LauncherCapacity;
-        RocketStock = Expedition::MaxRockets - Rockets;
-    }
+    RifleRounds = Expedition::MagazineSize;
+    RifleStock = Expedition::MaxCartridges - RifleRounds;
+    Rockets = Expedition::LauncherCapacity;
+    RocketStock = Expedition::MaxRockets - Rockets;
     Heat = 0.f;
     CoolingDelay = 0.f;
     bOverheated = false;
@@ -577,14 +572,8 @@ int32 UExpeditionLoadoutComponent::Loot(FName ResourceId, int32 Quantity)
     if (ResourceId.IsNone() || Quantity <= 0 || !CanAct()) return 0;
     if (ResourceId == TEXT("Weapon_Rifle") || ResourceId == TEXT("Weapon_Launcher") || ResourceId == TEXT("Weapon_Laser"))
     {
-        const EFieldWeapon Slot = ResourceId == TEXT("Weapon_Rifle") ? EFieldWeapon::Rifle
-            : ResourceId == TEXT("Weapon_Launcher") ? EFieldWeapon::Launcher : EFieldWeapon::Laser;
-        if (Owns(Slot)) return 0;
-        Unlocked.Add(Slot);
-        // Unlocking a new gun must not replace an existing assignment or draw it.
-        if (!Owns(Slots[1])) Slots[1]=Slot;
-        else if (!Owns(Slots[0])) Slots[0]=Slot;
-        return 1;
+        // Guns are permanent equipment. A resupply never changes either slot.
+        return 0;
     }
     if (ResourceId == TEXT("Ammo_556"))
     {

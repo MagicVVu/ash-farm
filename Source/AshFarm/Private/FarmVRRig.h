@@ -148,6 +148,10 @@ private:
     bool bTrigger = false;
     bool bRequireRelease = true;
     bool bWeaponDrawn = false;
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+    // Only set while the flat PIE probe is supplying a complete right-hand pose.
+    bool bProbeHandTracked = false;
+#endif
     bool bPressedWidget = false;
     bool bOpen = false;
     bool bFocused = false;

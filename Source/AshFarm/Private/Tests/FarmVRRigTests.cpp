@@ -144,7 +144,11 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     FCombatLootEntry Loot;
     Loot.Kind = ECombatLootKind::Weapon;
     Loot.ResourceId = TEXT("Weapon_Rifle");
-    Cache->Configure(TEXT("VRCache"), {Loot});
+    FCombatLootEntry Rounds;
+    Rounds.Kind = ECombatLootKind::Ammunition;
+    Rounds.ResourceId = TEXT("Ammo_556");
+    Rounds.Quantity = 12;
+    Cache->Configure(TEXT("VRCache"), {Loot, Rounds});
     const FVector Hand = Rig->Eyes->GetComponentLocation() + FVector(26,0,-8);
     Rig->Aim->SetWorldLocationAndRotation(Hand,(Cache->FindComponentByClass<UBoxComponent>()->GetComponentLocation()-Hand).Rotation());
     Rig->bWeaponDrawn = true;
@@ -152,7 +156,7 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("A pickup shows the pointer without stowing manually"),Rig->Beam->IsVisible() && !Rig->bWeaponDrawn);
     Touch.Trigger = .91f;
     Frame();
-    TestTrue(TEXT("Trigger collects a weapon"),Cache->bCollected && Kit->HasRifle());
+    TestTrue(TEXT("Trigger takes ammo and clears duplicate rifle"),Cache->bCollected && Kit->GetAmmo()==102);
     Frame();
     TestTrue(TEXT("Disappearing pickup cannot turn into a held shot"),Rig->bRequireRelease && !Rig->bWeaponDrawn && Kit->IsHolstered());
     Touch.Trigger = 0.f;
@@ -162,7 +166,7 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     Frame();
     Touch.B = false;
     Frame();
-    TestFalse(TEXT("B draws a newly owned rifle"),Kit->IsHolstered());
+    TestTrue(TEXT("B draws starter launcher"),!Kit->IsHolstered() && Kit->GetWeapon()==EFieldWeapon::Launcher);
     Touch.Trigger = .85f;
     Frame();
     TestTrue(TEXT("Trigger away from a target needs no grip"),Rig->bWeaponDrawn && Rig->bTrigger && !Rig->bRequireRelease);
@@ -173,7 +177,7 @@ bool FFarmVRRigTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Lost aim requires a fresh squeeze"),Rig->bRequireRelease);
     Touch.Trigger = 0.f;
     Touch.bAim = false;
-    Kit->Loot(TEXT("Weapon_Laser"),1);
+    TestTrue(TEXT("Equip B in backpack"),Kit->AssignSlot(1,EFieldWeapon::Rifle));
     TestTrue(TEXT("Equip A in backpack"),Kit->AssignSlot(0,EFieldWeapon::Laser));
     Touch.A = true;
     Frame();

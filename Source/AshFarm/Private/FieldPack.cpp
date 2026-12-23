@@ -107,11 +107,11 @@ namespace FieldPack
             Box(C.X+1,C.Y+1,C.W-2,C.H-2,Focused?0x495244:Selected?0x365553:Umber,Recess);
             if (Focused || Selected) Box(C.X,C.Y,4,C.H,Focused?Amber:Water);
         }
-        void Gun(int32 Kind,float X,float Y,float Zoom,bool Available=true)
+        void Gun(int32 Kind,float X,float Y,float Zoom)
         {
             // All silhouettes share a 200 x 54 unit footprint and face right.
             Origin={X-100*Zoom,Y-27*Zoom}; Scale=Zoom;
-            Bright=Available?1.f:.55f;
+            Bright=1.f;
             constexpr uint32 Gunmetal=0x80958E, Highlight=0xCED4BE, Grip=0x495E59, Copper=0xC98044;
             Oval(98,47,80,4,Recess);
             if (Kind==0)
@@ -346,7 +346,7 @@ namespace FieldPack
                         Feedback=FString::Printf(TEXT("Slot %s    /    %s"),EditSlot?TEXT("B"):TEXT("A"),Names[I]);
                         EditSlot=INDEX_NONE;
                     }
-                    else Feedback=TEXT("Find this weapon in the courtyard armory.");
+                    else Feedback=TEXT("Cannot change weapons right now.");
                     break;
                 }
             }
@@ -420,19 +420,14 @@ namespace FieldPack
             {
                 const FCell C=Weapon(I);
                 const EFieldWeapon Kind=Kit.GetSlotWeapon(I);
-                const bool Assigned=Kit.Owns(Kind);
-                const bool Active=Assigned && !Kit.IsHolstered() && Kit.GetWeapon()==Kind;
+                const bool Active=!Kit.IsHolstered() && Kit.GetWeapon()==Kind;
                 const bool Focus=Hot==(I?"PackB":"PackA") || EditSlot==I;
                 P.Tile(C,Focus,Active);
                 P.Box(34,C.Y+10,28,26,Focus?Amber:Active?Water:Cream);
                 P.Text(I?TEXT("B"):TEXT("A"),48,C.Y+23,15,Ink,.5f);
-                P.Text(Assigned?Names[int32(Kind)]:TEXT("Empty slot"),73,C.Y+23,15,Assigned?Cream:Mist,0,194);
-                if (Assigned) P.Gun(int32(Kind),151,C.Y+68,1.f);
-                else
-                {
-                    P.Box(139,C.Y+66,24,3,Dim); P.Box(149,C.Y+56,4,24,Dim);
-                }
-                const TCHAR* State=Assigned?Active?TEXT("In hand"):Types[int32(Kind)]:TEXT("Visit the armory");
+                P.Text(Names[int32(Kind)],73,C.Y+23,15,Cream,0,194);
+                P.Gun(int32(Kind),151,C.Y+68,1.f);
+                const TCHAR* State=Active?TEXT("In hand"):Types[int32(Kind)];
                 P.Text(State,35,C.Y+105,11,Active?Water:Mist);
                 P.Text(EditSlot==I?TEXT("Cancel"):TEXT("Change   >"),266,C.Y+105,12,Amber,1);
             }
@@ -452,14 +447,13 @@ namespace FieldPack
             for (int32 I=0; I<int32(UE_ARRAY_COUNT(Keys)); ++I)
             {
                 const FCell C=Choice(I);
-                const bool Owned=Kit.Owns(EFieldWeapon(I));
-                const bool Current=Kit.GetSlotWeapon(EditSlot)==EFieldWeapon(I) && Owned;
+                const bool Current=Kit.GetSlotWeapon(EditSlot)==EFieldWeapon(I);
                 const bool SwapSlots=Kit.GetSlotWeapon(1-EditSlot)==EFieldWeapon(I);
                 P.Tile(C,Hot==Keys[I],Current);
-                P.Text(Names[I],C.X+12,C.Y+25,15,Owned?Cream:Mist);
-                P.Gun(I,C.X+117,C.Y+75,.97f,Owned);
-                P.Text(!Owned?TEXT("Locked"):Current?TEXT("Assigned"):SwapSlots?TEXT("Swap slots"):TEXT("Assign"),
-                    C.X+12,C.Y+126,13,!Owned?Mist:Current?Water:Amber);
+                P.Text(Names[I],C.X+12,C.Y+25,15,Cream);
+                P.Gun(I,C.X+117,C.Y+75,.97f);
+                P.Text(Current?TEXT("Assigned"):SwapSlots?TEXT("Swap slots"):TEXT("Assign"),
+                    C.X+12,C.Y+126,13,Current?Water:Amber);
             }
             P.Tile(Back,Hot=="Back");
             P.Text(TEXT("Back to supplies"),539,448,14,Cream,.5f);
