@@ -1,5 +1,5 @@
 """Walk-in ground floors and blast-damaged shopfronts. Local metres, south at -Y."""
-from math import cos, sin, tau
+from math import cos, hypot, sin, tau
 from random import Random
 
 import ny_rooms
@@ -39,19 +39,28 @@ def _breach(d, rng, x, front, side, width):
                   [(i,(i+side)%4,4) for i in range(4)])
 
 
-def _impact(d, r, x, front, z, scale):
+def _impact(d, r, x, front, z, scale, clearance):
     """Concentric shell spall, with streaks leading away from the crater."""
     n = 11
     angles = [tau*(i+r.uniform(-.27,.27))/n for i in range(n)]
     shape = [(cos(a)*r.uniform(.7,1.36),sin(a)*r.uniform(.7,1.36)) for a in angles]
+    rays = []
+    for u,v in shape[::3]:
+        # Measure width across the ray. A fixed X offset collapses horizontal
+        # cracks into slivers and leaves their tips without a tangent in UE.
+        length = hypot(u,v)
+        nx, nz = v/length, -u/length
+        rays.append([(u*f+nx*width, v*f+nz*width)
+                     for f,width in ((.51,0),(.56,.067),(1.18,-.06),(1.23,-.1),(1.68,.035))])
+    # Fit the complete mark inside the pier without flattening its outer tips.
+    reach = max(abs(u) for outline in (shape, *rays) for u,v in outline)
+    scale = min(scale, (clearance-.03)/reach)
     skin = front-(.18 if z>3 else 0.)
     for size,depth,mat in ((1.,.009,"soot"),(.65,.018,"concrete_dark"),(.43,.027,"fissure")):
         d.surface(mat,[(x+u*size*scale,skin-depth,z+v*size*scale) for u,v in shape],
                   [tuple(range(n))])
-    for u,v in shape[::3]:
-        def p(f,dx):
-            return x+(u*f+dx)*scale,skin-.023,z+v*f*scale
-        d.surface("fissure",[p(.51,0),p(.56,.067),p(1.18,-.06),p(1.23,-.1),p(1.68,.035)],
+    for ray in rays:
+        d.surface("fissure",[(x+u*scale,skin-.023,z+v*scale) for u,v in ray],
                   [(0,1,2,3),(3,2,4),(3,2,1,0),(4,2,3)])
 
 
@@ -205,7 +214,7 @@ def ground_floor(d, rng, kind, wall, x, y, w, h, z, style=None):
         span = a-pier-gap-.28
         if s==blown:
             _breach(d,r,x+s*(a-pier),front,s,min(span*.64,1.28))
-            _impact(d,r,x+s*(a-pier*.51),front,1.95,r.uniform(.36,.61))
+            _impact(d,r,x+s*(a-pier*.51),front,1.95,r.uniform(.36,.61),pier*.49)
         else:
             for j in range(2):
                 p = x+s*(gap+.23)
@@ -245,7 +254,7 @@ def ground_floor(d, rng, kind, wall, x, y, w, h, z, style=None):
         d.beam("steel",(u,front-.35,3.42),(u-side*.62,front-.49,3.15),.16)
         for k in range(4, int(end), 3):
             d.block("dark",(u,front-.236,k),(.26,.55,.1))
-        _impact(d,r,x+blown*(a-1.07),front,min(z-1.1,5.68),.81)
+        _impact(d,r,x+blown*(a-1.07),front,min(z-1.1,5.68),.81,1.07)
         if r.random()<.47:
             left = x-a*.8
             for i in (0,5):
