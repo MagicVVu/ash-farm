@@ -203,7 +203,8 @@ private:
     TWeakObjectPtr<AGreylineRover> Rover;
     FVector2D DriveInput = FVector2D::ZeroVector;
     double NextRoverCheck = 0.;
-    bool bNearRover = false;
+    TWeakObjectPtr<AGreylineRover> PromptVehicle;
+    AGreylineRover* BoardableVehicle() const;
     bool bBrakeRequested = false;
     void HandleSpace();
     void UpdateRover(float DeltaSeconds);

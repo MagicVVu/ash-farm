@@ -80,6 +80,43 @@ bool FGreylineMotorPoolTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("VTOL landing"),Plane->GetHeightMeters()<.05f);
     PC->ToggleRover();
     TestTrue(TEXT("Safe pilot return"),!PC->IsDriving() && Pilot->GetActorEnableCollision() && !Pilot->IsHidden());
+
+    // Run each new chassis into the same thin wall. Include both bus doors
+    // and a 5 Hz input interval to exercise the high-speed collision substeps.
+    struct FDriveCase { EGreylineDrive Model; double Lane, Front, Door; };
+    const FDriveCase Cases[]={
+        {EGreylineDrive::Taxi, -5500,225,17},
+        {EGreylineDrive::Police,-4300,232,17},
+        {EGreylineDrive::Sedan,-3100,225,17},
+        {EGreylineDrive::Bus,   3400,455,338},
+        {EGreylineDrive::Van,   4800,240,86}
+    };
+    for (const auto& C:Cases)
+    {
+        auto* Car=AGreylineRover::SpawnAt(World,C.Model,FVector(-5100,C.Lane,0),0);
+        if (!TestNotNull(TEXT("Street chassis"),Car)) return false;
+        const FString Model=Car->GetVehicleType().ToString();
+        auto Approach=[&](double X)
+        {
+            Pilot->SetActorLocation(Car->GetActorLocation()+FVector(X,210,97),false,nullptr,ETeleportType::TeleportPhysics);
+            Pilot->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+            return AGreylineRover::Nearby(Pilot)==Car;
+        };
+        if (C.Model==EGreylineDrive::Bus) TestTrue(TEXT("Rear bus door"),Approach(-120));
+        if (!TestTrue(Model+TEXT(" front door"),Approach(C.Door))) return false;
+        PC->ToggleRover();
+        if (!TestTrue(Model+TEXT(" board"),PC->IsDriving() && PC->GetRover()==Car)) return false;
+        Car->SetFlightAndFire(1,true);
+        for (int32 Frame=0;Frame<45;++Frame) Car->Drive(.2f,1,0,false);
+        const double Gap=2940.-Car->GetActorLocation().X-C.Front;
+        TestTrue(Model+TEXT(" stops at wall"),Gap>=-.1 && Gap<=20. && FMath::Abs(Car->SpeedKmh())<1.f);
+        TestTrue(Model+TEXT(" stays unarmed and grounded"),Car->GetShotsFired()==0 && FMath::Abs(Car->GetActorLocation().Z)<1.);
+        Run(Car,45,-1,0,false);
+        TestTrue(Model+TEXT(" reverses away"),Car->SpeedKmh()<-4.f);
+        Run(Car,45,0,0,true);
+        PC->ToggleRover();
+        if (!TestFalse(Model+TEXT(" dismount"),PC->IsDriving())) return false;
+    }
     return true;
 }
 #endif

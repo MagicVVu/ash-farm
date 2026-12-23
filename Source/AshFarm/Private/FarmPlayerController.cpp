@@ -763,8 +763,14 @@ float AFarmPlayerController::GetRoverSpeedKmh() const
 
 bool AFarmPlayerController::CanEnterRover() const
 {
-    return Rover.IsValid() && !IsDriving() && !bJetpackActive && !bBuildMode && !IsVaulting() && (!Terminal || !Terminal->Modal())
-        && AGreylineRover::Nearby(Cast<ACharacter>(GetPawn()))!=nullptr;
+    return BoardableVehicle()!=nullptr;
+}
+
+AGreylineRover* AFarmPlayerController::BoardableVehicle() const
+{
+    if (!Rover.IsValid() || IsDriving() || bJetpackActive || bBuildMode || IsVaulting() || (Terminal && Terminal->Modal()))
+        return nullptr;
+    return AGreylineRover::Nearby(Cast<ACharacter>(GetPawn()));
 }
 
 void AFarmPlayerController::PrepareForKnockdown()
@@ -832,7 +838,7 @@ void AFarmPlayerController::ToggleRover()
     bVehicleShot = false;
     StopAim();
     ResetShoulderAim();
-    bNearRover = CanEnterRover();
+    PromptVehicle = BoardableVehicle();
     SyncFirstPersonInput();
     if (Terminal) Terminal->Refresh();
 }
@@ -1148,10 +1154,12 @@ void AFarmPlayerController::Tick(float DeltaSeconds)
     if (Terminal && Rover.IsValid() && GetWorld()->GetRealTimeSeconds()>=NextRoverCheck)
     {
         NextRoverCheck = GetWorld()->GetRealTimeSeconds() + .15;
-        const bool bCanBoard = CanEnterRover();
-        if (bNearRover!=bCanBoard)
+        // Two car doors can be in range at once. Refresh the model name
+        // even when the player never leaves the shared boarding area.
+        auto* Candidate = BoardableVehicle();
+        if (PromptVehicle.Get()!=Candidate || PromptVehicle.IsStale())
         {
-            bNearRover = bCanBoard;
+            PromptVehicle = Candidate;
             Terminal->Refresh();
         }
     }

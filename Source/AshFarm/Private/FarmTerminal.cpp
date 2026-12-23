@@ -1375,6 +1375,8 @@ void UFarmTerminal::Refresh()
         Add(Label(TEXT("At 25 or less, stamina drops and recovers more slowly. At 10 or less, you lose HP."),14,Mist));
         Add(Label(TEXT("Press I and choose Pack 1 under Food or Water to carry a serving."),14,Mist));
         Chapter(TEXT("Road and air"));
+        Add(Label(TEXT("Look for intact taxis, police cars, family cars, buses and vans along the kerb."),14,Mist));
+        Add(Label(TEXT("Approach a door for the G prompt. Burned wrecks are beyond repair."),14,Mist));
         CommandRow(TEXT("G     F"),TEXT("Board or exit at rest. Switch driving view."));
         CommandRow(TEXT("WASD     Space"),TEXT("Drive and steer. Brake on the ground."));
         CommandRow(TEXT("Left click"),TEXT("Fire the tank or aircraft weapon"));

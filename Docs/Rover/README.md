@@ -20,6 +20,22 @@
 | 06 运输车 | W 前进，S 倒车，A / D 转向 | 刹车 | — | F 切换驾驶室与跟车视角，按住鼠标中键环视，滚轮调整跟车距离 |
 | J7 飞行中 | WASD 沿视角水平移动 | 上升 | 1.25 倍加力 | 左 Ctrl 下降，按 1–5 或滚轮换挡，F 切视角，J 关闭 |
 
+## 在街边找车
+
+进入 Main 后，从农庄南门走到横街。面向城外时，向右绕到西侧街道能看到面包车和黄色出租车，向左绕到东侧街道能找到警车和家用车。公交车只停靠宽阔干道，最近的一辆在农庄西北侧。完好的街车都能驾驶，烧毁的残骸仍是路障。
+
+走到车门旁站稳，看到车型提示后按 **G** 上车。按 **W** 前进、**S** 倒车、**A / D** 转向、**空格** 刹车，按 **F** 切换驾驶舱和跟车视角。停稳后按 **G** 下车。车门旁需要留出站立空间。公交车优先从右侧前门、后门下车。驾驶时前灯自动点亮，下车时熄灭。离开街区再回来，车会停留在本局最后停车的位置。
+
+| 车型 | 识别特征 | 最高时速 | 主地图实机 |
+|---|---|---:|---|
+| 出租车 | 黄色车漆、棋盘格腰线和 TAXI 顶灯 | 76 km/h | [街景](StreetFleet/TaxiDay.png) · [驾驶舱](StreetFleet/TaxiCab.png) |
+| 警车 | 前护杠、车门徽章和红蓝灯条，起步最快 | 91 km/h | [街景](StreetFleet/PoliceDay.png) · [驾驶舱](StreetFleet/PoliceCab.png) |
+| 家用车 | 三种配色的旅行车，带车顶行李杆 | 72 km/h | [街景](StreetFleet/SedanDay.png) · [驾驶舱](StreetFleet/SedanCab.png) |
+| 公交车 | 04 线路牌、双折门和分排座椅，转弯时给车尾留足空间 | 49 km/h | [街景](StreetFleet/BusDay.png) · [驾驶舱](StreetFleet/BusCab.png) · [夜间](StreetFleet/BusCabNight.png) |
+| 面包车 | 两种配色，部分车顶绑有篷布包 | 63 km/h | [街景](StreetFleet/VanDay.png) · [驾驶舱](StreetFleet/VanCab.png) |
+
+[StreetFleet](../../Source/AshFarm/Private/StreetFleet.cpp) 按街道切线和路宽安排停车位置，检查起步距离和车门旁的落脚点。[主地图检查](../../Tools/Rover/verify_street_fleet.py) 记录每辆车的开局位置，并选取每种车型中离农庄中心最近的一辆，检查乘降、驾驶、视角、车灯和跨区返回。通过 [集成入口](../../Tools/Integration/verify_main.py) 运行 `StreetFleet`，可在输出目录的 `StreetFleet/main-pie.json` 查看坐标和实测结果。
+
 ## 驾驶武装载具和摩托车
 
 [坦克车位](MotorPool/TankBay.png) · [飞机升空](MotorPool/VTOLFlight.png) · [街边摩托](MotorPool/BikeBay.png) · [Main 实机乘降和开火检查](MotorPool/main-pie.json)

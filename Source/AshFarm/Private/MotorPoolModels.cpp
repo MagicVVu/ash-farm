@@ -507,6 +507,7 @@ void AGreylineRover::PoseTreads()
 
 bool AGreylineRover::MakeShell()
 {
+    if (Street) return MakeStreetShell();
     using namespace AshMotorArt;
     auto Part=[this](USceneComponent* Parent,UStaticMesh* Mesh,V Local)
     {

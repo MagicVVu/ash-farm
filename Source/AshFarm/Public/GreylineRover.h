@@ -11,8 +11,9 @@ class UStaticMeshComponent;
 class UInstancedStaticMeshComponent;
 class USoundWave;
 class AHUD;
+struct FStreetVehicleSpec;
 
-enum class EGreylineDrive : uint8 { Truck, Bike, Tank, VTOL };
+enum class EGreylineDrive : uint8 { Truck, Bike, Tank, VTOL, Taxi, Police, Sedan, Bus, Van };
 
 /** Kinematic electric utility vehicle. The origin is the centre of the four tyre contact patches. */
 UCLASS(Transient, NotBlueprintable)
@@ -59,6 +60,10 @@ protected:
 
 private:
     EGreylineDrive Kind=EGreylineDrive::Truck;
+    const FStreetVehicleSpec* Street=nullptr;
+    void InstallStreetFleet();
+    bool MakeStreetShell();
+    FVector SeatPosition() const;
     bool MakeShell();
     void PoseTreads();
     UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> RunningGear;

@@ -1,4 +1,5 @@
 #include "GreylineRover.h"
+#include "StreetFleet.h"
 
 #include "Camera/CameraTypes.h"
 #include "CityInfected.h"
@@ -20,6 +21,7 @@
 
 FName AGreylineRover::GetVehicleType() const
 {
+    if (Street) return FName(Street->Type);
     switch (Kind)
     {
         case EGreylineDrive::Bike: return TEXT("Bike");
@@ -31,6 +33,7 @@ FName AGreylineRover::GetVehicleType() const
 
 const TCHAR* AGreylineRover::Callsign() const
 {
+    if (Street) return Street->Label;
     switch (Kind)
     {
         case EGreylineDrive::Bike: return TEXT("Kestrel bike");
@@ -44,11 +47,23 @@ AGreylineRover* AGreylineRover::Nearby(const ACharacter* Visitor)
 {
     if (!IsValid(Visitor)) return nullptr;
     AGreylineRover* Best=nullptr;
-    double Dist=FMath::Square(431.);
-    for (TActorIterator<AGreylineRover> It(Visitor->GetWorld()); It; ++It)
+    double Dist=MAX_dbl;
+    // Query the nearby collision hulls. A bus door may be more than four
+    // metres from its centre, and the other districts need no per-frame scan.
+    TArray<FOverlapResult> Hits;
+    const FVector P=Visitor->GetActorLocation();
+    Visitor->GetWorld()->OverlapMultiByObjectType(Hits,P,FQuat::Identity,
+        FCollisionObjectQueryParams(ECC_WorldDynamic),FCollisionShape::MakeSphere(320.f),
+        FCollisionQueryParams(SCENE_QUERY_STAT(VehicleDoors),false,Visitor));
+    for (const auto& Hit:Hits)
     {
-        const double D=FVector::DistSquared2D(It->GetActorLocation(),Visitor->GetActorLocation());
-        if (D<Dist && It->CanBoard(Visitor)) { Best=*It; Dist=D; }
+        auto* Vehicle=Cast<AGreylineRover>(Hit.GetActor());
+        if (!Vehicle) continue;
+        const FTransform& Pose=Vehicle->GetActorTransform();
+        const FVector Door=Vehicle->Street ? Pose.TransformPosition(
+            FVector(Vehicle->Street->DoorX(Pose.InverseTransformPosition(P).X),0,0)) : Vehicle->GetActorLocation();
+        const double D=FVector::DistSquared2D(Door,P);
+        if (D<Dist && Vehicle->CanBoard(Visitor)) { Best=Vehicle; Dist=D; }
     }
     return Best;
 }
@@ -63,7 +78,10 @@ void AGreylineRover::InstallMotorPool()
         bool Parked=false;
         for (double East : {1930.,2900.,1250.,3620.})
         {
-            for (double North : {-10200.,-9800.,-14100.,-18100.})
+            // Leave the centre of the cross street clear for a 2.44 m bus.
+            // The VTOL's fans extend 2.60 m on either side of the fuselage.
+            const double Offset=VTOL ? 435. : 335.;
+            for (double North : {-10000.-Offset,-10000.+Offset,-14000.-Offset,-18000.-Offset})
             {
                 const FVector Bay(North,VTOL?East:-East,0);
                 if (VTOL && GetWorld()->SweepTestByChannel(Bay+FVector(0,0,180),Bay+FVector(0,0,6500),
@@ -74,6 +92,7 @@ void AGreylineRover::InstallMotorPool()
         }
         if (!Parked) UE_LOG(LogTemp,Warning,TEXT("Motor pool has no clear %s bay"),VTOL?TEXT("VTOL"):TEXT("tank"));
     }
+    InstallStreetFleet();
     BikeDraw.GenerateNewSeed();
     for (int I=0;I<3;++I) RefreshBikes();
     GetWorldTimerManager().SetTimer(BikeClock,this,&AGreylineRover::RefreshBikes,5.f,true);
