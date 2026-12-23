@@ -1,0 +1,66 @@
+{
+  "character": "Manny in the Surveyor field jacket",
+  "engine": "5.8.3-58210709+++UE5+Release-5.8",
+  "scene": "Main, rendered Play In Editor",
+  "result": "PASS",
+  "checks": 428,
+  "screenshots": 99,
+  "suites": {
+    "MotorPool": {
+      "result": "PASS",
+      "checks": 56,
+      "screenshots": 23
+    },
+    "Survivor": {
+      "result": "PASS",
+      "checks": 30,
+      "screenshots": 12
+    },
+    "Flight": {
+      "result": "PASS",
+      "checks": 42,
+      "screenshots": 11
+    },
+    "Arsenal": {
+      "result": "PASS",
+      "checks": 98,
+      "screenshots": 21
+    },
+    "Traversal": {
+      "result": "PASS",
+      "checks": 43,
+      "screenshots": 9
+    },
+    "Rover": {
+      "result": "PASS",
+      "checks": 77,
+      "screenshots": 8
+    },
+    "VRPanel": {
+      "result": "PASS",
+      "checks": 17,
+      "screenshots": 6
+    },
+    "VRStations": {
+      "result": "PASS",
+      "checks": 65,
+      "screenshots": 9
+    }
+  },
+  "motorcycle_contact": {
+    "hand_l_error_cm": 0.003,
+    "hand_r_error_cm": 0.003,
+    "foot_l_error_cm": 0.0,
+    "foot_r_error_cm": 0.0
+  },
+  "flight_gear_1_to_5_and_boost_degrees": [
+    9.47,
+    21.19,
+    37.24,
+    56.68,
+    74.58,
+    79.65
+  ],
+  "scope": "VRPanel and VRStations ran with -FarmVRProbe on desktop. Physical headset tracking and standalone headset performance were not tested.",
+  "logs": "Saved/RobotFinal/<suite>/main-pie.json"
+}

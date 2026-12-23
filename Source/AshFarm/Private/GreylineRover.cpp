@@ -1,11 +1,15 @@
 #include "GreylineRover.h"
 
 #include "Camera/CameraTypes.h"
+#include "Animation/AnimSequence.h"
+#include "CharacterAppearanceComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SpotLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
@@ -131,6 +135,29 @@ bool AGreylineRover::CanBoard(const ACharacter* Visitor) const
     return !GetWorld()->SweepTestByChannel(From, To, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(30.f), Query);
 }
 
+void AGreylineRover::MountDriver(ACharacter* Visitor)
+{
+    auto* Gear=Visitor->FindComponentByClass<UCharacterAppearanceComponent>();
+    auto* BodyMesh=Gear ? Gear->GetAppearanceMesh() : nullptr;
+    auto* Outfit=BodyMesh ? BodyMesh->GetSkeletalMeshAsset() : nullptr;
+    if (!Outfit) return;
+    auto* Ride=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/0_/Survivor/Ride/A_Ride.A_Ride"));
+    if (!Ride || Ride->GetSkeleton()!=Outfit->GetSkeleton()) return;
+
+    // Only the occupied bike needs a skeleton. Keep the pawn hidden and its
+    // locomotion blueprint untouched, including when switching to the cab.
+    SeatedDriver=NewObject<USkeletalMeshComponent>(this,NAME_None,RF_Transient);
+    SeatedDriver->SetupAttachment(Body);
+    SeatedDriver->SetRelativeLocationAndRotation(FVector(-30.,0.,0.),FRotator(0.,-90.,0.));
+    SeatedDriver->SetSkeletalMesh(Outfit);
+    SeatedDriver->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    SeatedDriver->SetGenerateOverlapEvents(false);
+    SeatedDriver->SetCanEverAffectNavigation(false);
+    SeatedDriver->RegisterComponent();
+    SeatedDriver->PlayAnimation(Ride,true);
+    Gear->BindRider(SeatedDriver);
+}
+
 bool AGreylineRover::Board(ACharacter* Visitor, bool bFirstPerson)
 {
     if (!CanBoard(Visitor)) return false;
@@ -145,6 +172,7 @@ bool AGreylineRover::Board(ACharacter* Visitor, bool bFirstPerson)
     Visitor->SetActorHiddenInGame(true);
     Visitor->SetActorLocation(GetActorTransform().TransformPosition(GreylineDrive::Seat), false, nullptr, ETeleportType::TeleportPhysics);
     for (auto& Light : Lamps) Light->SetVisibility(true);
+    if (Kind==EGreylineDrive::Bike) MountDriver(Visitor);
     SetCabin(bFirstPerson);
     return true;
 }
@@ -211,6 +239,11 @@ void AGreylineRover::Park()
     bTrigger=false;
     if (Trail) Trail->SetHiddenInGame(true);
     if (Blast) Blast->SetHiddenInGame(true);
+    if (SeatedDriver)
+    {
+        SeatedDriver->DestroyComponent();
+        SeatedDriver=nullptr;
+    }
     Driver.Reset();
     PoseWheels();
     for (auto& Light : Lamps) Light->SetVisibility(false);
@@ -440,7 +473,9 @@ void AGreylineRover::Drive(float Dt, float Throttle, float Turn, bool bBrake)
 void AGreylineRover::SetCabin(bool bEnable)
 {
     bCabin = bEnable;
-    if (Rider) Rider->SetHiddenInGame(bCabin || !Occupied());
+    if (SeatedDriver) SeatedDriver->SetHiddenInGame(bCabin || !Occupied());
+    // Keep the low-detail fallback for pawns without a Greyline outfit.
+    if (Rider) Rider->SetHiddenInGame(bCabin || !Occupied() || SeatedDriver!=nullptr);
     LookYaw = LookPitch = PanHold = 0.f;
 }
 

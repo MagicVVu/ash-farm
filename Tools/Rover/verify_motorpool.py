@@ -80,6 +80,12 @@ def exercise():
             if pc.can_enter_rover() and pc.get_rover()==vehicle:
                 break
         check(model+" reached",pc.can_enter_rover() and pc.get_rover()==vehicle,True)
+        if model=="Bike":
+            gear=pawn.get_component_by_class(unreal.CharacterAppearanceComponent)
+            outfit=gear.get_appearance_mesh()
+            check("no idle rider",not vehicle.get_components_by_class(unreal.SkeletalMeshComponent),True)
+            unreal.SystemLibrary.execute_console_command(world,"FarmCharacter SWAT",pc)
+            yield from input_action(pc,"FarmMaskToggle")
         if model=="Tank":
             # Keep LMB down across the G edge. The next seated trigger pull
             # must be the first event that can fire the mounted gun.
@@ -94,6 +100,11 @@ def exercise():
         else:
             yield from input_action(pc,"FarmRover")
         check(model+" board",pc.is_driving() and pc.get_rover()==vehicle,True)
+        if model=="Bike":
+            rider,=vehicle.get_components_by_class(unreal.SkeletalMeshComponent)
+            check("same rider",rider.get_skeletal_mesh_asset()==outfit.get_skeletal_mesh_asset(),True)
+            check("bike cabin hides rider",rider.get_editor_property("hidden_in_game"),True)
+            check("rider collision",rider.get_collision_enabled()==unreal.CollisionEnabled.NO_COLLISION,True)
         if model=="Truck":
             # Inspect the real driver eyeline with HUD, then the normal
             # chase view. Leave the truck parked for the second sun pass.
@@ -130,6 +141,27 @@ def exercise():
             check("left belt turns in place",abs(after-before)>5,True)
             vehicle.drive(.12,0.,-1.,False)
         elif model=="Bike":
+            yield from frames(10)
+            check("bike chase shows rider",rider.get_editor_property("hidden_in_game"),False)
+            jacket=rider.get_material_index("Jacket")
+            visor=rider.get_material_index("Visor")
+            check("mounted mask",rider.is_material_section_shown(visor,0),True)
+            check("mounted night dye",rider.get_material(jacket).get_name(),"M_Night")
+            vehicle.look_around(116.,15.)
+            yield from shot(ui,"BikeRider")
+            def at(x,y,z):
+                return (vehicle.get_actor_location()+vehicle.get_actor_forward_vector()*x+
+                        vehicle.get_actor_right_vector()*y+vehicle.get_actor_up_vector()*z)
+            for side,sign in (("l",-1),("r",1)):
+                for joint,target in (("hand",at(21.3,34*sign,115)),("foot",at(-16,28*sign,43))):
+                    key=joint+"_"+side
+                    error=(rider.get_socket_location(key)-target).length()
+                    report[key+"_error_cm"]=round(error,3)
+                    check("seated contact "+key,error<1.,True)
+            unreal.SystemLibrary.execute_console_command(world,"FarmCharacter Astronaut",pc)
+            check("rider dye update",rider.get_material(jacket).get_name(),"M_Jacket")
+            check("dye preserves rider mask",rider.is_material_section_shown(visor,0),True)
+            vehicle.look_around(-116.,-15.)
             controls(20,0.,True,1.)
             check("bike unarmed",vehicle.get_shots_fired(),0)
             check("bike accelerates",pc.get_rover_speed_kmh()>1.,True)
@@ -138,6 +170,11 @@ def exercise():
         yield from input_action(pc,"FarmRover")
         check(model+" dismount",pc.is_driving(),False)
         check(model+" restore view",pc.is_first_person(),True)
+        if model=="Bike":
+            check("rider released",not vehicle.get_components_by_class(unreal.SkeletalMeshComponent),True)
+            check("dismount keeps mask",outfit.is_material_section_shown(visor,0),True)
+            yield from input_action(pc,"FarmMaskToggle")
+            check("mask removed on foot",outfit.is_material_section_shown(visor,0),False)
     yield from portraits("Dusk",1080)
     yield from stop()
 

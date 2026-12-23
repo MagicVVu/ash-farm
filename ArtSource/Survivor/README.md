@@ -1,12 +1,39 @@
-# Greyline field surveyor
+# Greyline field robot
 
-The new default is an original silver-haired traveller in a fitted blue tunic with a single mantle, gold edging, split tails, a slim braid and a hanging stone earring. Use **V** to see the outfit, **K** to wear or remove the spare respirator and **F** to switch to first person. The default face is uncovered. The console command `FarmMask` also switches the respirator.
+Press **V** for the shoulder camera, **F** for first person, **J** for the jetpack and **G** to mount or dismount. **K** toggles the twin-filter mask while on foot. It is cosmetic. In a development build, `FarmCharacter SWAT` selects the night jacket and `FarmCharacter Astronaut` restores the field jacket. The two commands keep their historical names. Both use the same robot and preserve the mask.
 
-The single skinned mesh has 89 joints and eight surfaces. The head, eyes, brows and ear jewellery follow the head joint. The clothing follows the driver's skeleton through transferred weights. The project keeps its first-person hands and seated motorcycle rider. Cloth simulation and facial animation are outside this model. Only the visible body is replaced, so the driver's animation blueprint, sockets and collision stay in use. Mask geometry has its own material section, excluded from baked contact shadows on the face.
-
-Use `FarmCharacter SWAT` for the darker jacket and `FarmCharacter Astronaut` to restore the blue jacket. These are historical command names for two dyes on one character. Switching dye preserves the mask state. [Views in Main](../../Docs/NightWatch/Fieldbook.html#survivor).
+[Fieldbook in Main](../../Docs/NightWatch/Fieldbook.html#survivor) · [Flight actions](Flight/README.md) · [First-person equipment](../../Tools/Arsenal/README.md)
 
 ## Sources
+
+The faceplate, neck, hands, shell UVs, material instances and underlying rig come from Epic’s Unreal Engine Manny (`SKM_Manny_Simple`) already in this project. They are subject to the applicable Unreal Engine content terms. The [field clothes](../../Tools/Survivor/fieldwear.py) restore the surveyor’s radio, leather sling, work jacket, madder scarf, belt pouches, canteen, reinforced trousers and boots. The project’s linen material supplies the weave. The [twin filter](../../Tools/Survivor/respirator.py) follows the rigid head joint. Its straps are fitted to the shell in Blender.
+
+## Runtime
+
+The character blueprint drives the original 89 joints. [SK_Survivor](SK_Survivor.fbx) combines the exposed parts of Manny and the clothes in a single skinned mesh. The cuts sit inside the collar and cuffs. Only the dressed mesh is visible. Its seven material slots are Jacket, Woven, Waxed, Metal, MI_Manny_01_New, MI_Manny_02_New and Visor. The two shell slots use the original project materials. The mask is excluded from baked contact shadows. Dye and mask controls operate by slot name.
+
+The first-person and VR hands use four meshes with ivory finger plates and dark joints. Weapon pivots are unchanged. The J7 pack attaches to the original spine. The motorcycle uses the same outfit with a separate [two-second seated loop](Ride/A_Ride.fbx) on the visible outfit skeleton. The rider component is created on boarding, hidden in the cockpit and released on dismount. The generic rider remains available for pawns without the field outfit.
+
+## Rebuild
+
+The saved assets under `Content/0_/Survivor` and `Content/0_/Combat/Arsenal` are ready for play.
+
+1. Run [rig.py](../../Tools/Survivor/rig.py) in a rendered UE 5.8 editor to export the fitting guide to `Saved/Survivor/Guide.fbx`. The exporter needs a rendering device. Keep the guide local.
+2. Run the following in the project directory with Blender 4.3.2. The optional previews go to Saved.
+
+```powershell
+blender -b --factory-startup --python-exit-code 1 --python Tools/Survivor/assemble.py -- --portrait
+blender -b --factory-startup --python-exit-code 1 --python Tools/Survivor/Ride/animate.py
+blender -b --factory-startup --python-exit-code 1 --python Tools/Survivor/Ride/check_ride.py
+blender -b --factory-startup --python-exit-code 1 --python Tools/Arsenal/build.py -- --hands-only
+```
+
+3. With the editor closed, use the UE PythonScript commandlet with PythonScriptPlugin, EditorScriptingUtilities and the legacy FBX importer. Run [import_asset.py](../../Tools/Survivor/import_asset.py) first, then [import_ride.py](../../Tools/Survivor/Ride/import_ride.py) and [import_arsenal.py](../../Tools/Arsenal/import_arsenal.py) with `-ArsenalHandsOnly` for the hands. Rebuild the [flight source](Flight/README.md) to preview the new clothing with all 25 actions. An outfit change on the same skeleton needs no reimport of the flight tracks or audio.
+4. In a dedicated rendered editor with Main loaded and play stopped, use [verify_main.py](../../Tools/Integration/verify_main.py) with `ASHFARM_INTEGRATION_SUITES=Survivor,MotorPool,Flight,Arsenal,Traversal,Rover`. Inspect the collar, both filter straps, the hand grips, pegs and camera transitions. The additional desktop VR interaction checks use `-FarmVRProbe` with `VRPanel,VRStations`. Headset tracking requires a physical headset.
+
+## Earlier human studies
+
+The previous face, hair and cape scripts remain in the project for reference. The robot build uses no human head geometry.
 
 [MakeHuman](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md) explicitly releases these four source assets under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Original credits include Manuel Bastioni, Data Collection AB, Joel Palmius and Jonas Hauquier. The [source header](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj#L1-L13) records the release. The previous cropped and blended head in `head.json` is derived from the following files at that revision.
 
@@ -14,17 +41,3 @@ Use `FarmCharacter SWAT` for the darker jacket and `FarmCharacter Astronaut` to 
 - [asian-male-young.target](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets/macrodetails/asian-male-young.target)
 - [caucasian-male-young.target](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets/macrodetails/caucasian-male-young.target)
 - [caucasian-male-old.target](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets/macrodetails/caucasian-male-old.target)
-
-The current [face](../../Tools/Survivor/visage.py) is a new parametric mesh. Profile sections define the silhouette. The eyelash, iris, cornea and pupil follow the rounded surface between the lids. The retained MakeHuman crop was used as a dimensional guide for the upper skull and the optional [respirator](../../Tools/Survivor/respirator.py). The new head can be built without the crop. [Hair](../../Tools/Survivor/hair.py) and [clothing](../../Tools/Survivor/tailor.py) are generated locally. The project's Greyline linen provides the weave. The original Unreal mannequin supplies the bind pose and weight guide.
-
-The art direction draws on the discussion of expression and hair contrast in the [Genshin Impact art team's design notes](https://genshin.hoyoverse.com/en/news/detail/8642). The artwork, game files, names and characters of that game are not included here.
-
-## Rebuild
-
-The game loads the saved assets in `Content/0_/Survivor`. Launching Main requires neither Blender nor a download.
-
-1. To re-cut the head only, place the four files above under `Saved/Survivor` and run `python Tools/Survivor/extract_head.py` with NumPy. This only recreates the legacy dimensional guide. Skip this step for the current head.
-2. Run [rig.py](../../Tools/Survivor/rig.py) in an idle UE 5.8 editor, or use its Python commandlet with `-AllowCommandletRendering -RenderOffscreen -d3d12`. The skeletal FBX exporter needs a rendering device. Keep the fitting guide in Saved.
-3. Run `blender --background --factory-startup --python-exit-code 1 --python Tools/Survivor/assemble.py -- --portrait` with Blender 4.3.2. The four workbench previews are local to Saved. The FBX includes only the dressed mesh and the matching joint hierarchy. The guide is excluded.
-4. In a fresh UE Python process run [import_asset.py](../../Tools/Survivor/import_asset.py) with the legacy FBX importer enabled. It saves a separate skeleton, binds all eight material slots and adds the alternative dye. UE may rebuild the FBX bind pose on import. Confirm the socket and appearance tests before using a re-export.
-5. Run the [Main integration harness](../../Tools/Integration/verify_main.py) with `ASHFARM_INTEGRATION_SUITES=Survivor,NightWatch,MotorPool`. Verify the eyes, fingers, scarf, boots and sling in the captures, then check a shoulder view with the jetpack.

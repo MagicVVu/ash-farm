@@ -78,7 +78,11 @@ def filter_pod(c,normal,side,sign):
                    [(-.105,-.087),(.105,-.087),(.105,.087),(-.105,.087)],.08,.02)
 
 
-def respirator(origin):
+def respirator(origin,webbing_steps=1):
+    def strap(route,sign,lift=0,offset=0):
+        anchors=[origin+V((x,(y+offset)*sign,z+lift)) for x,y,z in route]
+        return [a.lerp(b,k/webbing_steps) for a,b in zip(anchors,anchors[1:])
+                for k in range(webbing_steps)]+[anchors[-1]]
     # Each row traces half the cross section from the nasal bridge to
     # the jaw hinge. The rolled lip turns back inside the face for a seal.
     half=[
@@ -150,11 +154,11 @@ def respirator(origin):
         route=[(-2.15,6.43,-2.66),(-3.19,6.87,-1.67),(-4.31,7.12,-.79),
                (-5.98,7.32,.86),(-7.51,7.71,1.44),(-9.43,7.46,1.8),
                (-12.84,6.81,2.14),(-15.8,4.86,2.3),(-17.65,2.2,2.44),(-17.94,0,2.49)]
-        tube('Twill head strap','Wax',[origin+V((x,y*s,z)) for x,y,z in route],.58,.187)
-        tube('Binding thread','Patina',[origin+V((x,(y+.122)*s,z+.235)) for x,y,z in route],.041,.045)
+        tube('Twill head strap','Wax',strap(route,s),.58,.187)
+        tube('Binding thread','Patina',strap(route,s,.235,.122),.041,.045)
         route=[(-2.82,6.15,-5.66),(-4.42,6.53,-5.94),(-7.09,6.22,-5.88),
                (-10.25,6.03,-5.6),(-13.4,4.04,-5.51),(-15.17,0,-5.26)]
-        tube('Lower webbing','Wax',[origin+V((x,y*s,z)) for x,y,z in route],.47,.189)
+        tube('Lower webbing','Wax',strap(route,s),.47,.189)
         p=origin+V((-3.8,s*7.02,-1.40))
         disk('Pivot','Gunmetal',p,Y*s,X,[(0,.88),(.24,.89),(.37,.71)],10)
         disk('Pivot inset','Brass',p,Y*s,X,[(.35,.53),(.41,.52)],8)

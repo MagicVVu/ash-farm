@@ -33,6 +33,8 @@ public:
     EGreylineCharacterLook GetLook() const { return Look; }
     UFUNCTION(BlueprintPure,Category="Greyline|Character")
     USkeletalMeshComponent* GetAppearanceMesh() const { return AppearanceMesh; }
+    // The occupied motorcycle has its own sitting pose, but shares the field outfit.
+    void BindRider(USkeletalMeshComponent* Rider);
     void ToggleMask();
     void SetFlight(bool bEnabled, bool bLanded);
     UFUNCTION(BlueprintPure,Category="Greyline|Flight")
@@ -59,7 +61,8 @@ private:
     float HoldTime = 0.f;
     bool bFlightActive = false;
 
-    void ApplyMask();
+    void ApplyFinishes();
+    TWeakObjectPtr<USkeletalMeshComponent> SeatedMesh;
     bool bMaskVisible=false;
     UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> AppearanceMesh;
     UPROPERTY(EditAnywhere,Category="Greyline|Character") EGreylineCharacterLook Look=EGreylineCharacterLook::Astronaut;

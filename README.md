@@ -14,7 +14,7 @@
 
 **夜间防守与城市远征**　南门外按 `T` 预览或切换无限弹药的机枪和激光塔，左键部署，右键取消。20:00、22:00 和午夜各有 80、112、144 只感染者进攻，一夜合计 336 只。到门外横街找坦克与垂直起降飞机，按 `G` 上车，在城里击退巨兽，再用木料修复中继楼。[防守与维修指南](Docs/NightWatch/README.md) · [十种城市动物](Docs/Fauna/CityWildlife.md) · [巨兽与中继楼](Tools/CitySiege/README.md)
 
-**灰线巡护员**　按 `V` 查看银发、单肩披风和金边长衣。角色默认露脸，按 `K` 可戴上或取下半面具。面具仅用于外观。按 `F` 切换第一人称，按 `J` 启用喷气背包。[角色与南门实机图](Docs/NightWatch/Fieldbook.html#survivor) · [车辆昼暮对比](Docs/NightWatch/Fieldbook.html#motor-pool) · [角色建模与来源](ArtSource/Survivor/README.md)
+**灰线巡护机器人**　按 `V` 查看初版 Manny 的白色面甲和机械手，以及灰蓝工装、红围巾、肩带电台与腰包。按 `K` 戴上或取下装饰用半面具，按 `F` 切换第一人称，按 `J` 启用喷气背包。骑摩托车时沿用上车前的夹克配色和面具状态。[角色与南门实机图](Docs/NightWatch/Fieldbook.html#survivor) · [车辆昼暮对比](Docs/NightWatch/Fieldbook.html#motor-pool) · [角色建模与来源](ArtSource/Survivor/README.md)
 
 **探索更新**　[运输车](Docs/Rover/README.md)可经 04 引道往返城区和旧盆地。感染者能追进沿街店铺，角色成功返场会自动补满已持有武器的弹药。
 

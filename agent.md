@@ -175,7 +175,7 @@ Main 中保存的主光朝向为俯角 16°、偏航 33°，对应 06:00 开局�
 ## 南门夜防、巡护员和车队
 
 - [南门](Docs/NightWatch/Midnight.png)的对射灯只照出三路来敌的轮廓。冷暖各照向对面街口，避免最近一排的衣料过曝。保留中间的运输车通道。近景核对[混合队形](Docs/NightWatch/Front.png)，远景核对防守与收枪之后的门体状态。
-- [灰线巡护员](Docs/NightWatch/Face.png)默认露脸。按 K 切换[双滤芯半面具](Docs/NightWatch/Mask.png)。角色使用银灰分层短发、耳坠、金边长衣与单肩披风。检查[背面](Docs/NightWatch/Back.png)与 [J7](Docs/NightWatch/Flight.png)的净空。造型和授权记录见[角色源文件](ArtSource/Survivor/README.md)。第一人称沿用手部组件，摩托使用单独的坐姿骑手。
+- [灰线巡护机器人](Docs/NightWatch/Face.png)保留初版 Manny 的象牙白面甲、颈部装甲与机械手，穿灰蓝夹克、红褐围巾、工装裤和绑带靴。按 K 切换[双滤芯半面具](Docs/NightWatch/Mask.png)，检查侧面绑带与下颌净空。核对[背部斜挎带](Docs/NightWatch/Back.png)和 [J7](Docs/NightWatch/Flight.png)的安装位置。第一人称与 VR 共用白色护片、黑色关节的机械手套。骑乘时共用角色外观，进入驾驶视角隐藏骑手。造型和来源见[角色源文件](ArtSource/Survivor/README.md)。
 - [盘塔巨蛇](Docs/NightWatch/Fieldbook.html#spire-viper)盘绕曼哈顿帝国大厦。塔楼本体保留原模型。若更改纽约街区或地标，复核 [Spire Viper](Tools/CitySiege/SpireViper.md) 中的塔基坐标和退台高度。运行 Serpent 场景核对街面锁定、横移闪避、毒液残留、持续伤害和反击。
 - [四车昼暮对比](Docs/NightWatch/Fieldbook.html#motor-pool)使用原场景光。检查车轮接地、驾驶舱玻璃透光、双风扇投影与坦克履带的左右差速。更改车身造型后在 Main 复测上下车、转向和炮口视线。
 - 06 号车的[车尾](Docs/Rover/MotorPool/TruckRearDay.png)和[驾驶舱](Docs/Rover/MotorPool/TruckCab.png)采用分段护板、货物绑带与低矮的双表盘。车速使用原 HUD 的实时读数，指针为装饰。
@@ -185,7 +185,7 @@ Main 中保存的主光朝向为俯角 16°、偏航 33°，对应 06:00 开局�
 
 复用 [FarmTerminal.cpp](Source/AshFarm/Private/FarmTerminal.cpp) 中的 `Greyline` 色板。面板 `Ink #111C1CF9`，普通按钮 `Umber #2C403E`，凹入行 `Recess #1D2C2C`，正文 `Cream #F4EAD3`，次级信息 `Mist #AFC3BA`。琥珀选中态配深字，危险保留红色。状态同时使用文字、图标或进度长度表达。
 
-[主界面图册](Docs/NightWatch/Fieldbook.html#field-ledger)记录了粮仓、巡护员披风和站内物资簿共用的麦穗纹样。手绘标记集中在 [FieldLedger.h](Source/AshFarm/Private/FieldLedger.h)，第一人称剪影和 HUD 在 [GreylineFieldPlate.h](Source/AshFarm/Private/GreylineFieldPlate.h)。选择水井或种植床时保留中央视野，探索时收起经营菜单。
+[主界面图册](Docs/NightWatch/Fieldbook.html#field-ledger)记录了粮仓、巡护机器人臂章和站内物资簿共用的麦穗纹样。手绘标记集中在 [FieldLedger.h](Source/AshFarm/Private/FieldLedger.h)，第一人称剪影和 HUD 在 [GreylineFieldPlate.h](Source/AshFarm/Private/GreylineFieldPlate.h)。选择水井或种植床时保留中央视野，探索时收起经营菜单。
 
 保持标牌和交互反馈在强光与夜景里都能读清。新增模型避开种植床、道路、视线射线和第一人称入口。保留仓库编号、灯具开关、角色净空及动物识别色。
 

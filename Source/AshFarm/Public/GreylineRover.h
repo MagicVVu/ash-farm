@@ -8,6 +8,7 @@ class ACharacter;
 class UBoxComponent;
 class USpotLightComponent;
 class UStaticMeshComponent;
+class USkeletalMeshComponent;
 class UInstancedStaticMeshComponent;
 class USoundWave;
 class AHUD;
@@ -80,6 +81,8 @@ private:
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Trail;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Blast;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Rider;
+    UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> SeatedDriver;
+    void MountDriver(ACharacter* Visitor);
     UPROPERTY(Transient) TObjectPtr<USoundWave> GunSound;
     FTimerHandle BikeClock;
     FRandomStream BikeDraw;

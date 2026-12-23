@@ -60,11 +60,22 @@ def exercise():
     original = [str(sign.get_editor_property("text")) for sign in signs]
     joy, = unreal.GameplayStatics.get_all_actors_with_tag(world, "FarmClinic")
     desk_parts = len(joy.get_components_by_class(unreal.StaticMeshComponent))
+    outfit = pawn.get_component_by_class(unreal.CharacterAppearanceComponent).get_appearance_mesh()
+    initial_hidden = outfit.get_editor_property("owner_no_see")
     command("Start")
     report["landings"] = {}
     yield from frames(8)
     panel, = pawn.get_components_by_class(unreal.WidgetComponent)
     check("VR panel exists", bool(panel), True)
+    check("Robot shell hidden from headset", outfit.get_editor_property("owner_no_see"), True)
+    hands = {"SM_FP_OpenL", "SM_FP_OpenR", "SM_FP_GripR"}
+    parts = [part.get_editor_property("static_mesh") for part in
+             pawn.get_components_by_class(unreal.StaticMeshComponent)]
+    gloves = {mesh.get_name():mesh for mesh in parts if mesh and mesh.get_name() in hands}
+    check("VR glove poses", sorted(gloves), sorted(hands))
+    for name,mesh in gloves.items():
+        check(name+" mechanical finishes", sorted(mesh.get_material(i).get_name() for i in range(4)),
+              ["M_dark","M_enamel","M_orange","M_rubber"])
     check("Touch signs", all("TRIGGER" in str(sign.get_editor_property("text")) for sign in signs), True)
     check("Reception prompt installed", len(joy.get_components_by_class(unreal.StaticMeshComponent)), desk_parts + 1)
     yield from visit(3210, -620)
@@ -147,6 +158,7 @@ def exercise():
     check("Resow with recovered seed",stock.get_quantity("Seed_Potato"),2)
     check("Replanted",str(bed.get_editor_property("current_plant").get_editor_property("crop_row")),"Potato")
     command("Stop")
+    check("Headset releases robot shell", outfit.get_editor_property("owner_no_see"), initial_hidden)
     check("Desktop signs restored", [str(sign.get_editor_property("text")) for sign in signs], original)
     check("Reception prompt removed", len(joy.get_components_by_class(unreal.StaticMeshComponent)), desk_parts)
     check("World panel removed", len(pawn.get_components_by_class(unreal.WidgetComponent)), 0)

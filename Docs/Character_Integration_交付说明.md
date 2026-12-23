@@ -1,6 +1,6 @@
 # Character Integrated 角色整合说明
 
-> 当前主角已改为[灰线巡护员](../ArtSource/Survivor/README.md)，沿用 89 骨骼动画。下文关于 Astronaut、SWAT 与旧骨架的说明是早期整合记录。
+> 当前主角为身穿野外工装的[灰线巡护机器人](../ArtSource/Survivor/README.md)，沿用 89 骨骼动画。下文关于 Astronaut、SWAT 与旧骨架的说明是早期整合记录。
 
 基线是 Gitee 最新 `master` 提交 `ecd2cee179483ca1027632f2cb93a6127e79d7e9`。本分支 `codex/character-integrated` 在该主线基础上保留 GameFork 战斗纵切片，并加入两个已确认授权的人物外观。
 
