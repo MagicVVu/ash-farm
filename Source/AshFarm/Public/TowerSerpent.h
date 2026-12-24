@@ -17,7 +17,7 @@ public:
     static ATowerSerpent* Install(UWorld* World);
     virtual void Tick(float DeltaSeconds) override;
     virtual float TakeDamage(float Amount,const FDamageEvent& Event,AController* InstigatorController,AActor* Causer) override;
-    bool ApplyCombatHit(float Damage, APawn* Shooter);
+    bool ApplyCombatHit(float Damage, APawn* Shooter, const FHitResult* Contact=nullptr);
     FString GetWarning() const;
 
     UFUNCTION(BlueprintPure,Category="Tower Serpent") FVector GetAimPoint() const;

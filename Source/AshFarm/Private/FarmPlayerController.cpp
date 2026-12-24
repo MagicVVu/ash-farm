@@ -136,6 +136,7 @@ void AFarmPlayerController::OnPossess(APawn* InPawn)
 
 void AFarmPlayerController::OnUnPossess()
 {
+    RemoveInjury();
     RemoveArrival();
     CloseKit();
     if (VRRig) bAwaitingStereo = true;
@@ -918,8 +919,8 @@ void AFarmPlayerController::RestoreFarmView()
     EndTravel();
     if (UCameraComponent* Camera = ExploreCamera.Get())
     {
-        if (bLandingOffset) Camera->ClearAdditiveOffset();
-        bLandingOffset = false;
+        if (bFieldViewOffset) Camera->ClearAdditiveOffset();
+        bFieldViewOffset = false;
         Camera->SetFieldOfView(SavedFov);
     }
     ExploreCamera.Reset();
@@ -1186,6 +1187,7 @@ void AFarmPlayerController::Tick(float DeltaSeconds)
         if (GetWorld()->GetRealTimeSeconds() > 10.) bAwaitingStereo = false;
     }
     if (Arrival && TickArrival()) return;
+    TickInjury();
     if (VRRig)
     {
         if (!VRRig->Step(DeltaSeconds, bStereoOnly))
@@ -1316,6 +1318,7 @@ void AFarmPlayerController::Tick(float DeltaSeconds)
 
 void AFarmPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    RemoveInjury();
     RemoveArrival();
     StopVR();
     CloseKit();

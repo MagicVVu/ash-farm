@@ -7,7 +7,10 @@
 #include "TowerSerpent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EclipseBasin.h"
+#include "EclipseFoundry.h"
+#include "EclipseOracle.h"
 #include "EclipseSentry.h"
+#include "MonsterBlood.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -64,21 +67,36 @@ void UExpeditionLoadoutComponent::InitEffects()
     Burst = Make(Sphere);
 }
 
-bool UExpeditionLoadoutComponent::ApplyImpact(AActor* Target, float Damage)
+bool UExpeditionLoadoutComponent::ApplyImpact(AActor* Target, float Damage, const FHitResult* Contact)
 {
     auto* Pawn = Cast<APawn>(GetOwner());
-    if (!IsValid(Target) || !Pawn || IsDowned()) return false;
+    if (!IsValid(Target) || !Pawn || IsDowned() || !FMath::IsFinite(Damage) || Damage<=0.f) return false;
     bool bAccepted = false;
     if (auto* Infected = Cast<ACityInfected>(Target))
-        bAccepted = Infected->ApplyCombatHit(Damage, Pawn);
+        bAccepted = Infected->ApplyCombatHit(Damage, Pawn, Contact);
     else if (auto* Titan = Cast<ACityTitan>(Target))
-        bAccepted = Titan->ApplyCombatHit(Damage,Pawn);
+        bAccepted = Titan->ApplyCombatHit(Damage,Pawn,Contact);
     else if (auto* Viper=Cast<ATowerSerpent>(Target))
-        bAccepted=Viper->ApplyCombatHit(Damage,Pawn);
+        bAccepted=Viper->ApplyCombatHit(Damage,Pawn,Contact);
     else if (auto* Animal = Cast<ABasinAnimal>(Target))
-        bAccepted = Animal->ApplyCombatHit(Damage, Pawn);
+        bAccepted = Animal->ApplyCombatHit(Damage, Pawn, Contact);
     else if (auto* PC = Cast<AFarmPlayerController>(Pawn->GetController()); PC && IsValid(PC->Basin))
+    {
         bAccepted = PC->Basin->TryWeaponHit(Target, Pawn);
+        if (bAccepted)
+        {
+            const auto* Sentry = Cast<AEclipseSentry>(Target);
+            EBloodTint Tint = EBloodTint::Warden;
+            if (Sentry)
+            {
+                static constexpr EBloodTint Tints[] = { EBloodTint::LanternMoth, EBloodTint::PrismJelly, EBloodTint::EmberBat };
+                Tint = Tints[FMath::Clamp(Sentry->GetSpeciesIndex(),0,2)];
+            }
+            else if (Target->IsA<AEclipseFoundry>()) Tint = EBloodTint::Foundry;
+            else if (Target->IsA<AEclipseOracle>()) Tint = EBloodTint::Oracle;
+            UMonsterBlood::Spray(Target,Tint,Target->GetActorLocation(),Pawn->GetActorLocation(),Sentry ? 1.3f : 2.6f,Contact);
+        }
+    }
     if (bAccepted) HitFlash = 1.f;
     return bAccepted;
 }
@@ -217,7 +235,7 @@ bool UExpeditionLoadoutComponent::Fire(FHitResult* OutHit, bool bRepeat)
     if (bContact)
     {
         if (OutHit) *OutHit = Hit;
-        ApplyImpact(Hit.GetActor(), bMelee ? 70.f : bBeam ? 22.f : bPistol ? 72.f : 35.f);
+        ApplyImpact(Hit.GetActor(), bMelee ? 70.f : bBeam ? 22.f : bPistol ? 72.f : 35.f, &Hit);
     }
     return true;
 }
@@ -299,7 +317,12 @@ void UExpeditionLoadoutComponent::Detonate(const FVector& Origin, AActor* Direct
 
     // Large creatures have several hit boxes. Keep the best exposed hit,
     // independent of the order returned by the physics scene.
-    TMap<AActor*, float> Exposure;
+    struct FExposure
+    {
+        float Distance = MAX_flt;
+        FVector Point = FVector::ZeroVector;
+    };
+    TMap<AActor*, FExposure> Exposure;
     for (const FOverlapResult& Overlap : Nearby)
     {
         auto* Actor = Overlap.GetActor();
@@ -309,21 +332,37 @@ void UExpeditionLoadoutComponent::Detonate(const FVector& Origin, AActor* Direct
         const FVector Center = Shape->Bounds.Origin;
         if (GetWorld()->LineTraceTestByChannel(Origin, Center, ECC_Visibility, Query)) continue;
         const float Distance = FVector::Distance(Origin, Center);
-        float& Nearest = Exposure.FindOrAdd(Actor, ExpeditionFX::BlastRadius);
-        Nearest = FMath::Min(Nearest, Distance);
+        auto& Nearest = Exposure.FindOrAdd(Actor);
+        if (Distance < Nearest.Distance) Nearest = {Distance, Center};
     }
     for (const auto& Entry : Exposure)
     {
         if (!IsValid(Entry.Key)) continue;
-        const float Falloff = Entry.Value / ExpeditionFX::BlastRadius;
+        const float Falloff = FMath::Min(1.f, Entry.Value.Distance / ExpeditionFX::BlastRadius);
         if (auto* Other = Entry.Key->FindComponentByClass<UExpeditionLoadoutComponent>())
             Other->ApplyCombatDamage(FMath::Lerp(90.f, 12.f, Falloff));
-        else ApplyImpact(Entry.Key, FMath::Lerp(150.f, 35.f, Falloff));
+        else
+        {
+            FHitResult Contact;
+            Contact.ImpactPoint = Entry.Value.Point;
+            Contact.TraceStart = Origin;
+            Contact.TraceEnd = Entry.Value.Point;
+            Contact.ImpactNormal = (Origin - Entry.Value.Point).GetSafeNormal();
+            ApplyImpact(Entry.Key, FMath::Lerp(150.f, 35.f, Falloff), &Contact);
+        }
     }
     if (ABasinAnimal::BlastWildlife(GetWorld(), Origin, ExpeditionFX::BlastRadius, GetOwner(), &Query)) HitFlash = 1.f;
     if (auto* Other = IsValid(DirectHit) ? DirectHit->FindComponentByClass<UExpeditionLoadoutComponent>() : nullptr)
         Other->ApplyCombatDamage(200.f);
-    else ApplyImpact(DirectHit, 200.f);
+    else if (IsValid(DirectHit))
+    {
+        FHitResult Contact;
+        Contact.ImpactPoint = Origin;
+        Contact.TraceStart = Origin - RocketVelocity;
+        Contact.TraceEnd = Origin;
+        Contact.ImpactNormal = -RocketVelocity.GetSafeNormal();
+        ApplyImpact(DirectHit, 200.f, &Contact);
+    }
 
     // The shooter is ignored by the projectile sweeps and cover traces.
     // Resolve self injury last so a lethal blast still hits everyone else.

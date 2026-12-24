@@ -9,7 +9,8 @@ struct FCitySupplyScene;
 
 // Stable AFD1 indices shared with ny_supplies.py. The first five slots are edible.
 enum class ECitySupply : uint8 { Water, Crackers, Apple, Bread, Rice, Rifle, Ammo556, Laser, Medkit,
-    CarrotSeed, CabbageSeed, Carrot, Cabbage, Potato, Corn, Beet };
+    CarrotSeed, CabbageSeed, Carrot, Cabbage, Potato, Corn, Beet,
+    DesertEagle, Launcher, Ammo50AE, Rocket };
 
 struct FCitySupplyInfo
 {

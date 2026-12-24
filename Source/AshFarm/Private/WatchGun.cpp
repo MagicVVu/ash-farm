@@ -172,7 +172,7 @@ void AWatchGun::Track(float Dt,const TArray<TObjectPtr<ACityInfected>>& Horde)
     auto* Windows=GetWorld()->GetSubsystem<UFarmWindowSystem>();
     const bool Blocked=Windows && Windows->Intercept(P,End,Contact);
     if (Blocked) End=Contact.ImpactPoint;
-    else if (!Victim->ApplySupportHit(bLaser?165.f:52.f,P)) return;
+    else if (!Victim->ApplySupportHit(bLaser?165.f:52.f,P,Contact.bBlockingHit ? &Contact : nullptr)) return;
     if (bLaser && !Blocked)
     {
         // A collimated burst punches through up to four ranks, but never
@@ -188,7 +188,7 @@ void AWatchGun::Track(float Dt,const TArray<TObjectPtr<ACityInfected>>& Horde)
                 break;
             }
             auto* Behind=Cast<ACityInfected>(Hit.GetActor());
-            if (!Behind || !Behind->ApplySupportHit(130.f,P)) break;
+            if (!Behind || !Behind->ApplySupportHit(130.f,P,&Hit)) break;
             End=Hit.ImpactPoint;
             Sight.AddIgnoredActor(Behind);
         }

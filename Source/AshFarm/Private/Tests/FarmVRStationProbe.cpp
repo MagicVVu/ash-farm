@@ -48,7 +48,13 @@ struct FFarmVRStationProbe
         if (!Rig || !Rig->Panel) return;
         TGuardValue<TObjectPtr<UFarmVRRig>> Active(PC->VRRig, Rig);
         TGuardValue<TObjectPtr<UFarmTerminal>> NoDesktopUI(PC->Terminal, nullptr);
-        if (Args[0]=="Stop") { PC->RemoveArrival(); Rig->Shutdown(); return; }
+        if (Args[0]=="Stop") { PC->RemoveInjury(); PC->RemoveArrival(); Rig->Shutdown(); return; }
+        if (Args[0]=="Injury")
+        {
+            PC->TickInjury();
+            PC->UpdateCameraManager(1.f/60.f);
+            return;
+        }
         if (Args[0]=="LoseFocus")
         {
             TGuardValue<bool> Lost(Rig->bFocused,false);

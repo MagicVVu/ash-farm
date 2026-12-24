@@ -31,7 +31,7 @@ namespace Expedition
     constexpr int32 MaxCartridges = 300;
     constexpr int32 MaxRockets = 10;
     constexpr int32 MaxPistolRounds = 70;
-    constexpr int32 MaxMedkits = 6;
+    constexpr int32 MaxMedkits = 9;
 
     AFarmPlayerController* ControllerFor(const AActor* Owner)
     {
@@ -109,7 +109,8 @@ void UExpeditionLoadoutComponent::TickComponent(float Seconds, ELevelTick Type, 
     if (!Handling.IsNone()) UAshFarmFoley::Play(this, Handling, .43f);
     if (!bInHands && ReloadAudio.IsValid()) StopReloadAudio();
     HitFlash = FMath::Max(0.f, HitFlash - Seconds * 6.f);
-    DamageFlash = FMath::Max(0.f, DamageFlash - Seconds * 3.f);
+    DamageFlash = FMath::Max(0.f, DamageFlash - Seconds * 2.f);
+    RecoveryFade = FMath::Max(0.f, RecoveryFade - Seconds * 2.f);
     if (CoolingDelay == 0.f && !(IsReloading() && Equipped == EFieldWeapon::Laser))
     {
         Heat = FMath::Max(0.f, Heat - Seconds * LaserCoolingRate);
@@ -500,15 +501,17 @@ void UExpeditionLoadoutComponent::ApplyInjury(float Damage, bool bPhysical)
     PlayerAudio.Injured(this, Damage, IsDowned(), bPhysical);
     // Metabolic damage does not grant protection against enemy attacks.
     if (bPhysical) Invulnerability = .8f;
-    DamageFlash = 1.f;
+    DamageFlash = bPhysical || IsDowned() ? 1.f : FMath::Max(DamageFlash,.65f);
     if (IsDowned())
     {
-        DownTime = 4.f;
+        DownTime = DownDuration;
         CancelAttacks();
         if (auto* PC = Expedition::ControllerFor(GetOwner())) PC->PrepareForKnockdown();
-        if (WeaponMesh) WeaponMesh->SetHiddenInGame(true);
+        SetWeaponHidden(bWeaponHidden);
         if (auto* Player = Cast<ACharacter>(GetOwner()))
         {
+            if (auto* Appearance=Player->FindComponentByClass<UCharacterAppearanceComponent>())
+                Appearance->SetDownedPose(true);
             auto* Movement = Player->GetCharacterMovement();
             Movement->StopMovementImmediately();
             Movement->DisableMovement();
@@ -602,6 +605,8 @@ void UExpeditionLoadoutComponent::Recover()
     }
     if (auto* Player = Cast<ACharacter>(Pawn))
     {
+        if (auto* Appearance=Player->FindComponentByClass<UCharacterAppearanceComponent>())
+            Appearance->SetDownedPose(false);
         auto* Movement = Player->GetCharacterMovement();
         Movement->StopMovementImmediately();
         Movement->SetMovementMode(MOVE_Walking);
@@ -625,6 +630,7 @@ void UExpeditionLoadoutComponent::Recover()
     bExhausted = false;
     RestDelay = HungerDamageTime = ThirstDamageTime = 0.f;
     Invulnerability = 3.f;
+    RecoveryFade = 1.f;
     PlayerAudio.Reset();
     UAshFarmFoley::Play(this,"Recover",.41f);
     SetWeaponHidden(bWeaponHidden);

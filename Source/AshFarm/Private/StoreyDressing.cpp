@@ -527,7 +527,9 @@ struct FBay
                 if (Roll<4) Put(ECitySupply::Laser,-3,29,79);
                 else
                 {
-                    if (Roll<45) Put(ECitySupply::Rifle,-3,29,79);
+                    if (Roll<12) Put(ECitySupply::Launcher,-3,29,79);
+                    else if (Roll<29) Put(ECitySupply::DesertEagle,-3,29,79);
+                    else if (Roll<55) Put(ECitySupply::Rifle,-3,29,79);
                     Put(ECitySupply::Ammo556,62,32,78,Roll%2?12:18);
                 }
             }
@@ -537,6 +539,8 @@ struct FBay
                 B("brass",-11,29,81,3,24,2,false,29);
                 if (Use==Purifier || Use==Ward || Use==Nursery || (Use==Machine && Roll<40))
                     Put(ECitySupply::Water,47,31,78);
+                else if (Use==Machine && Roll>=80) Put(ECitySupply::Rocket,47,31,78);
+                else if (Use==Radio && Roll<40) Put(ECitySupply::Ammo50AE,47,31,78,7);
                 else if (Use==Machine || Use==Radio)
                     Put(ECitySupply::Ammo556,47,31,78,Use==Radio?18:12);
                 else if (Use==Pharmacy) Put(ECitySupply::Medkit,47,31,78);

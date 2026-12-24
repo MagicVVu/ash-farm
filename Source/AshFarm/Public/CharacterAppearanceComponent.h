@@ -36,6 +36,7 @@ public:
     // The occupied motorcycle has its own sitting pose, but shares the field outfit.
     void BindRider(USkeletalMeshComponent* Rider);
     void ToggleMask();
+    void SetDownedPose(bool bDowned);
     void SetCrouchPose(bool bCrouched, float GroundSpeed);
     void SetFlight(bool bEnabled, bool bLanded);
     UFUNCTION(BlueprintPure,Category="Greyline|Flight")
@@ -44,6 +45,14 @@ public:
     FName GetFlightPose() const;
 
 private:
+    UPROPERTY(Transient) TObjectPtr<UAnimSequence> DownedClip;
+    UPROPERTY(Transient) TObjectPtr<UAnimMontage> DownedMontage;
+    void FallToGround();
+    FTimerHandle FallTimer;
+    FTransform StandingTransform;
+    FCollisionResponseContainer SavedBodyResponses;
+    ECollisionEnabled::Type SavedBodyCollision = ECollisionEnabled::NoCollision;
+    bool bFallingBody = false;
     UPROPERTY(Transient) TObjectPtr<UAnimSequence> CrouchIdle;
     UPROPERTY(Transient) TObjectPtr<UAnimSequence> CrouchWalk;
     UPROPERTY(Transient) TObjectPtr<UAnimMontage> CrouchMontage;

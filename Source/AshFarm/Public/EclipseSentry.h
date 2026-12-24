@@ -22,6 +22,7 @@ public:
 
     /** 0 lantern moth, 1 prism medusa, 2 ember bat. Local +X is the direction of travel. */
     void Configure(int32 Kind);
+    int32 GetSpeciesIndex() const { return Species; }
     void Pose(float Clock, float Alert);
 
 private:

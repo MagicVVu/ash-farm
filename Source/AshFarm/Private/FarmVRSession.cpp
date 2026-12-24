@@ -83,6 +83,7 @@ float AFarmPlayerController::AimFraction() const
 void AFarmPlayerController::StopVR()
 {
     if (!VRRig) return;
+    RemoveInjury();
     ClearSelection();
     VRRig->Shutdown();
     VRRig = nullptr;

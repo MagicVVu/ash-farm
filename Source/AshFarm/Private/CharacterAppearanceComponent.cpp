@@ -7,8 +7,11 @@
 #include "Components/AudioComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
 #include "GameFramework/Character.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
+#include "TimerManager.h"
 
 UCharacterAppearanceComponent::UCharacterAppearanceComponent()
 {
@@ -22,6 +25,8 @@ void UCharacterAppearanceComponent::BeginPlay()
     SetLook(Look);
     if (ACharacter* Character=Cast<ACharacter>(GetOwner()))
     {
+        DownedClip=LoadObject<UAnimSequence>(nullptr,
+            TEXT("/Game/Characters/Mannequins/Anims/Death/MM_Death_Front_01.MM_Death_Front_01"));
         CrouchIdle=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/0_/Survivor/Crouch/A_CrouchIdle.A_CrouchIdle"));
         CrouchWalk=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/0_/Survivor/Crouch/A_CrouchWalk.A_CrouchWalk"));
         LoadFlightLibrary();
@@ -29,8 +34,65 @@ void UCharacterAppearanceComponent::BeginPlay()
     }
 }
 
+void UCharacterAppearanceComponent::SetDownedPose(bool bDowned)
+{
+    auto* Character=Cast<ACharacter>(GetOwner());
+    auto* Driver=Character ? Character->GetMesh() : nullptr;
+    auto* Anim=Driver ? Driver->GetAnimInstance() : nullptr;
+    if (!bDowned)
+    {
+        GetWorld()->GetTimerManager().ClearTimer(FallTimer);
+        if (Driver && bFallingBody)
+        {
+            Driver->SetAllBodiesPhysicsBlendWeight(0.f);
+            Driver->SetAllBodiesSimulatePhysics(false);
+            Driver->SetCollisionEnabled(SavedBodyCollision);
+            Driver->SetCollisionResponseToChannels(SavedBodyResponses);
+            // Chaos updates the component transform from the pelvis while it
+            // simulates. Put the rig back under the capsule at its original offset.
+            Driver->AttachToComponent(Character->GetRootComponent(),FAttachmentTransformRules::KeepWorldTransform);
+            Driver->SetRelativeTransform(StandingTransform,false,nullptr,ETeleportType::TeleportPhysics);
+            bFallingBody=false;
+        }
+        if (Anim && DownedMontage) Anim->Montage_Stop(0.f,DownedMontage);
+        DownedMontage=nullptr;
+        return;
+    }
+    if (!Anim || DownedMontage || !DownedClip) return;
+    const float Scale=FMath::Max(.01f,UGameplayStatics::GetGlobalTimeDilation(this));
+    // The authored clip staggers backwards but ends before ground contact.
+    // Hand off to the physics asset while the knees are still buckling.
+    DownedMontage=UAnimMontage::CreateSlotAnimationAsDynamicMontage(
+        DownedClip,TEXT("DefaultSlot"),.09f*Scale,0.f);
+    if (!DownedMontage) return;
+    DownedMontage->bEnableAutoBlendOut=false;
+    if (Anim->Montage_Play(DownedMontage,1.f/Scale)<=0.f) DownedMontage=nullptr;
+    GetWorld()->GetTimerManager().SetTimer(FallTimer,this,
+        &UCharacterAppearanceComponent::FallToGround,.43f*Scale,false);
+}
+
+void UCharacterAppearanceComponent::FallToGround()
+{
+    auto* Character=Cast<ACharacter>(GetOwner());
+    auto* Driver=Character ? Character->GetMesh() : nullptr;
+    if (!Driver || !Driver->GetPhysicsAsset() || !DownedMontage) return;
+    // Simulate only the skeleton. The capsule remains anchored for extraction,
+    // with no collision between it and the falling body or the tracked hands.
+    StandingTransform=Driver->GetRelativeTransform();
+    SavedBodyCollision=Driver->GetCollisionEnabled();
+    SavedBodyResponses=Driver->GetCollisionResponseToChannels();
+    Driver->SetCollisionResponseToAllChannels(ECR_Ignore);
+    Driver->SetCollisionResponseToChannel(ECC_WorldStatic,ECR_Block);
+    Driver->SetCollisionResponseToChannel(ECC_WorldDynamic,ECR_Block);
+    Driver->SetCollisionEnabled(ECollisionEnabled::PhysicsOnly);
+    Driver->SetAllBodiesBelowSimulatePhysics("pelvis",true);
+    Driver->SetAllBodiesBelowPhysicsBlendWeight("pelvis",1.f);
+    bFallingBody=true;
+}
+
 void UCharacterAppearanceComponent::SetCrouchPose(bool bCrouched, float GroundSpeed)
 {
+    if (DownedMontage) return;
     auto* Driver=CastChecked<ACharacter>(GetOwner())->GetMesh();
     auto* Anim=Driver ? Driver->GetAnimInstance() : nullptr;
     if (!Anim) return;

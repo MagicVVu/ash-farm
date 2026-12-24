@@ -329,6 +329,55 @@ def exercise():
     check("distant actors retired",len(actors(world,unreal.CityInfected)),0)
     yield from wait(1)
     check("no base invasion",director.get_spawn_count(),wave)
+    # Same location and exposure for all four variants. Stop the world clock
+    # during capture so one slow render frame cannot exhaust the short sprays.
+    # A three-quarter view keeps the exit spray visible behind each body.
+    pawn.set_actor_location(arena+unreal.Vector(-408,418,77),False,True)
+    aim(arena+unreal.Vector(25,84,108))
+    ui.set_render_opacity(0.)
+    unreal.SystemLibrary.execute_console_command(world,"showhud",pc)
+    blur=unreal.SystemLibrary.get_console_variable_int_value("r.MotionBlurQuality")
+    unreal.SystemLibrary.execute_console_command(world,"r.MotionBlurQuality 0",pc)
+    yield from frames(12)
+    unreal.GameplayStatics.set_game_paused(world, True)
+    try:
+        group=unreal.CityInfected.preview_hits(world,arena,180.)
+        check("same-frame impacts",len(group),4)
+        yield from frames(6)
+        yield from shot(ui,"HitColors")
+
+        # The Brute is at the +Y end of the row. Look down the cross street
+        # so the same frozen shot travels left to right across its silhouette.
+        brute=next(a for a in group if str(a.get_variant())=="Brute").get_actor_location()
+        side=brute+unreal.Vector(0,312,132)
+        focus=brute+unreal.Vector(72,0,111)
+        check("profile camera on open street",on_centreline(side),True)
+        pc.set_editor_property("should_perform_full_tick_when_paused",True)
+        cam=pawn.get_component_by_class(unreal.CameraComponent)
+        cam.set_absolute(True,True,False)
+        cam.set_world_location_and_rotation(side,unreal.MathLibrary.find_look_at_rotation(side,focus),False,True)
+        yield from frames(6)
+        camera=unreal.GameplayStatics.get_player_camera_manager(world,0)
+        def in_profile():
+            return (camera.get_camera_location()-side).length()<5.
+        report["same_frame_profile"]=in_profile()
+        if not in_profile():
+            # Some PIE configurations also pause the camera cache. Re-stage
+            # the same trace after moving the camera, never capture a stale view.
+            for actor in group:
+                actor.destroy_actor()
+            unreal.GameplayStatics.set_game_paused(world,False)
+            yield from wait(.55)
+            yield from until(in_profile,"profile camera",5)
+            unreal.GameplayStatics.set_game_paused(world,True)
+            group=unreal.CityInfected.preview_hits(world,arena,180.)
+            check("replayed profile impacts",len(group),4)
+            yield from frames(6)
+        check("profile camera at street position",in_profile(),True)
+        yield from shot(ui,"HitProfile")
+    finally:
+        unreal.GameplayStatics.set_game_paused(world, False)
+        unreal.SystemLibrary.execute_console_command(world,"r.MotionBlurQuality "+str(blur),pc)
     yield from stop()
 
 

@@ -282,13 +282,20 @@ bool FExpeditionFieldKit::RunTest(const FString& Parameters)
     TestTrue(TEXT("One rocket consumed"), Kit->GetMagazine()==0 && Kit->GetReserve()==8);
     TestTrue(TEXT("Load next rocket"), Kit->Reload());
 
+    TestEqual(TEXT("Five starting medkits"), Kit->GetMedkits(),5);
     TestFalse(TEXT("No waste at full health"), Kit->UseMedkit());
     TestTrue(TEXT("Take damage"), Kit->TakeHit(65.f));
+    TestEqual(TEXT("Visible injury"), Kit->GetDamageFlash(),1.f);
+    Advance(.2f);
+    const float Flash=Kit->GetDamageFlash();
+    TestTrue(TEXT("Flash fades"), Flash>0.f && Flash<1.f);
     TestFalse(TEXT("Protected immediately after a hit"), Kit->TakeHit(1.f));
+    TestEqual(TEXT("Blocked hit cannot restart flash"), Kit->GetDamageFlash(),Flash);
     TestFalse(TEXT("No healing mid-reload"), Kit->UseMedkit());
     Advance(2.3f);
     TestTrue(TEXT("Consume one medkit"), Kit->UseMedkit());
-    TestTrue(TEXT("Partial heal"), Kit->GetMedkits()==1 && Kit->GetHealth()==75.f);
+    TestTrue(TEXT("Partial heal"), Kit->GetMedkits()==4 && Kit->GetHealth()==75.f);
+    TestEqual(TEXT("Flash cleared"), Kit->GetDamageFlash(),0.f);
     const int32 InitialMaterials = Kit->GetCarryQuantity(TEXT("Materials"));
     TestEqual(TEXT("Carry building materials"), Kit->Loot(TEXT("Materials"),7),7);
     TestTrue(TEXT("Spend a round before recovery"), Kit->Equip(EFieldWeapon::Rifle) && Kit->Fire());
@@ -315,7 +322,9 @@ bool FExpeditionFieldKit::RunTest(const FString& Parameters)
     TestTrue(TEXT("Launcher fully supplied"), Kit->GetMagazine()==1 && Kit->GetReserve()==9);
     TestEqual(TEXT("Stowed Desert Eagle fully supplied"), Kit->GetCarryQuantity(TEXT("Ammo_50AE")), 70);
     TestEqual(TEXT("No surplus rockets"), Kit->Loot(TEXT("Ammo_Rocket"),1),0);
-    TestEqual(TEXT("No free medkits"), Kit->GetMedkits(),1);
+    TestEqual(TEXT("No free medkits"), Kit->GetMedkits(),4);
+    TestEqual(TEXT("Leave overflow at the pickup"), Kit->Loot(TEXT("Medkit"),7),5);
+    TestEqual(TEXT("Medkit pouch capacity"), Kit->GetMedkits(),9);
     TestEqual(TEXT("Cargo preserved"), Kit->GetCarryQuantity(TEXT("Materials")),InitialMaterials+7);
     TestTrue(TEXT("Armory cooldown retained"), Cache->RestockRemaining()>0.f);
     TestTrue(TEXT("Stowed rifle fully supplied"), Kit->Equip(EFieldWeapon::Rifle)
@@ -324,6 +333,7 @@ bool FExpeditionFieldKit::RunTest(const FString& Parameters)
     TestTrue(TEXT("Ready to fire on return"), Kit->Fire());
     TestEqual(TEXT("Restock happens only once"), Kit->GetAmmo(),299);
     Advance(3.1f);
+    TestEqual(TEXT("Vision fully restored"), Kit->GetRecoveryFade(),0.f);
     TestEqual(TEXT("Ordinary ticks preserve spent round"), Kit->GetAmmo(),299);
     TestTrue(TEXT("Laser still owned"), Kit->Equip(EFieldWeapon::Laser));
     for (int32 I=0; I<12; ++I)

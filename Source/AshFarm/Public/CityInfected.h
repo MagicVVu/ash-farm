@@ -36,13 +36,18 @@ public:
     UFUNCTION(BlueprintPure, Category="Infected") FVector GetSpawnPoint() const { return Home; }
     UFUNCTION(BlueprintPure, Category="Infected") FName GetBreachPhase() const;
     UFUNCTION(BlueprintPure, Category="Infected") bool IsRaider() const { return bRaider; }
-    bool ApplyCombatHit(float Damage, APawn* Shooter);
-    bool ApplySupportHit(float Damage, FVector Origin);
+    bool ApplyCombatHit(float Damage, APawn* Shooter, const FHitResult* Contact=nullptr);
+    bool ApplySupportHit(float Damage, FVector Origin, const FHitResult* Contact=nullptr);
+#if WITH_EDITOR
+    UFUNCTION(BlueprintCallable, Category="Infected|Preview")
+    static TArray<ACityInfected*> PreviewHits(UWorld* World, FVector Center, float Yaw);
+#endif
 
 private:
     friend class ACityInfectedDirector;
     friend class FFarmBreachTest;
     friend class FFarmRocketBlastTest;
+    friend class FMonsterBloodTest;
     friend class ANightWatch;
     enum class ERoute : uint8 { Street, Gate, Approach, Brace, Climb, Crest, Drop, Vault, Inside };
     enum class EStrike : uint8 { Player, Gate, Facility };

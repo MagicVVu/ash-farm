@@ -1,4 +1,5 @@
 #include "BasinAnimal.h"
+#include "MonsterBlood.h"
 #include "AshFarmAudio.h"
 #include "BasinPopulation.h"
 #include "CombatSubsystem.h"
@@ -271,10 +272,13 @@ void ABasinAnimal::HabitatProp(const FString& Asset, FVector Position, float Sca
     if (Asset == TEXT("Grass")) WildGrass = Prop;
 }
 
-bool ABasinAnimal::ApplyCombatHit(float Damage,AActor* Source)
+bool ABasinAnimal::ApplyCombatHit(float Damage,AActor* Source,const FHitResult* Contact)
 {
     if (!IsMonster() || !IsLeader() || bYoung || bCombatDefeated || !FMath::IsFinite(Damage) || Damage<=0.f) return false;
     CombatHealth=FMath::Max(0.f,CombatHealth-Damage);
+    const FVector Center=CombatHitbox ? CombatHitbox->GetComponentLocation() : GetActorLocation();
+    UMonsterBlood::Spray(this,Life.Flying()?EBloodTint::Veil:EBloodTint::Maw,Center,
+        IsValid(Source) ? Source->GetActorLocation() : Center,1.65f,Contact);
     if (CombatHealth>0.f) return true;
     bCombatDefeated=true;
     UAshFarmAudio::Death(this,EMonsterVoice::Beast,Basin::PredatorPitch(Life.Flying()));
@@ -303,6 +307,8 @@ bool ABasinAnimal::BlastWildlife(UWorld* World,const FVector& Origin,float Radiu
         Hurt=true;
         const float Damage=FMath::Lerp(150.f,35.f,Range/Radius);
         Animal->CombatHealth=FMath::Max(0.f,Animal->CombatHealth-Damage);
+        if (Animal->Life.Monster())
+            UMonsterBlood::Spray(Animal,Animal->Life.Flying()?EBloodTint::Veil:EBloodTint::Maw,Target,Origin,1.35f);
         if (!Animal->Life.Monster()) Animal->Life.Alarm=4.f;
         if (Animal->CombatHealth<=0.f)
         {

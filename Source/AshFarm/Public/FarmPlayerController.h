@@ -169,6 +169,11 @@ private:
     friend class UFarmVRRig;
     friend class FFarmVRRigTest;
     friend struct FFarmVRStationProbe;
+    TSharedPtr<class SFarmInjury> Injury;
+    UPROPERTY(Transient)
+    TObjectPtr<class UWidgetComponent> InjuryPanel;
+    void TickInjury();
+    void RemoveInjury();
     TSharedPtr<class SFarmArrival> Arrival;
     UPROPERTY(Transient)
     TObjectPtr<class UWidgetComponent> ArrivalPanel;
@@ -212,7 +217,7 @@ private:
     bool bTriggerHeld = false;
     bool bAiming = false;
     bool bKitClick = false;
-    bool bLandingOffset = false;
+    bool bFieldViewOffset = false;
     bool bVehicleTriggerHeld = false;
     bool bVehicleShot = false;
     float FlightSpeedAlpha = 0.f;

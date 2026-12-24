@@ -35,6 +35,7 @@ def exercise():
     report["initial"]=str(pawn.get_actor_location())
     kit=pc.get_expedition_loadout()
     check("fresh health",kit.get_health(),100.0)
+    check("starting medical supplies",kit.get_medkits(),5)
     check("start with empty hands",kit.is_holstered(),True)
     weapons=unreal.FieldWeapon
     for weapon in (weapons.KNIFE,weapons.RIFLE,weapons.LAUNCHER,weapons.LASER,weapons.DESERT_EAGLE):
@@ -276,6 +277,9 @@ def exercise():
     check("damage",kit.take_hit(57.0,None),True)
     check("i-frames",kit.take_hit(12.0,None),False)
     check("wounded",kit.get_health(),43.0)
+    yield from shot(ui,"Damage",2)
+    yield from wait(.55)
+    check("temporary flash",kit.get_damage_flash(),0.)
     prior=kit.get_medkits()
     yield from key("Kit")
     yield from key("Heal")
@@ -329,11 +333,14 @@ def exercise():
     check("laser hot before knockdown",kit.get_heat()>0,True)
     serial=kit.get_shot_serial()
     check("knockdown",kit.take_hit(100.0,None),True)
-    yield from shot(ui,"Down")
+    yield from wait(.75)
+    yield from shot(ui,"Fall",0)
     check("out of action",kit.is_downed(),True)
     yield from key("Select")
     check("incapacitated fire guard",kit.get_shot_serial(),serial)
     check("no early resupply",kit.get_ammo(),spent)
+    yield from until(lambda:kit.get_downed_remaining()<2.25,"signal lost")
+    yield from shot(ui,"Down",0)
     yield from until(lambda:not kit.is_downed(),"recovery")
     check("full recovery",kit.get_health(),100.0)
     check("weapon retained",kit.get_weapon_name(),"Laser cannon")
@@ -375,6 +382,24 @@ def exercise():
     check("shoulder aim recovers",not pc.is_aiming() and
           abs(boom.get_editor_property("target_arm_length")-original_arm)<1,True)
     check("safe spawn",recovered,True)
+
+    # Check the visible character's skeleton independently of the first-person view.
+    def head_height():
+        return (pawn.mesh.get_socket_location("head").z-pawn.get_actor_location().z+
+                pawn.capsule_component.get_scaled_capsule_half_height())
+
+    yield from wait(3.1)
+    report["standing_head_height"]=head_height()
+    check("standing before fall",report["standing_head_height"]>120.,True)
+    check("shoulder knockdown",kit.take_hit(100.,None),True)
+    yield from until(lambda:kit.get_downed_remaining()<2.76,"fall animation")
+    yield from shot(ui,"DownedPose",0)
+    report["fallen_head_height"]=head_height()
+    check("body remains on ground",kit.is_downed() and -10.<report["fallen_head_height"]<65.,True)
+    yield from until(lambda:not kit.is_downed(),"shoulder recovery")
+    yield from wait(.65)
+    report["returned_head_height"]=head_height()
+    check("standing again",report["returned_head_height"]>120.,True)
 
     # Move only the test observer. Target acquisition, aiming, shots and
     # interactions still use the live Main collision and Enhanced Input.

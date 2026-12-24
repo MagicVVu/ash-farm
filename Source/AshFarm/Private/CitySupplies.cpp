@@ -3,6 +3,7 @@
 #include "ItemFoley.h"
 
 #include "CitySupplyArt.h"
+#include "CitySupplyStock.h"
 #include "SupplyFurniture.h"
 #include "GreylineConsole.h"
 #include "Components/SceneComponent.h"
@@ -35,9 +36,13 @@ const FCitySupplyInfo& FCitySupplyInfo::Get(ECitySupply Kind)
         {"Crop_Cabbage",  TEXT("Cabbage"),    18},
         {"Crop_Potato",   TEXT("Potato"),     16},
         {"Crop_Corn",     TEXT("Corn"),       15},
-        {"Crop_Beet",     TEXT("Beet"),       18}
+        {"Crop_Beet",     TEXT("Beet"),       18},
+        {"Weapon_DesertEagle", TEXT("Desert Eagle"), 0},
+        {"Weapon_Launcher", TEXT("Rocket launcher"), 0},
+        {"Ammo_50AE",     TEXT(".50 AE"),      0},
+        {"Ammo_Rocket",   TEXT("Rocket"),      0}
     };
-    static_assert(UE_ARRAY_COUNT(Items)==int32(ECitySupply::Beet)+1);
+    static_assert(UE_ARRAY_COUNT(Items)==int32(ECitySupply::Rocket)+1);
     return Items[int32(Kind)];
 }
 
@@ -80,14 +85,14 @@ struct FCitySupplyScene
     {
         TWeakObjectPtr<AActor> Item,Stand;
         FVector Half=FVector::ZeroVector;
-        ECitySupply Kind=ECitySupply::Water;
-        int32 Count=0;
+        FCitySupplyStock Stock{};
         bool Wanted=false;
         TUniquePtr<FStorageMotion> Storage;
     };
     // The closed position is a stable key even while the item is moving.
     // Only opened compartments and changed quantities need per-world state.
-    TMap<FIntVector,int32> Remaining;
+    TMap<FIntVector,FCitySupplyStock> Remaining;
+    double NextRefill=TNumericLimits<double>::Max();
     TSet<FIntVector> Opened;
     TMap<FIntVector,FDisplay> Visible;
     TMap<FIntPoint,TArray<FSpot>> Streets;
@@ -151,13 +156,13 @@ struct FCitySupplyScene
 
     void ShowItem(UWorld* World,FDisplay& Display,const FTransform& Pose)
     {
-        if (Display.Count<=0 || Display.Item.IsValid()) return;
+        if (Display.Stock.Count<=0 || Display.Item.IsValid()) return;
         if (auto* Item=Spawn(World,Pose))
         {
             Display.Item=Item;
             Item->Tags.Add("CitySupply");
-            Item->Tags.Add(FCitySupplyInfo::Get(Display.Kind).Id);
-            Display.Half=CitySupplyArt::Build(Item,Display.Kind)*.5;
+            Item->Tags.Add(FCitySupplyInfo::Get(Display.Stock.Kind).Id);
+            Display.Half=CitySupplyArt::Build(Item,Display.Stock.Kind)*.5;
         }
     }
 
@@ -170,18 +175,29 @@ struct FCitySupplyScene
         constexpr double Height = PLATFORM_ANDROID ? 280. : 430.;
         if (FMath::Abs(P.Z-Player.Z)>Height || FVector::DistSquared2D(P,Player)>FMath::Square(Radius)) return;
         const FIntVector Key(FMath::RoundToInt32(P.X),FMath::RoundToInt32(P.Y),FMath::RoundToInt32(P.Z));
+        auto* Saved=Remaining.Find(Key);
+        if (Saved && Saved->RefillAt)
+        {
+            Saved->Restock(World->GetTimeSeconds(),Spot.Count);
+            if (Saved->RefillAt) NextRefill=FMath::Min(NextRefill,Saved->RefillAt);
+        }
         if (auto* Existing=Visible.Find(Key))
         {
             Existing->Wanted=true;
+            if (Saved && Saved->Count && !Existing->Stock.Count)
+            {
+                Existing->Stock=*Saved;
+                FTransform Pose=Spot.Pose;
+                if (Spot.Case) Pose.AddToTranslation(FVector(0,0,56));
+                ShowItem(World,*Existing,Pose);
+            }
             return;
         }
-        const int32* Saved=Remaining.Find(Key);
-        const int32 Count=Saved?*Saved:Spot.Count;
-        if (!Count && !Spot.Case && !Spot.Front.IsSet()) return;
+        const auto Stock=Saved?*Saved:FCitySupplyStock::Fresh(Spot.Kind,Spot.Count);
+        if (!Stock.Count && !Spot.Case && !Spot.Front.IsSet()) return;
         auto& Display=Visible.Add(Key);
         Display.Wanted=true;
-        Display.Kind=Spot.Kind;
-        Display.Count=Count;
+        Display.Stock=Stock;
         FTransform Pose=Spot.Pose;
         if (Spot.Front.IsSet())
         {
@@ -242,7 +258,10 @@ struct FCitySupplyScene
             Upstairs.RemoveAllSwap([](const FSpot& Spot){return !Spot.Floor.IsValid();});
             Dirty=true;
         }
-        if (!Dirty && FVector::DistSquared(Player,Last)<3600.) return;
+        if (!Dirty && World->GetTimeSeconds()<NextRefill && FVector::DistSquared(Player,Last)<3600.) return;
+        // Only nearby cooldowns wake a stationary player. Distant locations
+        // reconcile their timestamps when the street or floor streams back in.
+        NextRefill=TNumericLimits<double>::Max();
         Last=Player;
         Dirty=false;
         for (auto& Pair:Visible) Pair.Value.Wanted=false;
@@ -357,7 +376,7 @@ struct FCitySupplyScene
                 }
                 if (!Storage->Open || Storage->Moving()) continue;
             }
-            if (const auto* Item=Display.Item.Get(); Item && Display.Count)
+            if (const auto* Item=Display.Item.Get(); Item && Display.Stock.Count)
             {
                 FTransform Pose=Item->GetActorTransform();
                 Pose.AddToTranslation(FVector(0,0,Display.Half.Z));
@@ -444,6 +463,7 @@ bool UCitySupplies::Focus(AFarmPlayerController& Player,FString& Prompt,bool Tak
     auto* Display=Scene->Target(Player,Key,OnFront,Aim,Contact);
     auto* Kit=Player.GetExpeditionLoadout();
     if (!Display || !Kit) return false;
+    auto& Stock=Display->Stock;
     if (OnFront)
     {
         auto& Storage=*Display->Storage;
@@ -451,36 +471,36 @@ bool UCitySupplies::Focus(AFarmPlayerController& Player,FString& Prompt,bool Tak
         const TCHAR* Action=Storage.Moving()?(Storage.Open?TEXT("Opening"):TEXT("Closing")):
             Storage.Open?TEXT("Close"):TEXT("Open");
         Prompt=FString::Printf(TEXT("%s %s%s"),Action,Name,
-            Storage.Open && !Storage.Moving() && !Display->Count?TEXT("  /  Empty"):TEXT(""));
+            Storage.Open && !Storage.Moving() && !Stock.Count?TEXT("  /  Empty"):TEXT(""));
         if (Take && !Storage.Moving())
         {
             Scene->Toggle(GetWorld(),Key,*Display);
             if (Storage.Open && Player.Terminal)
-                Player.Terminal->Notify(Display->Count?
-                    FString::Printf(TEXT("%s  x%d"),FCitySupplyInfo::Get(Display->Kind).Label,Display->Count):
+                Player.Terminal->Notify(Stock.Count?
+                    FString::Printf(TEXT("%s  x%d"),FCitySupplyInfo::Get(Stock.Kind).Label,Stock.Count):
                     FString(TEXT("Empty")));
         }
         return true;
     }
-    const auto& Info=FCitySupplyInfo::Get(Display->Kind);
-    const bool Owned=(Display->Kind==ECitySupply::Rifle && Kit->HasRifle()) ||
-        (Display->Kind==ECitySupply::Laser && Kit->Owns(EFieldWeapon::Laser));
-    Prompt=Owned?FString::Printf(TEXT("%s already owned"),Info.Label):
-        FString::Printf(TEXT("Pick up %s  x%d"),Info.Label,Display->Count);
+    const auto& Info=FCitySupplyInfo::Get(Stock.Kind);
+    const auto& Reward=Stock.Reward();
+    Prompt=Reward.Id!=Info.Id?FString::Printf(TEXT("Salvage %s  /  %s x%d"),Info.Label,Reward.Label,Stock.Count):
+        FString::Printf(TEXT("Pick up %s  x%d"),Info.Label,Stock.Count);
     if (!Take) return true;
     const bool Hand=Info.Restore>0;
-    const int32 Accepted=Hand ? (Kit->TakeInHand(Info.Id,Display->Count)?Display->Count:0)
-                             : Kit->Loot(Info.Id,Display->Count);
+    const int32 Accepted=Hand ? (Kit->TakeInHand(Info.Id,Stock.Count)?Stock.Count:0)
+                             : Kit->Loot(Reward.Id,Stock.Count);
     if (Accepted>0)
     {
-        Display->Count-=Accepted;
-        Scene->Remaining.Add(Key,Display->Count);
-        if (!Display->Count) Display->Item->Destroy();
-        if (!Hand) ItemFoley::Pick(Kit,Info.Id);
-        Prompt=FString::Printf(TEXT("%s  +%d"),Info.Label,Accepted);
+        Stock.Take(Accepted,GetWorld()->GetTimeSeconds(),!Display->Storage);
+        Scene->Remaining.Add(Key,Stock);
+        if (Stock.RefillAt) Scene->NextRefill=FMath::Min(Scene->NextRefill,Stock.RefillAt);
+        if (!Stock.Count) Display->Item->Destroy();
+        if (!Hand) ItemFoley::Pick(Kit,Reward.Id);
+        Prompt=FString::Printf(TEXT("%s  +%d"),Reward.Label,Accepted);
     }
     else if (Hand) Prompt=TEXT("Hands full   /   1 Use   2 Pack");
-    else if (!Owned) Prompt=Display->Kind==ECitySupply::Medkit ? TEXT("Medkit pouch full") : TEXT("Pack or ammo reserve full");
+    else Prompt=Stock.Kind==ECitySupply::Medkit ? TEXT("Medkit pouch full") : TEXT("Pack or ammo reserve full");
     if (Player.Terminal) Player.Terminal->Notify(Prompt);
     return true;
 }

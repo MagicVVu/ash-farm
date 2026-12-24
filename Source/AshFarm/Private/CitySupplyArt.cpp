@@ -1,5 +1,6 @@
 #include "CitySupplyArt.h"
 #include "CitySupplies.h"
+#include "FieldWeaponInfo.h"
 #include "MotorCoachwork.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -197,8 +198,11 @@ struct FGoods : AshMotorArt::FCoach
         }
     }
 
-    void Rounds()
+    void Rounds(ECitySupply Kind)
     {
+        const bool Rocket=Kind==ECitySupply::Rocket;
+        const bool Pistol=Kind==ECitySupply::Ammo50AE;
+        const int Stripe=Rocket?Orange:Pistol?Blue:Gold;
         Panel(Olive,{0,0,4.35},{14,23.2,8.7},1);
         Panel(Ink,{0,0,8.45},{14.26,23.46,.7},1);
         Panel(Leaf,{0,0,9.13},{14.66,24,1.26},1);
@@ -206,13 +210,27 @@ struct FGoods : AshMotorArt::FCoach
         {
             Panel(Zinc,{-7.29,S*7.9,7.02},{.7,2.8,4.65},1);
             Panel(Brass,{-7.53,S*7.9,5.7},{.56,1.96,1.4});
-            Panel(Gold,{0,S*7.9,9.9},{13,2.5,.34},1);
+            Panel(Stripe,{0,S*7.9,9.9},{13,2.5,.34},1);
         }
-        Panel(Gold,{-7.07,0,4.76},{.26,9.5,4.9});
+        Panel(Stripe,{-7.07,0,4.76},{.26,9.5,4.9});
+        if (Rocket)
+        {
+            // Raised rocket emblem on the lid of the sealed orange-band case.
+            Rod(Zinc,{0,-4.9,10.2},{0,2.5,10.2},1.38,10);
+            Rod(Orange,{0,2.5,10.2},{0,5.8,10.2},1.48,10,.12);
+            Panel(Zinc,{0,-4.15,10.1},{5.5,1.6,.64});
+            return;
+        }
         for (int I=-1;I<=1;++I)
         {
             const double Y=I*2.21;
             Rod(Ink,{-7.13,Y,3.18},{-7.13,Y,6.35},.54,6,.64);
+            if (Pistol)
+            {
+                Rod(Brass,{-2.4,Y,10.18},{1.,Y,10.18},.91,10);
+                Rod(Orange,{1.,Y,10.18},{2.4,Y,10.18},.83,10,.55);
+                continue;
+            }
             Rod(Brass,{-3.5,Y,10.18},{1.2,Y,10.18},.73,10);
             Rod(Brass,{1.2,Y,10.18},{1.98,Y,10.18},.73,10,.6);
             Rod(Orange,{1.98,Y,10.18},{3.78,Y,10.18},.44,10,.24);
@@ -252,14 +270,25 @@ struct FGoods : AshMotorArt::FCoach
     }
 };
 
+const TCHAR* WeaponMesh(ECitySupply Kind)
+{
+    switch (Kind)
+    {
+        case ECitySupply::Rifle: return FieldWeapons::Get(EFieldWeapon::Rifle).Asset;
+        case ECitySupply::Laser: return FieldWeapons::Get(EFieldWeapon::Laser).Asset;
+        case ECitySupply::DesertEagle: return FieldWeapons::Get(EFieldWeapon::DesertEagle).Asset;
+        case ECitySupply::Launcher: return FieldWeapons::Get(EFieldWeapon::Launcher).Asset;
+        default: return nullptr;
+    }
+}
+
 UStaticMesh* Model(ECitySupply Kind)
 {
     static TMap<ECitySupply,TWeakObjectPtr<UStaticMesh>> Cache;
     if (auto* Part=Cache.FindRef(Kind).Get()) return Part;
     UStaticMesh* Part=nullptr;
-    if (Kind==ECitySupply::Rifle || Kind==ECitySupply::Laser)
+    if (const TCHAR* Name=WeaponMesh(Kind))
     {
-        const TCHAR* Name=Kind==ECitySupply::Rifle?TEXT("Rifle"):TEXT("Laser");
         const FString Path=FString::Printf(TEXT("/Game/0_/Combat/Arsenal/SM_FP_%s.SM_FP_%s"),Name,Name);
         Part=LoadObject<UStaticMesh>(nullptr,*Path);
     }
@@ -273,7 +302,8 @@ UStaticMesh* Model(ECitySupply Kind)
             case ECitySupply::Apple: Art.Fruit(); break;
             case ECitySupply::Bread: Art.Loaf(); break;
             case ECitySupply::Rice: Art.Sack(); break;
-            case ECitySupply::Ammo556: Art.Rounds(); break;
+            case ECitySupply::Ammo556: case ECitySupply::Ammo50AE: case ECitySupply::Rocket:
+                Art.Rounds(Kind); break;
             case ECitySupply::Medkit: Art.Medkit(); break;
             case ECitySupply::CarrotSeed: Art.SeedPacket(true); break;
             case ECitySupply::CabbageSeed: Art.SeedPacket(false); break;
@@ -295,7 +325,7 @@ V Attach(AActor* Owner,UStaticMesh* ModelMesh,bool Weapon)
     const FQuat Turn=Weapon?FRotator(0,90,-90).Quaternion():FQuat::Identity;
     const FBox Bounds=ModelMesh->GetBoundingBox().TransformBy(FTransform(Turn));
     const V Size=Bounds.GetSize();
-    const double Scale=Weapon?FMath::Min3(22./Size.X,86./Size.Y,10./Size.Z):1.;
+    const double Scale=Weapon?FMath::Min(1.,FMath::Min3(22./Size.X,86./Size.Y,10./Size.Z)):1.;
     const V Offset=V(0,0,Bounds.GetExtent().Z)-Bounds.GetCenter();
     auto* Part=NewObject<UStaticMeshComponent>(Owner,NAME_None,RF_Transient);
     Part->SetupAttachment(Owner->GetRootComponent());
@@ -313,7 +343,7 @@ V Attach(AActor* Owner,UStaticMesh* ModelMesh,bool Weapon)
 
 FVector Build(AActor* Item,ECitySupply Kind)
 {
-    return Attach(Item,Model(Kind),Kind==ECitySupply::Rifle || Kind==ECitySupply::Laser);
+    return Attach(Item,Model(Kind),WeaponMesh(Kind)!=nullptr);
 }
 
 UStaticMesh* WarmFood(int32 Slot)

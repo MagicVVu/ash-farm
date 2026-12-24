@@ -391,23 +391,7 @@ void AFarmEventHUD::DrawHUD()
         GetTextSize(Str,Width,Height,Font,Size);
         DrawText(Str,Tint,Left-(Center?Width*.5f:0.f),Top-Height*.5f,Font,Size);
     };
-    if (Kit->IsDowned())
-    {
-        DrawRect(FLinearColor(.04f,0.f,.002f,.65f),0,0,W,H);
-        TextAt(TEXT("SIGNAL LOST"),X,Y-24*S,Red,1.25f*S,true);
-        TextAt(FString::Printf(TEXT("Returning to base in %.1f s"),Kit->GetDownedRemaining()),X,Y+15*S,Cream,.81f*S,true);
-        return;
-    }
-    if (Kit->GetDamageFlash()>0.f)
-    {
-        for (int32 I=0;I<12;++I)
-        {
-            const FLinearColor Hurt(.85f,.016f,0,.42f*Kit->GetDamageFlash()*(1.f-I/12.f));
-            DrawRect(Hurt,0,I*3*S,W,3*S);
-            DrawRect(Hurt,0,H-(I+1)*3*S,W,3*S);
-        }
-    }
-    if (!PC->HasFieldControl()) return;
+    if (Kit->IsDowned() || !PC->HasFieldControl()) return;
     if (const auto* City=ACityInfectedDirector::Find(GetWorld()); City &&
         (City->GetActiveCount() || (Watch && Watch->GetRaiders()) || (Siege && Siege->GetActiveCount())
          || (IsValid(Viper) && !Viper->IsRepelled() && Viper->GetAction()!="Dormant")))

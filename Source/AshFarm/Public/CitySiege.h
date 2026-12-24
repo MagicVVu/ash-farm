@@ -83,7 +83,7 @@ public:
     UFUNCTION(BlueprintPure, Category="City Siege") bool IsDead() const { return Health<=0.f; }
     UFUNCTION(BlueprintPure, Category="City Siege") FVector GetAimPoint() const;
     UFUNCTION(BlueprintPure, Category="City Siege") int32 GetStrikes() const { return Strikes; }
-    bool ApplyCombatHit(float Damage, APawn* Shooter);
+    bool ApplyCombatHit(float Damage, APawn* Shooter, const FHitResult* Contact=nullptr);
     virtual float TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
 private:
     friend class ACitySiegeDirector;

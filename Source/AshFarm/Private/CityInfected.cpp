@@ -1,4 +1,5 @@
 #include "CityInfected.h"
+#include "MonsterBlood.h"
 #include "AshFarmAudio.h"
 #include "NightWatch.h"
 #include "ExpeditionCache.h"
@@ -343,6 +344,38 @@ bool ACityInfected::Configure(int32 InKind, FRandomStream& Random)
 }
 
 FName ACityInfected::GetVariant() const { return FName(Infected::Types[Kind].Name); }
+#if WITH_EDITOR
+TArray<ACityInfected*> ACityInfected::PreviewHits(UWorld* World, FVector Center, float Yaw)
+{
+    TArray<ACityInfected*> Group;
+    if (!World || (World->WorldType!=EWorldType::Editor && World->WorldType!=EWorldType::PIE)) return Group;
+    auto* FX=World->GetSubsystem<UMonsterBlood>();
+    if (!FX) return Group;
+    FRandomStream Seed(619);
+    const FRotator Facing(0,Yaw,0);
+    FActorSpawnParameters Params;
+    Params.ObjectFlags |= RF_Transient;
+    for (int32 I=0; I<Infected::KindCount; ++I)
+    {
+        for (int32 J=0; J<JointCount; ++J) RaidMesh(I,J);
+        const FVector Position=Center+Facing.RotateVector(FVector(0,(1.5-I)*195.,0));
+        auto* Monster=World->SpawnActor<ACityInfected>(Position,Facing,Params);
+        if (!Monster) continue;
+        if (!Monster->Configure(I,Seed)) { Monster->Destroy(); continue; }
+        FHitResult Hit;
+        Hit.ImpactPoint=Position+Facing.RotateVector(FVector(37,0,114)*Infected::Types[I].Scale);
+        Hit.Component=Monster->Hitbox;
+        Hit.TraceStart=Hit.ImpactPoint+Facing.Vector()*650.;
+        Hit.TraceEnd=Hit.ImpactPoint-Facing.Vector()*200.;
+        Hit.ImpactNormal=Facing.Vector();
+        Monster->ApplySupportHit(20.f,Center+Facing.Vector()*650.,&Hit);
+        Monster->Pose();
+        Group.Add(Monster);
+    }
+    FX->Tick(.115f);
+    return Group;
+}
+#endif
 float ACityInfected::GetMaxHealth() const { return Infected::Types[Kind].HP; }
 
 FName ACityInfected::GetBreachPhase() const
@@ -371,12 +404,12 @@ void ACityInfected::Enter(EMode NewMode,float Seconds)
     PoseDelay=0;
 }
 
-bool ACityInfected::ApplyCombatHit(float Damage,APawn* Shooter)
+bool ACityInfected::ApplyCombatHit(float Damage,APawn* Shooter,const FHitResult* Contact)
 {
     if (!Shooter || IsDead() || Damage<=0 || !FMath::IsFinite(Damage)) return false;
     auto* PC=Cast<AFarmPlayerController>(Shooter->GetController());
     if (!PC || PC->IsDriving() || PC->IsJetpackActive() || PC->IsIncapacitated()) return false;
-    return ApplySupportHit(Damage,Shooter->GetActorLocation());
+    return ApplySupportHit(Damage,Shooter->GetActorLocation(),Contact);
 }
 
 void ACityInfected::UpdateVoice(bool bDetected)
@@ -387,10 +420,13 @@ void ACityInfected::UpdateVoice(bool bDetected)
     else UAshFarmAudio::Observe(this,EMonsterVoice::Infected,bDetected,Pitch[Kind],Mouth);
 }
 
-bool ACityInfected::ApplySupportHit(float Damage,FVector Origin)
+bool ACityInfected::ApplySupportHit(float Damage,FVector Origin,const FHitResult* Contact)
 {
     if (IsDead() || Damage<=0 || !FMath::IsFinite(Damage) || Origin.ContainsNaN()) return false;
     Health=FMath::Max(0.f,Health-Damage);
+    static constexpr EBloodTint Tints[] = { EBloodTint::Walker, EBloodTint::Runner, EBloodTint::Spitter, EBloodTint::Brute };
+    static_assert(UE_ARRAY_COUNT(Tints)==Infected::KindCount);
+    UMonsterBlood::Spray(this,Tints[Kind],Hitbox->GetComponentLocation(),Origin,Infected::Types[Kind].Scale,Contact);
     if (IsDead())
     {
         Enter(EMode::Dead,2.1f);

@@ -269,6 +269,7 @@ bool UFarmVRRig::UpdateRay(bool bTracked, bool bPressed, bool bReleased)
         FVector Contact;
         if (Supplies && Supplies->Focus(*PC, Prompt, bPressed, &Pose, &Contact))
         {
+            if (!Prompt.IsEmpty()) HandMessage(Prompt);
             Hit.bBlockingHit = true;
             Hit.Distance = FVector::Dist(From, Contact);
             Hit.Location = Hit.ImpactPoint = Contact;

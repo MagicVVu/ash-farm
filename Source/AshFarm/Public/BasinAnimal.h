@@ -63,7 +63,7 @@ public:
     bool IsClanView() const { return bClanView; }
     UFUNCTION(BlueprintPure,Category="Combat") bool IsDefeated() const { return bCombatDefeated; }
     UFUNCTION(BlueprintPure,Category="Combat") float GetCombatHealth() const { return CombatHealth; }
-    bool ApplyCombatHit(float Damage,AActor* Source);
+    bool ApplyCombatHit(float Damage,AActor* Source,const FHitResult* Contact=nullptr);
     static bool BlastWildlife(UWorld* World,const FVector& Origin,float Radius,AActor* Source,
         const FCollisionQueryParams* CoverQuery=nullptr);
 

@@ -3,6 +3,7 @@
 
 #include "Components/BoxComponent.h"
 #include "Engine/DamageEvents.h"
+#include "MonsterBlood.h"
 #include "Engine/World.h"
 #include "ExpeditionLoadout.h"
 #include "FarmPlayerController.h"
@@ -176,9 +177,11 @@ void ACityTitan::Pose(float Charge)
     Core->SetRelativeScale3D(FVector(.64,1.03,1.43)*(1.+Pulse*.52+Flash*4.));
 }
 
-bool ACityTitan::ApplyCombatHit(float Damage,APawn* Shooter)
+bool ACityTitan::ApplyCombatHit(float Damage,APawn* Shooter,const FHitResult* Contact)
 {
     if (!IsValid(Shooter) || Shooter->GetWorld()!=GetWorld()) return false;
+    if (Contact) return TakeDamage(Damage,FPointDamageEvent(Damage,*Contact,-Contact->ImpactNormal,nullptr),
+        Shooter->GetController(),Shooter)>0.f;
     return TakeDamage(Damage,FDamageEvent(),Shooter->GetController(),Shooter)>0.f;
 }
 
@@ -187,6 +190,10 @@ float ACityTitan::TakeDamage(float DamageAmount,const FDamageEvent& DamageEvent,
     if (IsDead() || !CanBeDamaged() || !FMath::IsFinite(DamageAmount) || DamageAmount<=0.f) return 0.f;
     const float Actual=FMath::Min(Health,DamageAmount);
     Health-=Actual;
+    const auto* Contact=DamageEvent.IsOfType(FPointDamageEvent::ClassID)
+        ? &static_cast<const FPointDamageEvent&>(DamageEvent).HitInfo : nullptr;
+    UMonsterBlood::Spray(this,bFlying?EBloodTint::StormSail:EBloodTint::Railbreaker,GetAimPoint(),
+        IsValid(DamageCauser) ? DamageCauser->GetActorLocation() : GetActorLocation(),2.7f,Contact);
     Flash=.15f;
     if (IsDead())
     {

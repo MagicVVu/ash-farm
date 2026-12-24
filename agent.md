@@ -190,6 +190,7 @@ Main 中保存的主光朝向为俯角 16°、偏航 33°，对应 06:00 开局�
 - [四车昼暮对比](Docs/NightWatch/Fieldbook.html#motor-pool)使用原场景光。检查车轮接地、驾驶舱玻璃透光、双风扇投影与坦克履带的左右差速。更改车身造型后在 Main 复测上下车、转向和炮口视线。
 - 06 号车的[车尾](Docs/Rover/MotorPool/TruckRearDay.png)和[驾驶舱](Docs/Rover/MotorPool/TruckCab.png)采用分段护板、货物绑带与低矮的双表盘。车速使用原 HUD 的实时读数，指针为装饰。
 - 城市中继楼使用两种人形巨兽。[地面型](Docs/NightWatch/GroundPortrait.png)借助长臂和脚掌表现挥拳时的蓄力，[空中型](Docs/NightWatch/AirPortrait.png)用翼膜与胸核表现雷击方向。按 [CitySiege](Tools/CitySiege/README.md) 复测预警、分层破坏与修复。
+- 在 Main 同一街口核对[各类感染者的固定血色](Docs/Arsenal/HitColors.png)，再从[侧面](Docs/Arsenal/HitProfile.png)检查血滴沿弹道从目标背面喷出。玩家[受伤红闪](Docs/Arsenal/Damage.png)时仍须看清准星。肩后检查[倒地姿势](Docs/Arsenal/DownedPose.png)和返场站姿，第一人称检查[视野收暗与倒计时](Docs/Arsenal/Down.png)。VR 保留头部追踪。
 
 ## 终端与交互
 

@@ -72,7 +72,7 @@ def exercise():
         boom.set_world_rotation(unreal.MathLibrary.find_look_at_rotation(eye, vec(*row["aim"])), False, True)
         yield from frames(21)
 
-    def pick(row, name, verify, *, already_owned=False):
+    def pick(row, name, verify):
         yield from face(row)
         photo(name)
         x, y, z = row["xyz"]
@@ -86,15 +86,14 @@ def exercise():
             check(name + " holstered",kit.is_holstered(),True)
             check(name + " in hand",kit.get_held_count(),row.get("count",1))
             yield from input_action(pc,"FarmGear2")
-        check(name + (" unchanged" if already_owned else " collected"), verify(), True)
-        check(name + " remains on display", displayed(item), already_owned)
+        check(name + " collected", verify(), True)
+        check(name + " removed", displayed(item), False)
         check(name + " no accidental shot", kit.get_shot_serial(), serial)
         yield from input_action(pc, "FarmInteract")
         check(name + " no duplicate", verify(), True)
 
     def weapon_state():
-        return (kit.get_slot_weapon(0), kit.get_slot_weapon(1), kit.is_holstered(),
-                kit.get_ammo(), kit.get_carry_quantity("Ammo_Rocket"))
+        return (kit.get_slot_weapon(0), kit.get_slot_weapon(1), kit.is_holstered())
 
     opening = {item: kit.get_carry_quantity(item) for item in FOOD}
     market = nearest("Rice", "Market", 1)
@@ -140,16 +139,20 @@ def exercise():
         if i == 1:
             check("injure before other meals", kit.take_hit(65., None), True)
     original = weapon_state()
-    yield from pick(nearest("Rifle", "police"), "Carbine",
-                    lambda: kit.has_rifle() and weapon_state() == original, already_owned=True)
+    carbine = nearest("Rifle", "police")
+    before = kit.get_ammo()
+    yield from pick(carbine, "Carbine",
+                    lambda: kit.has_rifle() and weapon_state() == original and kit.get_ammo() == before + 30)
     check("Draw A carbine",kit.press_slot(0),True)
     ammo = nearest("Ammo556", "police")
     before = kit.get_ammo()
     yield from pick(ammo, "Ammunition", lambda: kit.get_ammo() == before + ammo["count"])
     check("rounds in magazine", kit.get_magazine() > 0, True)
     original = weapon_state()
+    before = kit.get_carry_quantity("Materials")
     yield from pick(nearest("Laser", "wtc"), "Security",
-                    lambda: kit.owns(unreal.FieldWeapon.LASER) and weapon_state() == original, already_owned=True)
+                    lambda: kit.owns(unreal.FieldWeapon.LASER) and weapon_state() == original
+                    and kit.get_carry_quantity("Materials") == before + 2)
     check("district unloaded", displayed(market["xyz"]), False)
     # Anchors on the Brooklyn kitchen's second floor and a third-floor police desk.
     upper = dict(feet=(-463.2, 5761, 360), xyz=(-463.2, 5649, 454), aim=(-463.2, 5649, 459))
@@ -232,7 +235,25 @@ def exercise():
     check("food capped", kit.get_hunger(), 100.)
     check("food leaves injuries for medkits", kit.get_health(), 35.)
     before = kit.get_medkits()
-    yield from pick(nearest("Medkit", " hospital "), "FirstAid", lambda: kit.get_medkits() == before+1)
+    aid = nearest("Medkit", " hospital ")
+    yield from pick(aid, "FirstAid", lambda: kit.get_medkits() == before+1)
+    # A stationary player sees a new item without reloading the street.
+    game = unreal.GameplayStatics
+    normal_speed = game.get_global_time_dilation(world)
+    try:
+        game.set_global_time_dilation(world, 10.)
+        yield from until(lambda: displayed(aid["xyz"]), "nearby medkit restocked", 60)
+    finally:
+        game.set_global_time_dilation(world, normal_speed)
+    yield from pick(aid, "RestockedAid", lambda: kit.get_medkits() == before+2)
+    # The police counter was unloaded throughout the wait. Both of its
+    # replacement pickups use the pistol reserve, preserving the active slots.
+    original = weapon_state()
+    before = kit.get_carry_quantity("Ammo_50AE")
+    yield from pick(carbine, "RestockedPistol", lambda: weapon_state() == original
+                    and kit.get_carry_quantity("Ammo_50AE") == before+7)
+    yield from pick(ammo, "RestockedPistolBox", lambda: weapon_state() == original
+                    and kit.get_carry_quantity("Ammo_50AE") == before+14)
     before = kit.get_carry_quantity("Water")
     bundle = nearest("Water", "Purifier", 3)
     yield from pick(bundle, "WaterReserve", lambda: kit.get_carry_quantity("Water") == before+3)

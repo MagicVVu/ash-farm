@@ -5,6 +5,7 @@
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/DamageEvents.h"
+#include "MonsterBlood.h"
 #include "Engine/World.h"
 #include "ExpeditionLoadout.h"
 #include "FarmPlayerController.h"
@@ -312,17 +313,23 @@ void ATowerSerpent::Tick(float DeltaSeconds)
     Venom(Dt,*PC);
 }
 
-bool ATowerSerpent::ApplyCombatHit(float Damage,APawn* Shooter)
+bool ATowerSerpent::ApplyCombatHit(float Damage,APawn* Shooter,const FHitResult* Contact)
 {
     if (!IsValid(Shooter) || Shooter->GetWorld()!=GetWorld()) return false;
+    if (Contact) return TakeDamage(Damage,FPointDamageEvent(Damage,*Contact,-Contact->ImpactNormal,nullptr),
+        Shooter->GetController(),Shooter)>0.f;
     return TakeDamage(Damage,FDamageEvent(),Shooter->GetController(),Shooter)>0.f;
 }
 
-float ATowerSerpent::TakeDamage(float Amount,const FDamageEvent&,AController*,AActor*)
+float ATowerSerpent::TakeDamage(float Amount,const FDamageEvent& Event,AController*,AActor* Causer)
 {
     if (IsRepelled() || !CanBeDamaged() || Amount<=0.f || !FMath::IsFinite(Amount)) return 0.f;
     const float Taken=FMath::Min(Health,Amount);
     Health-=Taken;
+    const auto* Contact=Event.IsOfType(FPointDamageEvent::ClassID)
+        ? &static_cast<const FPointDamageEvent&>(Event).HitInfo : nullptr;
+    UMonsterBlood::Spray(this,EBloodTint::Viper,GetAimPoint(),
+        IsValid(Causer) ? Causer->GetActorLocation() : GetActorLocation(),2.4f,Contact);
     Recoil=1.f;
     if (IsRepelled())
     {

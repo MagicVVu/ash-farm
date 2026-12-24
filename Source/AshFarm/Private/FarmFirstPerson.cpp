@@ -359,10 +359,32 @@ void AFarmPlayerController::TickFieldView(float Dt)
     ReachTime=FMath::Max(0.f,ReachTime-Dt);
     auto* Camera=ExploreCamera.Get();
     if (!Camera) return;
-    if (bLandingOffset) Camera->ClearAdditiveOffset();
-    bLandingOffset=Kit->IsStaggered() && !bFirstPerson && !IsDriving() && !bJetpackActive;
-    if (bLandingOffset)
+    if (bFieldViewOffset) Camera->ClearAdditiveOffset();
+    bFieldViewOffset=false;
+    if (bDown && bFirstPerson)
+    {
+        // Desktop only. Keep the headset pose entirely under tracking control.
+        const float Time=Kit->DownDuration-Kit->GetDownedRemaining();
+        const float Fall=FMath::SmoothStep(.08f,1.04f,Time);
+        const float Tilt=FMath::SmoothStep(.26f,1.13f,Time);
+        Camera->AddAdditiveOffset(FTransform(FRotator(-19.f*Fall,0,32.f*Tilt),FVector(0,0,-86.f*Fall)),0.f);
+        bFieldViewOffset=true;
+    }
+    else if (bDown && ExploreArm.IsValid())
+    {
+        // The ordinary shoulder pivot stays at eye level. Follow the collapsing
+        // body without moving the boom through walls or changing the aim input.
+        const FVector Body=GetPawn()->GetActorLocation()-FVector(0,0,56);
+        const FVector Local=Camera->GetComponentTransform().InverseTransformPosition(Body);
+        const float Fall=FMath::SmoothStep(0.f,1.02f,Kit->DownDuration-Kit->GetDownedRemaining());
+        Camera->AddAdditiveOffset(FTransform(Local.Rotation()*Fall),0.f);
+        bFieldViewOffset=true;
+    }
+    else if (!bDown && Kit->IsStaggered() && !bFirstPerson && !IsDriving() && !bJetpackActive)
+    {
         Camera->AddAdditiveOffset(FTransform(FRotator(-Kit->LandingKick(),0,0)),0.f);
+        bFieldViewOffset=true;
+    }
     if (!bFirstPerson)
     {
         if (ExploreArm.IsValid() && (bAiming || AimAlpha>0.f))

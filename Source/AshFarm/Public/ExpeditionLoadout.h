@@ -84,6 +84,8 @@ public:
     UFUNCTION(BlueprintPure, Category="Combat") int32 GetMedkits() const { return Medkits; }
     UFUNCTION(BlueprintPure, Category="Combat") bool IsDowned() const { return Health <= 0.f; }
     UFUNCTION(BlueprintPure, Category="Combat") float GetDownedRemaining() const { return DownTime; }
+    static constexpr float DownDuration = 4.f;
+    float GetRecoveryFade() const { return RecoveryFade; }
     UFUNCTION(BlueprintPure, Category="Combat") float GetHitFlash() const { return HitFlash; }
     UFUNCTION(BlueprintPure, Category="Combat") float GetDamageFlash() const { return DamageFlash; }
 
@@ -109,7 +111,7 @@ private:
     int32 PistolRounds = 0;
     int32 PistolStock = 21;
     int32 ShotSerial = 0;
-    int32 Medkits = 2;
+    int32 Medkits = 5;
     float Health = 100.f;
     // Fractions of a farm hour can be tiny at high frame rates.
     UPROPERTY(Transient, BlueprintReadOnly, Category="Survival", meta=(AllowPrivateAccess="true"))
@@ -145,6 +147,7 @@ private:
     float CoolingDelay = 0.f;
     float HitFlash = 0.f;
     float DamageFlash = 0.f;
+    float RecoveryFade = 0.f;
     bool bOverheated = false;
 
     bool CanAct() const;
@@ -152,7 +155,7 @@ private:
     void Recover();
     float ReloadDuration() const;
     void FinishReload();
-    bool ApplyImpact(AActor* Target, float Damage);
+    bool ApplyImpact(AActor* Target, float Damage, const FHitResult* Contact=nullptr);
 
     // Reuse a single rocket, tracer and burst. A rocket's maximum flight time
     // is shorter than the launcher reload, even while the weapon is stowed.

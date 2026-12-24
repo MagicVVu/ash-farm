@@ -78,6 +78,8 @@ FName UCharacterAppearanceComponent::GetFlightPose() const
 
 void UCharacterAppearanceComponent::PlayPose(FName Clip, bool bLoop, float BlendIn)
 {
+    // The lethal hit and the landing delegate can run in either order.
+    if (DownedMontage) return;
     auto* Anim = GreylineFlight::Driver(GetOwner());
     UAnimSequence* Sequence = FlightClips.FindRef(Clip);
     if (!Anim || !Sequence) return;
